@@ -1,3 +1,4 @@
+import io.gitlab.arturbosch.detekt.Detekt
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -6,6 +7,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
+    // [Batch 1.0.0, adaptasi CI Boomly] detekt 1.23.6 (dibangun thd Kotlin 1.9.23, terdekat dgn Kotlin 1.9.24 proyek ini).
+    // Versi dideklarasikan di modul ini (bukan root) -- NOT VERIFIED: belum dijalankan (sandbox tanpa Gradle).
+    id("io.gitlab.arturbosch.detekt") version "1.23.6"
 }
 
 val keystorePropsFile = rootProject.file("keystore.properties")
@@ -168,6 +172,8 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    // [Batch 1.0.0] ArchUnit core (JUnit4 polos, report-only) -- dipakai ArchitectureTest.kt; lihat android-artifact.yml.
+    testImplementation("com.tngtech.archunit:archunit:1.3.0")
     // [v8.22.21 ROLLBACK] testImplementation Robolectric/androidx.test/
     // work-testing DIHAPUS -- lihat catatan lengkap di `testOptions` block
     // atas (yang juga dihapus) & PROJECT_STATE.md v8.22.21.
@@ -175,4 +181,28 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+// [Batch 1.0.0, adaptasi CI Boomly Batch 142/164] detekt NON-BLOCKING, mode WHITELIST (config/detekt/detekt.yml).
+// `detekt` = tanpa type-resolution; `detektDebug` = type-resolution + rule tambahan (config/detekt/detekt-typed.yml).
+// Dipakai HANYA workflow android-artifact.yml (laporan non-blocking); build.yml (rilis) tidak memanggil task ini.
+detekt {
+    buildUponDefaultConfig = false
+    config.setFrom(rootProject.files("config/detekt/detekt.yml"))
+    ignoreFailures = true
+}
+
+tasks.withType<Detekt>().configureEach {
+    reports {
+        xml.required.set(true)
+    }
+    if (name == "detektDebug") {
+        config.setFrom(rootProject.files("config/detekt/detekt.yml", "config/detekt/detekt-typed.yml"))
+    }
+}
+
+// [Batch 1.0.0, adaptasi CI Boomly Batch 201] SpotBugs report-only: skrip hanya dimuat bila `-Psortify.spotbugs=true`
+// (workflow android-artifact.yml). Build/rilis/lint/detekt/tes biasa tidak menyentuh file ini.
+if (providers.gradleProperty("sortify.spotbugs").orNull == "true") {
+    apply(from = rootProject.file("config/spotbugs/spotbugs.gradle.kts"))
 }

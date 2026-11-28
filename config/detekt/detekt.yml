@@ -1,0 +1,117 @@
+# Batch 1.0.0 — adaptasi `config/detekt/detekt.yml` Boomly (Batch 142) ke Sortify. NON-BLOCKING
+# (ignoreFailures=true di app/build.gradle.kts). Dipakai task `detekt` (tanpa type-resolution) dan
+# jadi dasar task `detektDebug` (lihat detekt-typed.yml).
+# Mode WHITELIST: buildUponDefaultConfig=false → rule yang TIDAK terdaftar di sini = MATI.
+# Isi: potensi bug logika/mekanisme yang bisa diamati tanpa type-resolution (task `detekt` polos
+# tidak punya type-resolution; rule yang butuh itu diam-diam tidak jalan, jadi SENGAJA tidak
+# didaftarkan). Rule gaya/naming/kompleksitas SENGAJA mati: Compose (fun PascalCase, layar
+# ratusan baris) cuma bikin noise. `catch (e: Exception)` lebar (~60 titik: FileSorter, Shizuku,
+# backup, updater) SENGAJA diterima → TooGenericExceptionCaught/SwallowedException tidak
+# diaktifkan. Nama rule salah ketik = config validation gagal (lihat log CI), bukan diam-diam
+# hilang. Tambah rule baru HANYA kalau punya bukti temuan nyata, jangan "biar lengkap".
+# STATUS: NOT VERIFIED — belum pernah dijalankan di Sortify (tanpa Gradle/SDK di sandbox);
+# baru terverifikasi setelah laporan CI pertama.
+
+potential-bugs:
+  active: true
+  CastToNullableType:
+    active: true
+  EqualsAlwaysReturnsTrueOrFalse:
+    active: true
+  EqualsWithHashCodeExist:
+    active: true
+  # Dua titik exit proses di Sortify TERBUKTI disengaja (dibaca langsung dari sumber, bukan asumsi):
+  #  - util/CrashLogger.kt: `exitProcess(10)` hanya fallback bila TIDAK ada handler default sebelumnya
+  #    (dalam `Thread.setDefaultUncaughtExceptionHandler`, setelah crash log ditulis).
+  #  - shizuku/FileOpsUserService.kt: `System.exit(0)` di `destroy()` = kontrak user-service Shizuku
+  #    (proses user-service harus mati sendiri saat unbind).
+  # Hanya 2 berkas ini yang dikecualikan; exit di tempat lain TETAP dilaporkan.
+  ExitOutsideMain:
+    active: true
+    excludes:
+      - '**/util/CrashLogger.kt'
+      - '**/shizuku/FileOpsUserService.kt'
+  ExplicitGarbageCollectionCall:
+    active: true
+  InvalidRange:
+    active: true
+  IteratorHasNextCallsNextMethod:
+    active: true
+  IteratorNotThrowingNoSuchElementException:
+    active: true
+  MapGetWithNotNullAssertionOperator:
+    active: true
+  MissingPackageDeclaration:
+    active: true
+  UnconditionalJumpStatementInLoop:
+    active: true
+  UnsafeCallOnNullableType:
+    active: true
+  UselessPostfixExpression:
+    active: true
+  WrongEqualsTypeParameter:
+    active: true
+
+coroutines:
+  active: true
+  GlobalCoroutineUsage:
+    active: true
+
+exceptions:
+  active: true
+  ExceptionRaisedInUnexpectedLocation:
+    active: true
+  InstanceOfCheckForException:
+    active: true
+  NotImplementedDeclaration:
+    active: true
+  ObjectExtendsThrowable:
+    active: true
+  PrintStackTrace:
+    active: true
+  RethrowCaughtException:
+    active: true
+  ReturnFromFinally:
+    active: true
+  ThrowingExceptionFromFinally:
+    active: true
+  ThrowingExceptionInMain:
+    active: true
+  ThrowingNewInstanceOfSameException:
+    active: true
+
+# Catch kosong diizinkan kalau variabelnya `_` / `ignore*` / `expected*` (default rule).
+empty-blocks:
+  active: true
+  EmptyCatchBlock:
+    active: true
+  EmptyDoWhileBlock:
+    active: true
+  EmptyElseBlock:
+    active: true
+  EmptyFinallyBlock:
+    active: true
+  EmptyForBlock:
+    active: true
+  EmptyIfBlock:
+    active: true
+  EmptyTryBlock:
+    active: true
+  EmptyWhenBlock:
+    active: true
+  EmptyWhileBlock:
+    active: true
+
+# Vital Guard yang bisa dicek lewat import (tanpa type-resolution): GlobalScope & runBlocking
+# (blocking main / coroutine liar), AsyncTask (deprecated).
+# Catatan: `widget/ScanWidgetProvider.kt` mengimpor runBlocking (baca DataStore di main thread,
+# dikomentari "aman" di sumbernya) → SENGAJA TIDAK dikecualikan: itu temuan nyata terhadap guard
+# threading dan harus tetap terlihat di laporan sampai ada keputusan eksplisit.
+style:
+  active: true
+  ForbiddenImport:
+    active: true
+    imports:
+      - 'kotlinx.coroutines.GlobalScope'
+      - 'kotlinx.coroutines.runBlocking'
+      - 'android.os.AsyncTask'

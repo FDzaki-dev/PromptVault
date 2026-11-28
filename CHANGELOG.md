@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI] Workflow Boomly diadaptasi ke Sortify -- Batch 1.0.0 (2026-11-28)
+
+Build/rilis disederhanakan (build debug -> build signed release -> GitHub Release dengan jalur cadangan, runner dipin
+`ubuntu-24.04`), dan analisis statis + tes unit pindah ke workflow paralel non-blocking yang menghasilkan
+`laporan-untuk-claude.txt` (detekt, lint, SpotBugs, ArchUnit, tes, peringatan kompilator). Tidak ada perubahan perilaku app.
+Tag Release, nama APK, dan judul Release tetap sama (dibaca updater in-app).
+
+File: `.github/workflows/build.yml`, `.github/workflows/android-artifact.yml` (baru), `config/detekt/*` (baru),
+`config/spotbugs/*` (baru), `app/build.gradle.kts`, `app/src/test/.../ArchitectureTest.kt` (baru).
+Status: NOT VERIFIED -- belum ada run CI setelah perubahan ini.
+
 ## [UI][MATERIAL3] Kilau di tepi kartu dibuat lebih kelihatan (2026-09-12)
 
 Kilau hijau lembut di tepi kartu/kontrol sebelumnya terlalu tipis, hampir
