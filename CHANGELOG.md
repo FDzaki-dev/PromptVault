@@ -3,6 +3,23 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Triase SpotBugs 476 temuan + batas lokasi laporan 80 -- Batch 1.0.5 (2026-11-28)
+
+Run CI ke-5 (Batch 1.0.4) terverifikasi: lint 0 error, detekt 0 temuan (typed 0), ArchUnit lulus (8 aturan), 73 tes unit lulus,
+peringatan kompilator 0. SpotBugs tetap 476 temuan, kini dengan contoh lokasi per aturan. Batch ini mentriase daftar itu:
+
+- `config/spotbugs/exclude.xml`: 387 temuan disaring dengan bukti per blok (komentar di file): gaya penamaan (NM_*), artefak Compose/Kotlin
+  (BC_VACUOUS_INSTANCEOF, BC_BAD_CAST_TO_ABSTRACT_COLLECTION, NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE, NP_NONNULL_PARAM_VIOLATION),
+  dan temuan tunggal yang dibaca di sumber (DM_EXIT Shizuku `destroy`, `object ShizukuManager`, `TEMP_FILE_MARKERS`, pola `use {}` Kotlin).
+  Tersisa 89 temuan yang sengaja tetap tampil: NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE 76, RV_RETURN_VALUE_IGNORED_BAD_PRACTICE 8, DE_MIGHT_IGNORE 5.
+- `.github/workflows/android-artifact.yml`: laporan SpotBugs menampilkan maks 80 lokasi per aturan (sebelumnya 6) supaya 76 titik
+  NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE bisa dibaca semuanya. Hanya format laporan; gerbang lulus/gagal dan task Gradle tidak berubah.
+
+Tidak ada perubahan kode app maupun perilaku. Status: NOT VERIFIED sampai run CI berikutnya (filter diuji dengan SpotBugs 4.8.6 asli pada jar
+sampel dan jq 1.7.1 pada SARIF sintetis; bytecode Sortify tidak bisa dikompilasi di sandbox).
+
+File: `config/spotbugs/exclude.xml`, `.github/workflows/android-artifact.yml`.
+
 ## [FIX] Sisa deprecated ikon + laporan SpotBugs berisi contoh per aturan -- Batch 1.0.4 (2026-11-28)
 
 Run CI ke-4 (Batch 1.0.3) mengonfirmasi hasil sebelumnya: lint 0 error, detekt 0 temuan (typed 0), ArchUnit lulus (8 aturan),

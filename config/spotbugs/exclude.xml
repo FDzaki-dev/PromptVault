@@ -8,7 +8,9 @@
      temuan yang belum terverifikasi. Setelah laporan CI Sortify pertama (daftar aturan + titik temuan ada di laporan-untuk-claude.txt),
      triase per pattern dan tambahkan blok `<Match>` HANYA bila terbukti bukan bug nyata.
      Dipakai hanya lewat `./gradlew spotbugsDebug -Psortify.spotbugs=true` (workflow `android-artifact.yml`); build/rilis biasa
-     tidak menyentuh file ini. STATUS: NOT VERIFIED — belum pernah dijalankan di Sortify. -->
+     tidak menyentuh file ini. STATUS: SpotBugs sudah berjalan di CI Sortify (SARIF terbentuk, run 3 sampai 5). Blok triase Batch 1.0.5 di bawah
+     NOT VERIFIED sampai laporan run 6: hitungan temuan harus turun dari 476 ke sekitar 89; bila tidak turun, regex Class/Method
+     tidak cocok dengan nama kelas bytecode dan blok itu tidak berefek (temuan tetap tampil, tidak ada yang tersembunyi). -->
 <FindBugsFilter>
     <!-- Kelas hasil generator: resource R, singleton Compose, lambda/inline sintetis. -->
     <Match>
@@ -67,5 +69,81 @@
     <Match>
         <Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>
         <Field name="$stable"/>
+    </Match>
+
+    <!-- ===== Triase Batch 1.0.5 (laporan CI run 5, commit d95bfd6, 476 temuan) =====
+         Aturan: buang HANYA yang terbukti bukan bug nyata. Bukti sumber yang dicek pada ZIP Batch 1.0.4: 0 berkas .java,
+         0 pemakaian `!!`, 0 cast eksplisit ke List/Map/Set/Collection, peringatan kompilator Kotlin 0, dan semua lokasi sampel
+         dengan nomor baris 0 atau melebihi panjang berkas sumber (kode hasil inline/sintetis, bukan baris yang ditulis manusia). -->
+
+    <!-- A. Gaya penamaan, tidak punya efek runtime. 8x CLASS: semua lokasi sampel berada tepat di baris `@Serializable` (kelas
+         `$serializer` buatan kotlinx.serialization). 20x METHOD: fungsi `@Composable` PascalCase sesuai konvensi Compose
+         (EmptyState, GroupedListRow, RuleCard, SectionHeader, SegmentedControl). Penamaan Kotlin dijaga detekt (0 temuan). -->
+    <Match>
+        <Bug pattern="NM_CLASS_NAMING_CONVENTION,NM_METHOD_NAMING_CONVENTION"/>
+    </Match>
+
+    <!-- B. BC_VACUOUS_INSTANCEOF (55x): kompilator Kotlin sudah melaporkan `is` yang selalu benar sebagai peringatan dan jumlahnya 0,
+         jadi semua titik berasal dari kode hasil kompilator/Compose. Semua 6 lokasi sampel melebihi panjang berkas
+         (EmptyState.kt 84 baris vs 101/102, GroupedListRow.kt 98 vs 116/118/125, MainActivity.kt 602 vs 622). -->
+    <Match>
+        <Bug pattern="BC_VACUOUS_INSTANCEOF"/>
+    </Match>
+
+    <!-- C. BC_BAD_CAST_TO_ABSTRACT_COLLECTION (22x): sumber tidak punya satu pun cast eksplisit ke koleksi, dan semua 6 lokasi sampel
+         melebihi panjang berkas (RuleRepository.kt 185 baris vs 194/213/230/236, MoveHistoryRepository.kt 90 vs 100,
+         MainActivity.kt 602 vs 607): cast hasil inline stdlib/serialization. -->
+    <Match>
+        <Bug pattern="BC_BAD_CAST_TO_ABSTRACT_COLLECTION"/>
+    </Match>
+
+    <!-- D. NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE (246x) dan NP_NONNULL_PARAM_VIOLATION (21x): sumber 100% Kotlin tanpa `!!`,
+         sehingga parameter bertipe `T?` tidak mungkin di-dereference tanpa pengaman dan literal null tidak mungkin dikirim ke parameter
+         non-null (kompilator menolak). Penyebabnya parameter `$composer: Composer?` yang ditambahkan Compose compiler ke setiap
+         composable/lambda (lokasi sampel: lambda setContent/composable di MainActivity.kt) dan jembatan coroutine (lokasi sampel
+         NP_NONNULL: semua 16 yang terlihat bernomor baris 0 di repository). NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE SENGAJA TIDAK
+         disaring: tipe platform JDK (mis. File.listFiles) bisa menjadi NPE nyata, jadi tiap titiknya harus dibaca. -->
+    <Match>
+        <Bug pattern="NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE,NP_NONNULL_PARAM_VIOLATION"/>
+    </Match>
+
+    <!-- E. RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT (6x): KEENAM lokasi terlihat di laporan dan semuanya melebihi panjang berkas
+         (BackupManager.kt 148 vs 155, LegacyDataMigration.kt 124 vs 127/131, RuleRepository.kt 185 vs 233, VaultConfigBackup.kt
+         175 vs 179/180) = kode hasil inline. Dibatasi ke 4 kelas itu agar kasus baru di kelas lain tetap tampil. -->
+    <Match>
+        <Bug pattern="RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"/>
+        <Class name="~com\.elprompter\.promptvault\.(data\.(BackupManager|LegacyDataMigration|RuleRepository)|util\.VaultConfigBackup)(\$.*)?"/>
+    </Match>
+
+    <!-- F. Temuan tunggal, dibaca satu per satu di sumber, dibatasi ke kelasnya. -->
+    <!-- F1. DM_EXIT: FileOpsUserService.destroy() dipanggil Shizuku saat unbind dan sengaja mengakhiri proses UserService
+         (proses terpisah dari app); `System.exit(0)` di sana adalah kontrak UserService Shizuku. -->
+    <Match>
+        <Bug pattern="DM_EXIT"/>
+        <Class name="com.elprompter.promptvault.shizuku.FileOpsUserService"/>
+    </Match>
+    <!-- F2. ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD (3x, ShizukuManager.kt:88/93/110): ShizukuManager adalah `object` (singleton);
+         properti `object` Kotlin dikompilasi sebagai field static, jadi tulisan dari `init`/`refreshStatus` memang begitu. -->
+    <Match>
+        <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
+        <Class name="~com\.elprompter\.promptvault\.shizuku\.ShizukuManager(\$.*)?"/>
+    </Match>
+    <!-- F3. MS_EXPOSE_REP (FileSorter.kt:134): `internal val TEMP_FILE_MARKERS = listOf(...)` bertipe List read-only Kotlin, tanpa
+         pemanggil Java (0 berkas .java). Sama alasannya dengan EI_EXPOSE_REP di atas. -->
+    <Match>
+        <Bug pattern="MS_EXPOSE_REP"/>
+        <Class name="com.elprompter.promptvault.util.FileSorterKt"/>
+    </Match>
+    <!-- F4. FileSorter (nama kelas dan kelas turunan lambda/continuation):
+         - SA_LOCAL_SELF_ASSIGNMENT (baris 1055): baris itu hanya ekspresi `created` penutup `try { } catch { }` di findOrCreateChildDirSaf;
+           tidak ada penugasan di sumber (artefak penampung hasil try-expression).
+         - NP_LOAD_OF_KNOWN_NULL_VALUE (baris 1228): resolveSafRuleDestinations sengaja menyimpan null ke Map<String, DocumentFile?>
+           untuk folder yang gagal dibuat (sudah dilog sekali); pemanggil processCandidate memeriksa `ruleDestDir == null` lalu skip.
+         - NP_LOAD_OF_KNOWN_NULL_VALUE (baris 1794): pengecekan ulang `destinationRoot != null` untuk label `destLabel` di jalur else; benar.
+         - OBL_UNSATISFIED_OBLIGATION (baris 1474): moveFileToSafDestination membuka `file.inputStream().use { }` dan `output.use { }`,
+           keduanya tertutup; SpotBugs tidak mengenali `closeFinally` dari `use` Kotlin. -->
+    <Match>
+        <Bug pattern="SA_LOCAL_SELF_ASSIGNMENT,NP_LOAD_OF_KNOWN_NULL_VALUE,OBL_UNSATISFIED_OBLIGATION"/>
+        <Class name="~com\.elprompter\.promptvault\.util\.FileSorter(\$.*)?"/>
     </Match>
 </FindBugsFilter>
