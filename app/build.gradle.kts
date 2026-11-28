@@ -5,11 +5,12 @@ import java.io.FileInputStream
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
-    // [Batch 1.0.0, adaptasi CI Boomly] detekt 1.23.6 (dibangun thd Kotlin 1.9.23, terdekat dgn Kotlin 1.9.24 proyek ini).
-    // Versi dideklarasikan di modul ini (bukan root) -- NOT VERIFIED: belum dijalankan (sandbox tanpa Gradle).
-    id("io.gitlab.arturbosch.detekt") version "1.23.6"
+    // [Batch 1.0.0, adaptasi CI Boomly] detekt dideklarasikan di modul ini (bukan root).
+    // [Batch 1.0.15, toolchain tahap 3] detekt 1.23.6 -> 1.23.8 (dibangun thd Kotlin 2.0.21 = Kotlin proyek; 1.23.6 dibangun thd 1.9.23). Rollback: 1.23.6.
+    id("io.gitlab.arturbosch.detekt") version "1.23.8"
 }
 
 val keystorePropsFile = rootProject.file("keystore.properties")
@@ -99,9 +100,8 @@ android {
         // Stub/Proxy Kotlin oleh AGP -- lihat shizuku/ package.
         aidl = true
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.14"
-    }
+    // [Batch 1.0.15, toolchain tahap 3] `composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }` dihapus: compiler Compose kini
+    // plugin `org.jetbrains.kotlin.plugin.compose` (versi = Kotlin 2.0.21), lihat blok `composeCompiler` di bawah.
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -117,6 +117,14 @@ android {
     // reboot-survival end-to-end sbg gap test terdokumentasi". Runner CI
     // (~7GB) terbukti tidak cukup utk Robolectric shadow-classload Android
     // SDK + Gradle/Kotlin daemon resident, TERLEPAS dari tuning heap/fork.
+}
+
+// [Batch 1.0.15, toolchain tahap 3] Strong skipping DIMATIKAN sengaja: sejak Kotlin 2.0.20 aktif otomatis dan mengubah perilaku rekomposisi
+// (composable dengan parameter tak stabil jadi bisa di-skip, lambda otomatis di-remember). Compiler 1.5.14 sebelumnya memakai default mati,
+// jadi mematikannya = perilaku UI sama dengan sebelum batch ini (zero-regression; tak bisa diuji di device dari sandbox). Mengaktifkan
+// strong skipping = batch terpisah.
+composeCompiler {
+    enableStrongSkippingMode = false
 }
 
 dependencies {

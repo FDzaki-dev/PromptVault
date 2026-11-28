@@ -3,6 +3,27 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 3: Kotlin 1.9.24 -> 2.0.21 -- Batch 1.0.15 (2026-11-28)
+
+Run laporan ke-17 (Batch 1.0.14, activity-compose 1.9.3, commit abcc3c4) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0),
+ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 0. Tahap 2b cluster 2 selesai. Batch ini = tahap 3 (pilihan eksplisit user), tahap paling berisiko:
+
+- `build.gradle.kts` (root): plugin `org.jetbrains.kotlin.android` dan `plugin.serialization` 1.9.24 -> 2.0.21 (rilis 2.0.x terakhir); KSP 1.9.24-1.0.20 -> 2.0.21-1.0.28 (rilis google/ksp, KSP1);
+  plugin baru `org.jetbrains.kotlin.plugin.compose` 2.0.21 (compiler Compose pindah ke repo Kotlin, versi = Kotlin).
+- `app/build.gradle.kts`: terapkan plugin compose; hapus `composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }` (langkah migrasi resmi); detekt 1.23.6 -> 1.23.8
+  (dibangun thd Kotlin 2.0.21; 1.23.6 dibangun thd 1.9.23); blok `composeCompiler { enableStrongSkippingMode = false }`.
+- Strong skipping sengaja DIMATIKAN: sejak Kotlin 2.0.20 aktif otomatis dan mengubah perilaku rekomposisi; compiler 1.5.14 default mati, jadi UI berperilaku sama. Mengaktifkannya = batch terpisah.
+- Tidak disentuh: AGP 8.7.3, Gradle 8.9, compileSdk/targetSdk/minSdk, Compose BOM 2024.06.00, kotlinx-serialization-json 1.6.3, Room 2.6.1, library lain, workflow, signing, versi, kode sumber.
+
+Risiko (semua NOT VERIFIED): compiler K2 baru bisa memunculkan error/peringatan baru pada sumber yang tak diubah; properti `enableStrongSkippingMode` di plugin 2.0.21 disimpulkan ada;
+AGP 8.7.3 di atas rentang uji resmi KGP 2.0.20-2.0.21 (AGP 7.1.3-8.5; Gradle 8.9 didukung); Compose runtime 1.6.8 (BOM 2024.06.00), serialization-json 1.6.3, dan Room 2.6.1 + KSP1 dengan Kotlin 2.0.21
+belum terbukti; temuan SpotBugs/ArchUnit bisa bergeser karena bytecode Kotlin 2.0 berbeda (dugaan).
+Rollback: Kotlin/serialization 1.9.24, KSP 1.9.24-1.0.20, hapus plugin compose + blok `composeCompiler`, pulihkan `composeOptions` 1.5.14, detekt 1.23.6.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (16 isu), peringatan kompilator 0 (K2 boleh menambah; catat lokasi), 73 tes lulus, ArchUnit/SpotBugs/detekt bersih.
+Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak ada di sandbox; dicek: dokumentasi resmi migrasi Compose compiler, tabel kompatibilitas KGP, rilis KSP, rilis detekt, `preflight_check.sh`, diff dibaca manual).
+
+File (2 non-dokumen): `build.gradle.kts`, `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 2b cluster 2: activity-compose 1.9.1 -> 1.9.3 -- Batch 1.0.14 (2026-11-28)
 
 Run laporan ke-16 (Batch 1.0.13, lifecycle 2.8.7, commit c0bbdf2) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0),
