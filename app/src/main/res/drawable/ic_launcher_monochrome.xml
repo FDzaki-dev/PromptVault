@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Layer monochrome (themed icon API 33+): hanya alpha yang dipakai sistem,
+         warna diabaikan. Siluet sama dengan ic_launcher_foreground: kartu
+         manifest dengan tab folder dan 3 garis sebagai lubang transparan. -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M30,26 h48 a4,4 0 0 1 4,4 v48 a4,4 0 0 1 -4,4 h-48 a4,4 0 0 1 -4,-4 v-48 a4,4 0 0 1 4,-4 z M33,29 h14 v5 a2,2 0 0 1 -2,2 h-12 z M38,50 h32 v4 h-32 z M38,60 h32 v4 h-32 z M38,70 h20 v4 h-20 z" />
+</vector>

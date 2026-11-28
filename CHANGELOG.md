@@ -3,6 +3,22 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] MonochromeLauncherIcon (layer themed icon) -- Batch 1.0.9 (2026-11-28)
+
+Run CI ke-9 (Batch 1.0.8) terverifikasi: lint 27 -> 20 isu (0 error, 20 warning), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
+73 tes unit lulus, peringatan kompilator 0, semua exit Gradle 0. Batch ini menutup 1 dari 20 isu sisa, tanpa perubahan perilaku aplikasi:
+
+- `res/drawable/ic_launcher_monochrome.xml` (baru) + `<monochrome>` di `res/mipmap-anydpi/ic_launcher.xml` (`MonochromeLauncherIcon`): layer
+  themed icon API 33+. Siluet = kartu manifest dari `ic_launcher_foreground` (geometri sama), tab dan 3 garis menjadi lubang transparan
+  (`fillType="evenOdd"`; sistem hanya memakai alpha, warna diabaikan). Background dan foreground tidak berubah; device API < 33 mengabaikan layer ini.
+  Manifest, widget (`@mipmap/ic_launcher`), splash, dan ikon notifikasi tidak disentuh.
+
+Harapan run 10: lint 20 -> 19 isu (0 error). Sisa 19 = keputusan produk atau risiko tinggi: `GradleDependency` 16, `OldTargetApi` 1,
+`LockedOrientationActivity` + `DiscouragedApi` 2. Tidak disentuh: `minSdk`, `targetSdk`, versi library, portrait, signing, workflow, versi.
+Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak ada di sandbox; dicek: `xmllint`, `preflight_check.sh`, pratinjau siluet, diff dibaca manual).
+
+File (2 non-dokumen): `res/drawable/ic_launcher_monochrome.xml` (baru), `res/mipmap-anydpi/ic_launcher.xml`.
+
 ## [LINT] Lint tahap 2: mipmap-anydpi, ellipsis, mutableIntStateOf -- Batch 1.0.8 (2026-11-28)
 
 Run CI ke-8 (Batch 1.0.7) terverifikasi: lint 75 -> 27 isu (0 error; RedundantLabel, UnusedAttribute, TypographyDashes, PluralsCandidate = 0),

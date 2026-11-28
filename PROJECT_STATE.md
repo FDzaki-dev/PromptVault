@@ -4,7 +4,7 @@
 > Urutan prioritas sumber: ZIP/source terbaru > file ini > README > CHANGELOG.
 
 ## [RESUME POINT]
-Batch 1.0.8 (lint tahap 2: `mipmap-anydpi-v26` -> `mipmap-anydpi` + hapus `ic_launcher_round` duplikat, 2 ellipsis, 3 `mutableIntStateOf`) -> KODE SELESAI, CI NOT VERIFIED -> user jalankan DAILY UPDATE, lalu kirim `laporan-untuk-claude.txt` run 9; langkah berikutnya: cek lint 27 -> 20 isu (0 error) dan tak ada regresi; lalu tawarkan: GradleDependency/OldTargetApi (risiko tinggi), MonochromeLauncherIcon, atau item Fase 3 ROADMAP
+Batch 1.0.9 (MonochromeLauncherIcon: layer monochrome ikon adaptif) -> KODE SELESAI, CI NOT VERIFIED -> user jalankan DAILY UPDATE, kirim `laporan-untuk-claude.txt` run 10; langkah berikutnya: cek lint 20 -> 19 isu (0 error) dan tak ada regresi; lalu tawarkan: GradleDependency/OldTargetApi (risiko tinggi) atau item Fase 3 ROADMAP
 
 ## Aturan pinned (LOCKED atas perintah eksplisit user; sesi mana pun dilarang mencabut tanpa instruksi baru)
 1. **Dilarang bump versi manual.** `versionCode`/`versionName` di `app/build.gradle.kts` 100% otomatis dari `GITHUB_RUN_NUMBER` (`versionName` = `1.0.<run>`, fallback `1.0.0-dev` hanya di luar CI). Label Batch (1.0.x) hanya label deliverable/commit/ZIP, tidak terkait versi aplikasi. (LOCKED 2026-08-27)
@@ -13,8 +13,8 @@ Batch 1.0.8 (lint tahap 2: `mipmap-anydpi-v26` -> `mipmap-anydpi` + hapus `ic_la
 4. **Status proyek DISCONTINUED (2026-08-29)** atas keputusan user: jangan memulai kerjaan baru tanpa permintaan eksplisit. Fase 3 `ROADMAP.md` tetap "welcome" bila disebut by name; permintaan eksplisit user (batch CI, triase, lint) sah dikerjakan.
 
 ## Verifikasi terakhir
-- **CI run 8 (commit 7ec3579, Batch 1.0.7) = VERIFIED**: ArchUnit LULUS (8 aturan), SpotBugs 0, detekt 0, detekt typed 0, tes unit 73 LULUS, peringatan kompilator 0, `lintDebug` 0 error / 27 isu (24 warning, 3 info; 75 -> 27: RedundantLabel, UnusedAttribute, TypographyDashes, PluralsCandidate = 0, jadi `tools:targetApi` dan path `app/lint.xml` terbukti bekerja). Semua exit Gradle 0.
-- **Batch 1.0.8**: belum dijalankan di CI (NOT VERIFIED). Dicek di sandbox: `xmllint` 3 XML lulus, `scripts/preflight_check.sh` lulus, diff dibaca manual. Gradle/Android SDK tidak ada di sandbox (Maven/Google diblokir): build, lint, detekt, SpotBugs, tes tidak bisa dijalankan di sini. Menyentuh 6 file non-dokumen (di atas batas 5): pembenaran = pilihan eksplisit user "Lint tahap 2" mencakup 3 kelompok mekanis yang semuanya tanpa perubahan perilaku. Perilaku di device belum diverifikasi.
+- **CI run 9 (commit d139500, Batch 1.0.8) = VERIFIED**: ArchUnit LULUS (8 aturan), SpotBugs 0, detekt 0, detekt typed 0, tes unit 73 LULUS, peringatan kompilator 0, `lintDebug` 0 error / 20 isu (20 warning; 27 -> 20: `ObsoleteSdkInt`, `UnusedResources`, `TypographyEllipsis`, `AutoboxingStateCreation` = 0). Semua exit Gradle 0.
+- **Batch 1.0.9**: belum dijalankan di CI (NOT VERIFIED). Dicek di sandbox: `xmllint` 2 XML lulus, pratinjau siluet monochrome, `scripts/preflight_check.sh`, diff dibaca manual. Gradle/Android SDK tidak ada di sandbox: build, lint, detekt, SpotBugs, tes tidak bisa dijalankan di sini. Menyentuh 2 file non-dokumen (1 baru). Tampilan themed icon di device (API 33+) belum diverifikasi.
 - Penanda laporan CI harus cocok sebelum dipakai: `APP_NAME=Sortify`, `APPLICATION_ID=com.elprompter.promptvault`, `GRADLE_ROOT_PROJECT=Sortify`, `PROJECT=PromptVault`. `RUN_NUMBER` = counter workflow laporan, BUKAN versionCode.
 
 ## Konfigurasi proyek (diverifikasi dari sumber 2026-11-28)
@@ -34,7 +34,7 @@ Batch 1.0.8 (lint tahap 2: `mipmap-anydpi-v26` -> `mipmap-anydpi` + hapus `ic_la
 - **Packaging**: jalankan `scripts/preflight_check.sh` sebelum ZIP; `unzip -l` hasil ZIP dan pastikan `.github/workflows` dan `.gitignore` ada (JANGAN `zip -x '*.git*'`).
 
 ## Risiko terbuka
-1. **Batch 1.0.8 belum diuji CI.** (a) `mipmap-anydpi` (tanpa `-v26`) berisi adaptive-icon: aman selama minSdk 26; bila minSdk pernah diturunkan di bawah 26, kembalikan ke `-v26`. (b) `ic_launcher_round.xml` dihapus (identik dengan `ic_launcher.xml`, tidak dirujuk: manifest memakai `@mipmap/ic_launcher` untuk `roundIcon`). (c) `mutableIntStateOf` menggantikan `mutableStateOf(0)` di `tab` (ActivityLog), `selectedHomeTab` (Home), `index` (Onboarding): semuanya `remember` biasa (bukan saveable), perilaku identik. (d) 2 teks UI berganti "..." menjadi "…" (kosmetik).
+1. **Batch 1.0.9 belum diuji CI.** `ic_launcher_monochrome.xml` (vector `evenOdd`, siluet kartu dengan lubang tab+garis) dan `<monochrome>` di `mipmap-anydpi/ic_launcher.xml`: diabaikan di API < 33, tampilan di device belum dicek. `mipmap-anydpi` (tanpa `-v26`) aman selama minSdk 26; bila minSdk pernah diturunkan di bawah 26, kembalikan ke `-v26`.
 2. `tools:targetApi="33"` di `<application>` (Batch 1.0.7) berlaku untuk seluruh subtree manifest dan menyembunyikan `UnusedAttribute` lain di sana.
 3. Perilaku Shizuku `moveFile` baru (rollback salinan bila `src` tak terhapus, Batch 1.0.6) belum dicoba di device.
 4. Widget memperbarui asinkron (`goAsync`, Batch 1.0.2), belum dicek di device.
@@ -42,7 +42,6 @@ Batch 1.0.8 (lint tahap 2: `mipmap-anydpi-v26` -> `mipmap-anydpi` + hapus `ic_la
 
 ## Sisa lint (sengaja belum disentuh, keputusan produk bukan bug)
 - `GradleDependency` (16; Compose BOM 2024.06.00 dan AndroidX: naik versi harus kompatibel dengan Kotlin 1.9.24/AGP 8.5.2), `OldTargetApi` (targetSdk 34), `LockedOrientationActivity` + `DiscouragedApi` (portrait dikunci).
-- `MonochromeLauncherIcon` (1; ikon adaptif tanpa layer monochrome untuk themed icon API 33+): butuh aset baru, keputusan desain.
 
 ## Peta kode (`app/src/main/java/com/elprompter/promptvault/`)
 - `data/` (DataStore: Rule, `SettingsRepository`, repositori log/history), `data/db/` (Room: AppDatabase, Entity, Dao), `shizuku/` (`ShizukuManager`, `FileOpsUserService`), `update/` (in-app updater), `widget/` (`ScanWidgetProvider`), `worker/` (WorkManager: `AutoSortWorker`, `ManualScanWorker`, `ScanExecution`, `AutoSortNotification`, `WorkScheduler`, `BootCompletedReceiver`).
