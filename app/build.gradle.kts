@@ -151,7 +151,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.7.7")
 
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    // [Batch 1.0.19, toolchain tahap 2b cluster 5] datastore-preferences 1.1.1 -> 1.1.7 (20 Mei 2025; rilis 1.1.x terakhir, dependensi kompilasi tetap kotlin-stdlib 1.8.22).
+    // 1.2+ ditunda: 1.2.0-alpha01 menaikkan kotlin-stdlib ke 2.1.10 dan 1.2.0 dilaporkan regresi dukungan 16 KB page size. Rollback: 1.1.1.
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
     // [Batch 1.0.17, toolchain tahap 2b cluster 3] work-runtime-ktx 2.9.1 -> 2.10.0 (30 Okt 2024, dikompilasi SDK 35; catatan rilis resmi memuat
     // perbaikan foreground worker dataSync/shortService yang timeout tanpa stopSelf + stop reason STOP_REASON_FOREGROUND_SERVICE_TIMEOUT).
     // 2.10.1+ dan 2.11+ ditunda (dependensi/metadata Kotlin belum terbukti). Rollback: kembalikan ke 2.9.1.

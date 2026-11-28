@@ -3,6 +3,24 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 2b cluster 5: datastore-preferences 1.1.1 -> 1.1.7 -- Batch 1.0.19 (2026-11-29)
+
+Run laporan ke-22 (Batch 1.0.18, core-ktx 1.15.0 + retry build.yml, commit 37f798a) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
+73 tes unit lulus, peringatan kompilator 1 (baseline); `build.yml` hijau (dilaporkan user). Batch ini = cluster 5 dari tahap 2b, satu variabel risiko:
+
+- `app/build.gradle.kts`: `androidx.datastore:datastore-preferences` 1.1.1 -> 1.1.7 (20 Mei 2025, rilis 1.1.x terakhir). Perbandingan dependensi artefak: 1.1.1 -> 1.1.2 dan 1.1.6 -> 1.1.7 hanya mengganti versi artefak
+  datastore (kotlin-stdlib kompilasi tetap 1.8.22). Sengaja TIDAK ke 1.2+: 1.2.0-alpha01 menaikkan kotlin-stdlib ke 2.1.10 (proyek di Kotlin 2.0.21), dan satu plugin pihak ketiga mengembalikan 1.2.0 ke 1.1.7
+  karena regresi dukungan 16 KB page size.
+- Hasil baca kode: DataStore hanya dipakai lewat `preferencesDataStore`, `edit`, `booleanPreferencesKey`, `intPreferencesKey`, `stringPreferencesKey` (Rules, Settings, migrasi legacy); tanpa serializer atau
+  corruption handler kustom. Tidak ada perubahan kode.
+- Tidak disentuh: AGP, Gradle, Kotlin, KSP, Compose, library lain, `compileSdk`, `targetSdk`, `minSdk`, workflow, manifest, signing, versi.
+
+Risiko (NOT VERIFIED): isi catatan rilis 1.1.2-1.1.7 tidak dibaca (hanya dependensi metadata dibandingkan); kompilasi/tes nyata; persistensi Rules dan Settings di device setelah update. Rollback: 1.1.1.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (16 isu; `GradleDependency` datastore tetap muncul), peringatan kompilator 1, 73 tes lulus.
+Status: NOT VERIFIED sampai run CI berikutnya dan uji device (pasang di atas versi lama, cek Rules/Settings tetap ada; plus uji adb Android 15 yang masih tertunda).
+
+File (1 non-dokumen): `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 2b cluster 4: core-ktx 1.13.1 -> 1.15.0 + [CI] retry resolve plugin -- Batch 1.0.18 (2026-11-29)
 
 Run laporan ke-21 (Batch 1.0.17, work-runtime-ktx 2.10.0, commit 13844a9) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
