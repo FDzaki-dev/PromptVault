@@ -37,7 +37,9 @@ android {
     defaultConfig {
         applicationId = "com.elprompter.promptvault"
         minSdk = 26
-        targetSdk = 34
+        // [Batch 1.0.16, toolchain tahap 4] targetSdk 34 -> 35 (Android 15). Hanya angka ini yang berubah; butuh uji device (lihat PROJECT_STATE).
+        // Rollback: kembalikan ke 34.
+        targetSdk = 35
         versionCode = githubRunNumber ?: 1
         versionName = githubRunNumber?.let { "1.0.$it" } ?: "1.0.0-dev"
 

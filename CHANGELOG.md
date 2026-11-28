@@ -3,6 +3,28 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 4: targetSdk 34 -> 35 -- Batch 1.0.16 (2026-11-28)
+
+Run laporan ke-18 (Batch 1.0.15, Kotlin 2.0.21, commit 96b0f39) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
+73 tes unit lulus. Peringatan kompilator 1 (baru): `enableStrongSkippingMode` ditandai deprecated di plugin Compose 2.0.21; properti tetap berfungsi, pengganti `featureFlags` belum terbukti ada di 2.0.21.
+Tahap 3 selesai; batch ini = tahap 4 (pilihan eksplisit user), mengubah perilaku runtime di Android 15:
+
+- `app/build.gradle.kts`: `targetSdk` 34 -> 35. Tidak ada perubahan kode, manifest, library, atau workflow.
+- Hasil baca kode: `MainActivity` sudah memanggil `enableEdgeToEdge()` dan menangani insets (penegakan edge-to-edge Android 15 tidak mengubah layar utama); `setForeground()` di `runScanAndReport`
+  dibungkus try/catch (penolakan FGS dataSync dari BOOT_COMPLETED pada target 35 hanya menjatuhkan scan ke worker biasa); `BootCompletedReceiver` hanya menjadwalkan ulang WorkManager.
+- Risiko yang tersisa (dari dokumentasi resmi Android 15 untuk target 35): dataSync FGS dibatasi 6 jam per 24 jam lalu `Service.onTimeout`; WorkManager 2.9.1 (tetap) diduga belum menangani `onTimeout`
+  (dugaan, tidak diverifikasi; penanganannya ada di WorkManager 2.10+, cluster 2b terpisah). Scan periodik default 240 menit berdurasi singkat sehingga batas 6 jam praktis tak tercapai.
+- Tidak disentuh: AGP, Gradle, Kotlin, KSP, Compose, library, `compileSdk`, `minSdk`, workflow, signing, versi, kode sumber.
+
+Rollback: `targetSdk = 34`.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (16 isu; `OldTargetApi` tetap muncul), peringatan kompilator 1 (deprecated strong skipping), 73 tes lulus.
+Status: NOT VERIFIED sampai run CI berikutnya DAN uji device di Android 15 (Gradle/SDK/device tidak ada di sandbox).
+Uji device wajib (perintah dari dokumentasi resmi): `adb shell am compat enable FGS_BOOT_COMPLETED_RESTRICTIONS com.elprompter.promptvault` lalu
+`adb shell am broadcast -a android.intent.action.BOOT_COMPLETED com.elprompter.promptvault` (scan tetap jalan tanpa crash); `adb shell am compat enable FGS_INTRODUCE_TIME_LIMITS com.elprompter.promptvault`
+(batas waktu dataSync, tanpa crash); cek visual edge-to-edge (top bar, bottom bar, dialog, keyboard) di Android 15.
+
+File (1 non-dokumen): `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 3: Kotlin 1.9.24 -> 2.0.21 -- Batch 1.0.15 (2026-11-28)
 
 Run laporan ke-17 (Batch 1.0.14, activity-compose 1.9.3, commit abcc3c4) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0),
