@@ -3,6 +3,21 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Sisa deprecated ikon + laporan SpotBugs berisi contoh per aturan -- Batch 1.0.4 (2026-11-28)
+
+Run CI ke-4 (Batch 1.0.3) mengonfirmasi hasil sebelumnya: lint 0 error, detekt 0 temuan (typed 0), ArchUnit lulus (8 aturan),
+73 tes unit lulus, peringatan kompilator turun 9 -> 1. Batch ini:
+
+- `SettingsScreen.kt`: `Icons.Filled.HelpOutline` -> `Icons.AutoMirrored.Filled.HelpOutline` (peringatan deprecated terakhir).
+- `.github/workflows/android-artifact.yml`: bagian SpotBugs di `laporan-untuk-claude.txt` tidak lagi memotong 120 lokasi pertama
+  secara alfabetis (aturan terbesar tak pernah kelihatan); kini tiap aturan menampilkan maks 6 lokasi + pesan SpotBugs (160 karakter).
+  Hanya format laporan -- gerbang lulus/gagal, task Gradle, dan app tidak berubah.
+
+Tidak ada perubahan perilaku app. Status: NOT VERIFIED sampai run CI berikutnya (filter jq diuji pada SARIF sintetis, workflow lolos
+actionlint; Gradle tidak bisa dijalankan di sandbox).
+
+File: `ui/screens/SettingsScreen.kt`, `.github/workflows/android-artifact.yml`.
+
 ## [FIX] Peringatan deprecated ikon -> Icons.AutoMirrored -- Batch 1.0.3 (2026-11-28)
 
 Run CI ke-3 (Batch 1.0.2) mengonfirmasi perbaikan sebelumnya: lint 0 error, detekt 0 temuan (typed 0), ArchUnit lulus (8 aturan),

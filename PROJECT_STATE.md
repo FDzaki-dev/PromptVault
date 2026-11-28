@@ -34,13 +34,19 @@
 > pun DILARANG mencabut/melonggarkan tanpa instruksi eksplisit baru user.
 
 ## [RESUME POINT]
-Batch 1.0.3 (8 dari 9 deprecated ikon -> Icons.AutoMirrored, 5 file UI) -> KODE SELESAI, CI NOT VERIFIED -> user jalankan DAILY UPDATE, lalu kirim `laporan-untuk-claude.txt` run berikutnya; langkah berikutnya: sisa 1 deprecated (`SettingsScreen.kt:202` HelpOutline) + triase SpotBugs (476) -- butuh bukti per pola, lihat entri 1.0.3
+Batch 1.0.4 (deprecated ikon terakhir + laporan SpotBugs per-aturan) -> KODE SELESAI, CI NOT VERIFIED -> user jalankan DAILY UPDATE, lalu kirim `laporan-untuk-claude.txt` run berikutnya; langkah berikutnya: triase SpotBugs (476) per pola dari contoh lokasi di laporan baru, tambah `<Match>` di `config/spotbugs/exclude.xml` HANYA bila terbukti bukan bug
+
+## [FIX] Deprecated terakhir + format laporan SpotBugs (Batch 1.0.4, 2026-11-28)
+- **Hasil run 4 (commit 6373d37, Batch 1.0.3) = VERIFIED**: lint 0 error, detekt 0, typed 0, ArchUnit LULUS (8), tes LULUS (73), kompilator 9 -> 1 deprecated (`SettingsScreen.kt:202`), SpotBugs 476 (tidak berubah, daftar aturan identik dengan run 3).
+- **Diubah (2 file)**: `ui/screens/SettingsScreen.kt` (HelpOutline -> AutoMirrored; peringatan kompilator terakhir) dan `.github/workflows/android-artifact.yml` (laporan SpotBugs: maks 6 lokasi + pesan per aturan, ganti "120 pertama alfabetis"; hanya format laporan, gerbang CI tak berubah). `minSdk` tetap 26.
+- **Terbuka / NOT VERIFIED**: 1.0.4 menunggu run CI berikutnya. Filter jq baru diuji pada SARIF sintetis dan workflow lolos actionlint, tetapi belum pernah berjalan terhadap SARIF SpotBugs asli.
+- **Langkah berikutnya (SpotBugs 476)**: baca contoh lokasi per aturan di laporan run 5, buka sumbernya, saring di `exclude.xml` hanya pola yang terbukti bukan bug. Sisa lint 72 warning sengaja tidak disentuh (keputusan produk, bukan bug): bergantung minSdk 26 (`UnusedAttribute`, `ObsoleteSdkInt`, `mipmap-anydpi-v26`), `OldTargetApi` (targetSdk 34), `GradleDependency` (versi library), `PluralsCandidate`/`TypographyDashes` (teks UI), `LockedOrientationActivity`, `RedundantLabel`, `UnusedResources`.
 
 ## [FIX] Deprecated ikon AutoMirrored (Batch 1.0.3, 2026-11-28)
 - **Hasil run 3 (commit 82101fa, Batch 1.0.2) = VERIFIED**: lint 0 error, detekt 0, detekt typed 0, ArchUnit LULUS (8), tes unit LULUS (73), kompilator 9 deprecated, SpotBugs 476 (+1 vs run 2: `DE_MIGHT_IGNORE` `ScanExecution.kt:160` = catch best-effort yang sama, kini ada di helper `logWorkerFailure`; disengaja, bukan bug).
-- **Diperbaiki (5 file)**: `VaultTopBar`, `ActivityLogScreen`, `HomeScreen`, `OnboardingScreen`, `RuleListScreen` -> `Icons.AutoMirrored.Filled.*` (8 dari 9 peringatan). Ditunda: `SettingsScreen.kt:202` (batas 5 file/task). `minSdk` tetap 26.
-- **Terbuka / NOT VERIFIED**: hasil 1.0.3 menunggu run CI berikutnya (sandbox hanya cek sintaks).
-- **SpotBugs 476 tetap ditunda**: laporan hanya memuat 120 lokasi (terurut alfabetis, terpotong), sehingga lokasi `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` (246), `RV_*`, `SA_*`, `ST_*`, `OBL_*` tidak terlihat -> belum ada bukti untuk menyaring di `exclude.xml`. Perlu laporan dengan contoh lokasi per aturan (perubahan `android-artifact.yml`) sebelum triase.
+- **Diperbaiki (5 file)**: `VaultTopBar`, `ActivityLogScreen`, `HomeScreen`, `OnboardingScreen`, `RuleListScreen` -> `Icons.AutoMirrored.Filled.*` (8 dari 9 peringatan). Sisa `SettingsScreen.kt:202` dikerjakan di Batch 1.0.4. `minSdk` tetap 26.
+- **Status**: VERIFIED oleh CI run 4 (commit 6373d37): lint 0 error, detekt 0/0, ArchUnit LULUS, tes 73 LULUS, kompilator 9 -> 1 deprecated.
+- **SpotBugs 476 tetap ditunda**: laporan hanya memuat 120 lokasi (terurut alfabetis, terpotong), sehingga lokasi `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` (246), `RV_*`, `SA_*`, `ST_*`, `OBL_*` tidak terlihat -> belum ada bukti untuk menyaring di `exclude.xml`. Format laporan diperbaiki di Batch 1.0.4 (contoh lokasi per aturan) sebagai prasyarat triase.
 
 ## [FIX] Triase laporan CI run 2 (Batch 1.0.2, 2026-11-28)
 - **Hasil run 2 (commit 8b3b63a, Batch 1.0.1)**: ArchUnit LULUS (8 aturan), tes unit LULUS (73), `lintDebug` GAGAL (1 error `NewApi` `CrashLogger.kt:65`), detekt 2 / typed 5, SpotBugs 475, lint 72 warning, kompilator 9 deprecated.

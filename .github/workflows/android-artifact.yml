@@ -228,8 +228,8 @@ jobs:
                 echo "Per aturan (terbanyak dulu):"
                 jq -r '[.runs[].results[]?] | group_by(.ruleId) | map({r: .[0].ruleId, n: length}) | sort_by(-.n)[] | "  \(.n)x \(.r)"' "$SARIF" 2>/dev/null | head -n 40
                 echo ""
-                echo "Titik temuan (noise Kotlin disaring di config/spotbugs/exclude.xml; maks 120):"
-                jq -r '[.runs[].results[]?] | map({k: "\(.ruleId) @ \(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // 0)"}) | group_by(.k) | map("- \(.[0].k)" + (if length > 1 then " x\(length)" else "" end)) | .[:120][]' "$SARIF" 2>/dev/null
+                echo "Contoh titik temuan per aturan (maks 6 lokasi/aturan, pesan SpotBugs dipotong 160 karakter; noise Kotlin disaring di config/spotbugs/exclude.xml):"
+                jq -r '[.runs[].results[]?] | map({r: .ruleId, k: "\(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // 0)", m: ((.message.text // "") | gsub("\\s+"; " ") | .[0:160])}) | group_by(.r) | sort_by(-length)[] | "[\(.[0].r)] \(length)x -- contoh lokasi (maks 6):", (group_by(.k) | .[:6][] | "  - \(.[0].k)" + (if length > 1 then " x\(length)" else "" end) + " :: " + .[0].m)' "$SARIF" 2>/dev/null
               fi
             } > report-sarif.tmp
           else
