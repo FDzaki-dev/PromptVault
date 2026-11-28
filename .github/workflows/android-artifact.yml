@@ -1,9 +1,8 @@
 name: Android CI Artifact for Claude
 
 # Batch 1.0.0 — adaptasi `android-artifact.yml` Boomly (Batch 199/201/222/291/320, dari template SONIX) ke Sortify.
-# Menghasilkan SATU berkas teks ringkas `laporan-untuk-claude.txt` sebagai artifact resmi GitHub (upload-artifact@v7,
-# retensi 7 hari) + artifact terpisah `SRT_raw-reports_run<N>` berisi hasil MENTAH (detekt/lint/SpotBugs/ArchUnit/tes/log)
-# supaya penyaringan noise dapat diaudit (konstitusi: "simpan hasil mentah"). Boomly tidak punya artifact mentah; ini tambahan Sortify.
+# Menghasilkan SATU berkas teks ringkas `laporan-untuk-claude.txt` sebagai SATU-SATUNYA artifact resmi GitHub
+# (upload-artifact@v7, retensi 7 hari), persis seperti Boomly. Tidak ada artifact kedua (permintaan user: cukup satu, biar simple).
 # Penanda proyek (PROJECT/APP_NAME/APPLICATION_ID/GRADLE_ROOT_PROJECT/RESUME_POINT/COMMIT_SUBJECT/COMMIT) dan baris
 # `DETEKT_TYPED_DIAG` ada di kepala laporan, jadi aturan triase "cek penanda dulu" tetap berlaku. (Boomly memakai
 # `BATCH_PROJECT_STATE` dari baris "Batch terakhir" PROJECT_STATE.md; PROJECT_STATE Sortify tidak punya baris itu, jadi
@@ -403,7 +402,7 @@ jobs:
             echo "- $LINT_SUMMARY"
             echo "- $TEST_SUMMARY"
             echo "- $KWARN_SUMMARY"
-            echo "- Artifact: \`SRT_laporan-untuk-claude_run${RUN_NUMBER}\` (ringkas) · \`SRT_raw-reports_run${RUN_NUMBER}\` (hasil mentah, audit)"
+            echo "- Artifact: \`SRT_laporan-untuk-claude_run${RUN_NUMBER}\`"
           } >> "$GITHUB_STEP_SUMMARY"
           cat laporan-untuk-claude.txt
 
@@ -416,21 +415,5 @@ jobs:
           # memotong nama dan menutupi info setelahnya (jenis berkas + nomor run). Pola yang sama dgn Boomly Batch 222 (prefiks singkatan proyek).
           name: SRT_laporan-untuk-claude_run${{ github.run_number }}
           path: laporan-untuk-claude.txt
-          retention-days: 7
-          if-no-files-found: warn
-
-      # 4. Hasil MENTAH (Sortify; konstitusi: "simpan hasil mentah agar filtering dapat diaudit"). Tanpa penyaringan apa pun.
-      - name: Upload raw reports (audit trail)
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: SRT_raw-reports_run${{ github.run_number }}
-          path: |
-            app/build/reports/detekt/*.xml
-            app/build/reports/lint-results-debug.xml
-            app/build/reports/spotbugs/spotbugs.sarif
-            app/build/reports/archunit/archunit-report.txt
-            app/build/test-results/testDebugUnitTest/*.xml
-            gradle-*.log
           retention-days: 7
           if-no-files-found: warn

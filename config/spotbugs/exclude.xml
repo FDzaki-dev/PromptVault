@@ -5,7 +5,7 @@
      SENGAJA TIDAK dibawa dari Boomly: blok triase Batch 203/205/258 (NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE,
      BC_VACUOUS_INSTANCEOF, NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE, SA_*/ST_* per-kelas, dll). Blok itu hasil
      pencocokan satu per satu terhadap temuan + sumber BOOMLY; di Sortify belum ada bukti sehingga menyaringnya = menyembunyikan
-     temuan yang belum terverifikasi. Setelah laporan CI Sortify pertama (hasil mentah ada di artifact `SRT_raw-reports_run<N>`),
+     temuan yang belum terverifikasi. Setelah laporan CI Sortify pertama (daftar aturan + titik temuan ada di laporan-untuk-claude.txt),
      triase per pattern dan tambahkan blok `<Match>` HANYA bila terbukti bukan bug nyata.
      Dipakai hanya lewat `./gradlew spotbugsDebug -Psortify.spotbugs=true` (workflow `android-artifact.yml`); build/rilis biasa
      tidak menyentuh file ini. STATUS: NOT VERIFIED — belum pernah dijalankan di Sortify. -->

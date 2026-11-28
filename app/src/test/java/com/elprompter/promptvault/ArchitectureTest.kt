@@ -37,7 +37,7 @@ class ArchitectureTest {
                 return
             }
             val classes: JavaClasses = ClassFileImporter().importPath(classesDir.toPath())
-            if (classes.size() == 0) {
+            if (classes.size == 0) {
                 writeReport("ARCHUNIT_STATUS=ERROR\n0 kelas ter-import dari ${classesDir.absolutePath}.\n")
                 return
             }
@@ -62,7 +62,7 @@ class ArchitectureTest {
             report.append("ARCHUNIT_STATUS=OK\n")
                 .append("RULES=").append(rules.size).append('\n')
                 .append("VIOLATIONS=").append(violations).append('\n')
-                .append("CLASSES=").append(classes.size()).append('\n')
+                .append("CLASSES=").append(classes.size).append('\n')
                 .append(body)
             writeReport(report.toString())
         } catch (t: Throwable) {

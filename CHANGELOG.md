@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI] Satu artifact laporan + perbaikan tes ArchUnit -- Batch 1.0.1 (2026-11-28)
+
+Artifact hasil mentah terpisah dihapus: workflow laporan kini hanya menghasilkan satu artifact `laporan-untuk-claude`.
+Tes `ArchitectureTest` gagal dikompilasi di run CI pertama (`classes.size()` -> `classes.size`), sehingga ArchUnit dan seluruh tes unit
+tidak berjalan; diperbaiki. Tidak ada perubahan perilaku app. Status: NOT VERIFIED sampai run CI berikutnya.
+
+File: `.github/workflows/android-artifact.yml`, `app/src/test/.../ArchitectureTest.kt`, `config/spotbugs/exclude.xml` (komentar).
+
 ## [CI] Workflow Boomly diadaptasi ke Sortify -- Batch 1.0.0 (2026-11-28)
 
 Build/rilis disederhanakan (build debug -> build signed release -> GitHub Release dengan jalur cadangan, runner dipin
