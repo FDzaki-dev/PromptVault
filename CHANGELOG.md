@@ -3,6 +3,23 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 2b cluster 1: lifecycle 2.8.4 -> 2.8.7 -- Batch 1.0.13 (2026-11-28)
+
+Run laporan ke-15 (Batch 1.0.12, compileSdk 35, commit a0efeb6) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0),
+ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 0. Tahap 2 selesai; batch ini membuka tahap 2b (library AndroidX satu cluster per batch), satu variabel risiko:
+
+- `app/build.gradle.kts`: `lifecycle-runtime-ktx`, `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose` 2.8.4 -> 2.8.7 (rilis 2.8.x terakhir, 30 Okt 2024; patch dalam minor yang sama).
+  API yang dipakai kode (`AndroidViewModel`, `viewModelScope`, `collectAsStateWithLifecycle`, `Lifecycle`, `LifecycleEventObserver`) tidak berubah.
+- Sengaja TIDAK dinaikkan ke 2.9+: dibangun untuk ekosistem Kotlin 2.x/Compose 1.8+ (artefak Compose 1.8 memakai kotlin-stdlib 2.1.20), tidak terbukti kompatibel dengan Kotlin 1.9.24. Ditunda ke tahap 3.
+- Tidak disentuh: AGP, Gradle, Kotlin 1.9.24, KSP, Compose compiler 1.5.14, Compose BOM, library lain, `compileSdk`, `targetSdk`, `minSdk`, workflow, signing, versi.
+
+Risiko: (a) 2.8.7 bisa menarik versi Compose transitif lebih tinggi dari BOM 2024.06.00; daftar dependensi 2.8.7 tidak berhasil diambil. (b) Kompatibilitas metadata Kotlin 1.9.24 hanya
+disimpulkan dari tanggal rilis (sebelum Kotlin 2.1.0 GA). Rollback: ketiga baris lifecycle kembali ke 2.8.4.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (16 isu; 3 `GradleDependency` lifecycle tetap muncul karena versi target lint lebih tinggi), peringatan kompilator 0, 73 tes lulus.
+Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak ada di sandbox; dicek: daftar rilis lifecycle, pemakaian API di kode, `preflight_check.sh`, diff dibaca manual).
+
+File (1 non-dokumen): `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 2: compileSdk 34 -> 35 -- Batch 1.0.12 (2026-11-28)
 
 Run laporan ke-14 (Batch 1.0.11, AGP 8.7.3, commit fc98ca3) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
