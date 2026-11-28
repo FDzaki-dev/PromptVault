@@ -139,7 +139,7 @@ dependencies {
     // [SAF, syarat (c) Insiden #7] Ditambahkan kembali khusus untuk fitur
     // Folder Kustom (DocumentFile) -- dibuang total di v2.13.0 waktu SAF lama
     // dihapus, lihat CHANGELOG.md & PROJECT_STATE.md.
-    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.documentfile:documentfile:1.1.0")
 
     // Room: dipakai khusus untuk ActivityLog & MoveHistory (data yang bisa tumbuh
     // ribuan baris). Rules & Settings TETAP di DataStore -- keduanya kecil dan
@@ -178,8 +178,8 @@ dependencies {
     // work-testing DIHAPUS -- lihat catatan lengkap di `testOptions` block
     // atas (yang juga dihapus) & PROJECT_STATE.md v8.22.21.
 
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    // [Batch 1.0.10] androidTestImplementation (androidx.test.ext:junit, espresso-core) dihapus: tidak ada
+    // `src/androidTest`, jadi tidak terpakai (lint GradleDependency). Tambahkan lagi bila tes instrumentasi dibuat.
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 

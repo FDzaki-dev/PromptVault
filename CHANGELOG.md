@@ -3,6 +3,25 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] Dependency: hapus androidTest tak terpakai + documentfile 1.1.0 -- Batch 1.0.10 (2026-11-28)
+
+Run CI ke-10 (Batch 1.0.9, commit b4e5a74) terverifikasi: lint 20 -> 19 isu (0 error; `MonochromeLauncherIcon` = 0), SpotBugs 0, detekt 0 (typed 0),
+ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 0, semua exit Gradle 0. Batch ini (pilihan eksplisit user "1+2") menutup 3 dari 19 isu sisa:
+
+- `app/build.gradle.kts`: `androidTestImplementation` `androidx.test.ext:junit:1.2.1` dan `espresso-core:3.6.1` dihapus (2 `GradleDependency`). Tidak ada
+  `src/androidTest` dan tidak ada langkah workflow yang menjalankan tes instrumentasi, jadi tidak ada kode yang memakainya. `testInstrumentationRunner`
+  di `defaultConfig` sengaja dibiarkan (hanya string konfigurasi, tidak memicu apa pun tanpa sumber androidTest).
+- `app/build.gradle.kts`: `androidx.documentfile:documentfile` 1.0.1 -> 1.1.0 (1 `GradleDependency`). Library Java murni (tanpa dependensi Kotlin/Compose), tidak
+  mengubah `compileSdk`/AGP/Kotlin. Menurut catatan rilis, 1.1.0 hanya memuat perbaikan `ClassVerificationFailures`, anotasi nullness JSpecify, dan perbaikan
+  dokumentasi; API yang dipakai `FileSorter`/`VaultConfigBackup` (`fromTreeUri`, `listFiles`, `findFile`, `createFile`, dst.) tidak berubah. Jalur SAF sensitif (Insiden #7).
+
+Harapan run 11: lint 19 -> 16 isu (0 error), peringatan kompilator tetap 0 (anotasi JSpecify pada Kotlin 1.9.24 bisa memunculkan peringatan nullness baru; bila muncul, catat
+lokasinya, bukan error). Tidak disentuh: 13 `GradleDependency` lain (versi target lint jauh di atas toolchain sekarang: compileSdk 34, AGP 8.5.2, Kotlin 1.9.24;
+kompatibilitas tidak bisa diperiksa di sandbox), `OldTargetApi`, portrait, `minSdk`, signing, workflow, versi.
+Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak ada di sandbox; dicek: `preflight_check.sh`, diff dibaca manual, `build.gradle.kts` dibaca ulang).
+
+File (1 non-dokumen): `app/build.gradle.kts`.
+
 ## [LINT] MonochromeLauncherIcon (layer themed icon) -- Batch 1.0.9 (2026-11-28)
 
 Run CI ke-9 (Batch 1.0.8) terverifikasi: lint 27 -> 20 isu (0 error, 20 warning), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),

@@ -4,7 +4,7 @@
 > Urutan prioritas sumber: ZIP/source terbaru > file ini > README > CHANGELOG.
 
 ## [RESUME POINT]
-Batch 1.0.9 (MonochromeLauncherIcon: layer monochrome ikon adaptif) -> KODE SELESAI, CI NOT VERIFIED -> user jalankan DAILY UPDATE, kirim `laporan-untuk-claude.txt` run 10; langkah berikutnya: cek lint 20 -> 19 isu (0 error) dan tak ada regresi; lalu tawarkan: GradleDependency/OldTargetApi (risiko tinggi) atau item Fase 3 ROADMAP
+Batch 1.0.10 (hapus 2 androidTestImplementation tak terpakai + documentfile 1.0.1 -> 1.1.0) -> KODE SELESAI, CI NOT VERIFIED -> user jalankan DAILY UPDATE, kirim `laporan-untuk-claude.txt` run 11; langkah berikutnya: cek lint 19 -> 16 isu (0 error), peringatan kompilator tetap 0, tak ada regresi; lalu tawarkan: sisa GradleDependency (butuh naik toolchain) atau item Fase 3 ROADMAP
 
 ## Aturan pinned (LOCKED atas perintah eksplisit user; sesi mana pun dilarang mencabut tanpa instruksi baru)
 1. **Dilarang bump versi manual.** `versionCode`/`versionName` di `app/build.gradle.kts` 100% otomatis dari `GITHUB_RUN_NUMBER` (`versionName` = `1.0.<run>`, fallback `1.0.0-dev` hanya di luar CI). Label Batch (1.0.x) hanya label deliverable/commit/ZIP, tidak terkait versi aplikasi. (LOCKED 2026-08-27)
@@ -13,8 +13,8 @@ Batch 1.0.9 (MonochromeLauncherIcon: layer monochrome ikon adaptif) -> KODE SELE
 4. **Status proyek DISCONTINUED (2026-08-29)** atas keputusan user: jangan memulai kerjaan baru tanpa permintaan eksplisit. Fase 3 `ROADMAP.md` tetap "welcome" bila disebut by name; permintaan eksplisit user (batch CI, triase, lint) sah dikerjakan.
 
 ## Verifikasi terakhir
-- **CI run 9 (commit d139500, Batch 1.0.8) = VERIFIED**: ArchUnit LULUS (8 aturan), SpotBugs 0, detekt 0, detekt typed 0, tes unit 73 LULUS, peringatan kompilator 0, `lintDebug` 0 error / 20 isu (20 warning; 27 -> 20: `ObsoleteSdkInt`, `UnusedResources`, `TypographyEllipsis`, `AutoboxingStateCreation` = 0). Semua exit Gradle 0.
-- **Batch 1.0.9**: belum dijalankan di CI (NOT VERIFIED). Dicek di sandbox: `xmllint` 2 XML lulus, pratinjau siluet monochrome, `scripts/preflight_check.sh`, diff dibaca manual. Gradle/Android SDK tidak ada di sandbox: build, lint, detekt, SpotBugs, tes tidak bisa dijalankan di sini. Menyentuh 2 file non-dokumen (1 baru). Tampilan themed icon di device (API 33+) belum diverifikasi.
+- **CI run 10 (commit b4e5a74, Batch 1.0.9) = VERIFIED**: ArchUnit LULUS (8 aturan), SpotBugs 0, detekt 0, detekt typed 0, tes unit 73 LULUS, peringatan kompilator 0, `lintDebug` 0 error / 19 isu (19 warning; 20 -> 19: `MonochromeLauncherIcon` = 0). Semua exit Gradle 0. Tampilan themed icon di device (API 33+) belum diverifikasi.
+- **Batch 1.0.10**: belum dijalankan di CI (NOT VERIFIED). Dicek di sandbox: `scripts/preflight_check.sh`, diff dibaca manual. Gradle/Android SDK tidak ada di sandbox: build, lint, detekt, SpotBugs, tes tidak bisa dijalankan di sini. Menyentuh 1 file non-dokumen. Perilaku jalur SAF dengan documentfile 1.1.0 belum dicoba di device.
 - Penanda laporan CI harus cocok sebelum dipakai: `APP_NAME=Sortify`, `APPLICATION_ID=com.elprompter.promptvault`, `GRADLE_ROOT_PROJECT=Sortify`, `PROJECT=PromptVault`. `RUN_NUMBER` = counter workflow laporan, BUKAN versionCode.
 
 ## Konfigurasi proyek (diverifikasi dari sumber 2026-11-28)
@@ -34,14 +34,14 @@ Batch 1.0.9 (MonochromeLauncherIcon: layer monochrome ikon adaptif) -> KODE SELE
 - **Packaging**: jalankan `scripts/preflight_check.sh` sebelum ZIP; `unzip -l` hasil ZIP dan pastikan `.github/workflows` dan `.gitignore` ada (JANGAN `zip -x '*.git*'`).
 
 ## Risiko terbuka
-1. **Batch 1.0.9 belum diuji CI.** `ic_launcher_monochrome.xml` (vector `evenOdd`, siluet kartu dengan lubang tab+garis) dan `<monochrome>` di `mipmap-anydpi/ic_launcher.xml`: diabaikan di API < 33, tampilan di device belum dicek. `mipmap-anydpi` (tanpa `-v26`) aman selama minSdk 26; bila minSdk pernah diturunkan di bawah 26, kembalikan ke `-v26`.
+1. **Batch 1.0.10 belum diuji CI.** (a) `documentfile` 1.1.0 dipakai jalur SAF (`FileSorter`, `VaultConfigBackup`; Insiden #7): perilaku diharapkan identik (catatan rilis: perbaikan `ClassVerificationFailures`, anotasi JSpecify, dokumentasi), belum dicoba di device; anotasi JSpecify pada Kotlin 1.9.24 bisa memunculkan peringatan nullness baru. Bila SAF bermasalah, kembalikan ke 1.0.1. (b) `androidTestImplementation` dihapus: bila `src/androidTest` dibuat, tambahkan lagi `androidx.test.ext:junit` dan `espresso-core` (`testInstrumentationRunner` masih terpasang). (c) Layer monochrome ikon adaptif (Batch 1.0.9) terverifikasi CI, bukan di device. `mipmap-anydpi` (tanpa `-v26`) aman selama minSdk 26; bila minSdk pernah diturunkan di bawah 26, kembalikan ke `-v26`.
 2. `tools:targetApi="33"` di `<application>` (Batch 1.0.7) berlaku untuk seluruh subtree manifest dan menyembunyikan `UnusedAttribute` lain di sana.
 3. Perilaku Shizuku `moveFile` baru (rollback salinan bila `src` tak terhapus, Batch 1.0.6) belum dicoba di device.
 4. Widget memperbarui asinkron (`goAsync`, Batch 1.0.2), belum dicek di device.
 5. `FILE_MANIFEST.txt` usang (tidak diregenerasi sejak sebelum Batch 1.0.0; masih menyebut `mipmap-anydpi-v26`). Verifikasi di device asli = gap permanen (sandbox tanpa SDK).
 
 ## Sisa lint (sengaja belum disentuh, keputusan produk bukan bug)
-- `GradleDependency` (16; Compose BOM 2024.06.00 dan AndroidX: naik versi harus kompatibel dengan Kotlin 1.9.24/AGP 8.5.2), `OldTargetApi` (targetSdk 34), `LockedOrientationActivity` + `DiscouragedApi` (portrait dikunci).
+- `GradleDependency` (13: Compose BOM 2024.06.00, AndroidX core/lifecycle/activity/splashscreen/navigation/datastore/work/room; versi target lint jauh di atas toolchain sekarang, naik versi harus kompatibel dengan compileSdk 34/Kotlin 1.9.24/AGP 8.5.2 dan tidak bisa dicek di sandbox), `OldTargetApi` (targetSdk 34), `LockedOrientationActivity` + `DiscouragedApi` (portrait dikunci).
 
 ## Peta kode (`app/src/main/java/com/elprompter/promptvault/`)
 - `data/` (DataStore: Rule, `SettingsRepository`, repositori log/history), `data/db/` (Room: AppDatabase, Entity, Dao), `shizuku/` (`ShizukuManager`, `FileOpsUserService`), `update/` (in-app updater), `widget/` (`ScanWidgetProvider`), `worker/` (WorkManager: `AutoSortWorker`, `ManualScanWorker`, `ScanExecution`, `AutoSortNotification`, `WorkScheduler`, `BootCompletedReceiver`).
