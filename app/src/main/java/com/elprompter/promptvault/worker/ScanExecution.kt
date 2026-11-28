@@ -12,6 +12,8 @@ import com.elprompter.promptvault.data.SettingsRepository
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.util.FileSorter
 import com.elprompter.promptvault.widget.ScanWidgetProvider
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -150,7 +152,7 @@ internal suspend fun CoroutineWorker.runScanAndReport(applicationContext: Contex
     }
 }
 
-/** Catat kegagalan level-worker ke Log Aktivitas; best-effort, tidak pernah melempar. */
+/** Catat kegagalan level-worker ke Log Aktivitas; best-effort, tidak pernah melempar (kecuali CancellationException). */
 private suspend fun logWorkerFailure(context: Context, e: Exception) {
     try {
         ActivityLogRepository(context).add(
@@ -160,5 +162,9 @@ private suspend fun logWorkerFailure(context: Context, e: Exception) {
     } catch (_: Exception) {
         // Kalau mencatat log pun gagal (mis. DB korup), jangan sampai
         // menutupi exception asli dengan crash baru -- lanjut ke Result.
+        // Pengecualian: pembatalan worker. `catch (Exception)` di fungsi
+        // suspend ikut menelan CancellationException; ensureActive()
+        // melemparnya lagi dan no-op bila coroutine masih aktif.
+        currentCoroutineContext().ensureActive()
     }
 }

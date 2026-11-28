@@ -8,9 +8,10 @@
      temuan yang belum terverifikasi. Setelah laporan CI Sortify pertama (daftar aturan + titik temuan ada di laporan-untuk-claude.txt),
      triase per pattern dan tambahkan blok `<Match>` HANYA bila terbukti bukan bug nyata.
      Dipakai hanya lewat `./gradlew spotbugsDebug -Psortify.spotbugs=true` (workflow `android-artifact.yml`); build/rilis biasa
-     tidak menyentuh file ini. STATUS: SpotBugs sudah berjalan di CI Sortify (SARIF terbentuk, run 3 sampai 5). Blok triase Batch 1.0.5 di bawah
-     NOT VERIFIED sampai laporan run 6: hitungan temuan harus turun dari 476 ke sekitar 89; bila tidak turun, regex Class/Method
-     tidak cocok dengan nama kelas bytecode dan blok itu tidak berefek (temuan tetap tampil, tidak ada yang tersembunyi). -->
+     tidak menyentuh file ini. STATUS: SpotBugs sudah berjalan di CI Sortify (SARIF terbentuk, run 3 sampai 6).
+     Blok A-F (Batch 1.0.5) VERIFIED oleh run 6: 476 -> 89, persis sesuai prediksi (regex Class cocok dengan bytecode).
+     Blok G-H (Batch 1.0.6) NOT VERIFIED sampai laporan run 7: hitungan harus turun dari 89 ke 0; bila ada sisa, regex Class tidak cocok
+     dengan nama kelas bytecode atau detektor masih mengenali handler catch yang diubah (temuan tetap tampil, tidak ada yang tersembunyi). -->
 <FindBugsFilter>
     <!-- Kelas hasil generator: resource R, singleton Compose, lambda/inline sintetis. -->
     <Match>
@@ -145,5 +146,52 @@
     <Match>
         <Bug pattern="SA_LOCAL_SELF_ASSIGNMENT,NP_LOAD_OF_KNOWN_NULL_VALUE,OBL_UNSATISFIED_OBLIGATION"/>
         <Class name="~com\.elprompter\.promptvault\.util\.FileSorter(\$.*)?"/>
+    </Match>
+
+    <!-- ===== Triase Batch 1.0.6 (laporan CI run 6, commit 610af1c, 89 temuan) =====
+         Setiap titik dibaca di sumber Batch 1.0.5; bukti per blok. Dibatasi ke KELAS yang titiknya sudah dibaca, bukan seluruh proyek. -->
+
+    <!-- G. NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE (76x, 73 baris berbeda). Tidak satu pun baris memanggil API platform Java yang bisa
+         mengembalikan null (listFiles, getSystemService, Bundle.get*, dst); semuanya salah satu dari dua artefak kompilator:
+         (1) Compose: `remember { }` adalah fungsi inline yang membaca `Composer.rememberedValue()` (bertanda @Nullable), lalu
+             di-cast dan dipakai. Titik: state `by remember` (onboardingDone, hasStoragePermission, overlapIds, selectedHomeTab,
+             query, tab, selectionMode, pendingUndo, pendingBatchUndo, pendingDelete, pendingCheck, pendingRule, showDiscardConfirm,
+             selectedLog, tokenVisible, importText, containerCoords), `remember { MutableInteractionSource() }` ->
+             `collectIsPressedAsState()` (TactileSwitch:64, HomeScreen:208), `remember(rules, query)` (RuleListScreen:83),
+             `remember { SimpleDateFormat }` (SettingsScreen:157), dan lambda `onClick` yang menutup state itu
+             (ActivityLogScreen:149 `exitSelectionMode()` menulis selectionMode/selectedIds).
+         (2) Coroutine: fungsi `suspend` dikompilasi menjadi metode yang mengembalikan `Object` bertanda @Nullable
+             (bisa COROUTINE_SUSPENDED), hasilnya di-cast lalu dipakai. Titik: `data.first()[key]` (MainActivity:203/275,
+             LegacyDataMigration:67/86/105), `getRules()` (RuleRepository:75/94/113/124/137, BackupManager:133),
+             `settingsRepository.get*()` (FileSorter:366/540/856/1259-1261, AutoSortWorker:30, WorkScheduler:102/103,
+             DiagnosticsScreen:255), `awaitAll()` (FileSorter:549/869), `scanAndSort()` (MainViewModel:309, ScanExecution:86),
+             `undo()` (MainViewModel:592), `importFromJson()` (MainViewModel:608), `findAllOverlaps()` (MainActivity:361),
+             `checkSafAccessLost()` (MainViewModel:205).
+         Sembilan lokasi lain (MainActivity.kt:619, MoveHistoryRepository.kt:98, RuleRepository.kt:193/212/239, ActivityLogScreen.kt:551,
+         AddEditRuleScreen.kt:523, RuleListScreen.kt:222, SettingsScreen.kt:783, FileSorter.kt:2089, ScanExecution.kt:167) melebihi
+         panjang berkas = kode inline Compose/stdlib. Sumber 100% Kotlin tanpa `!!`: tipe non-null Kotlin tidak bisa null, dan tipe
+         `T?` (pendingUndo, pendingDelete, ...) selalu diperiksa `?.let`/`!= null` (kompilator menolak selain itu).
+         Berlaku hanya selama itu benar: pemakaian API platform di kelas-kelas ini tetap harus ditinjau manual. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="~com\.elprompter\.promptvault\.(MainActivity|data\.(BackupManager|LegacyDataMigration|MoveHistoryRepository|RuleRepository)|ui\.(MainViewModel|components\.TactileSwitch|screens\.(ActivityLog|AddEditRule|Diagnostics|Home|Onboarding|RuleList|Settings)Screen)|util\.FileSorter|worker\.(AutoSortWorker|ScanExecution|WorkScheduler))(Kt)?(\$.*)?"/>
+    </Match>
+
+    <!-- H. FileSorter dan UpdateRepository, dibaca satu per satu:
+         RV_RETURN_VALUE_IGNORED_BAD_PRACTICE (7x): `mkdirs()` tanpa cek di undoShizuku:742, undoSafDestination:1615, undo:2023,
+           moveFile:1874 dan UpdateRepository:121; `delete()` tanpa cek di moveFile:1880 (strategi OVERWRITE) dan UpdateRepository:122.
+           Kegagalan selalu muncul di langkah berikutnya yang sudah dijaga: renameTo/copyThenDelete/outputStream gagal -> undo/move
+           mengembalikan false atau MoveOutcome.FAILED + entri Log Aktivitas; unduhan gagal -> DownloadState.Failed. renameTo menimpa
+           file tujuan secara atomik (POSIX rename), jadi `delete()` OVERWRITE hanya kebersihan; bila gagal, rename ikut gagal dan
+           tertangani. Cache `updates/` hanya hygiene (file `.part` dan APK lama ditimpa).
+           (RV di FileOpsUserService.moveFile:68 BUKAN bagian ini: itu bug nyata, diperbaiki di kode Batch 1.0.6.)
+         DE_MIGHT_IGNORE (4x): moveFile:1903, undoSafDestination:1648, undo:2036 = `MediaScannerConnection.scanFile` dibungkus
+           `catch (_: Exception)` ber-komentar non-fatal (indeks MediaStore hanya kosmetik; file sudah berpindah); try-nya tidak punya titik
+           suspend, jadi tidak menelan CancellationException. syncConfigBackupToSafRoot:1279 = catch best-effort backup config yang
+           sengaja diam; Batch 1.0.6 menambah `ensureActive()` agar pembatalan coroutine tidak ikut tertelan.
+         Menyembunyikan dua pola ini di kedua kelas berarti `delete()`/`mkdirs()`/catch kosong BARU di sana tidak tampil: tinjau manual saat mengubahnya. -->
+    <Match>
+        <Bug pattern="RV_RETURN_VALUE_IGNORED_BAD_PRACTICE,DE_MIGHT_IGNORE"/>
+        <Class name="~com\.elprompter\.promptvault\.(util\.FileSorter|update\.UpdateRepository)(Kt)?(\$.*)?"/>
     </Match>
 </FindBugsFilter>

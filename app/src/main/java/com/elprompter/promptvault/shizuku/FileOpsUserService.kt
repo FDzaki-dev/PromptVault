@@ -48,6 +48,11 @@ class FileOpsUserService : IFileOpsService.Stub() {
      * dulu, verifikasi, BARU rename ke nama final -- `dest` (nama final)
      * tidak pernah tersentuh sampai transfer benar-benar tuntas, supaya
      * tidak ada file parsial nyangkut kalau proses ini mati di tengah jalan.
+     *
+     * Mengembalikan `true` hanya bila `src` benar-benar sudah tidak ada. Bila
+     * `src` gagal dihapus setelah salinan sukses, salinan di `dest` dibatalkan
+     * dan hasilnya `false`: kalau tidak, app mencatat move sukses sementara
+     * file asli masih di Downloads dan ikut tersortir ulang di scan berikutnya.
      */
     override fun moveFile(srcPath: String, destPath: String): Boolean = try {
         val src = File(srcPath)
@@ -64,9 +69,11 @@ class FileOpsUserService : IFileOpsService.Stub() {
                 if (!tempDest.renameTo(dest)) {
                     runCatching { tempDest.delete() }
                     false
-                } else {
-                    src.delete()
+                } else if (src.delete() || !src.exists()) {
                     true
+                } else {
+                    runCatching { dest.delete() }
+                    false
                 }
             }
         }

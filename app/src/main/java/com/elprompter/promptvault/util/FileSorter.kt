@@ -20,7 +20,9 @@ import com.elprompter.promptvault.shizuku.ShizukuManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -1278,6 +1280,9 @@ class FileSorter(
             VaultConfigBackup.writeBackup(context, vaultRootDoc, buildCurrentBackupPayload())
         } catch (e: Exception) {
             // best-effort -- JANGAN PERNAH mengganggu alur scan/simpan rule utama.
+            // Satu-satunya pengecualian: pembatalan coroutine. `catch (Exception)` di fungsi suspend ikut menelan
+            // CancellationException; ensureActive() melemparnya lagi dan no-op bila coroutine masih aktif.
+            currentCoroutineContext().ensureActive()
         }
     }
 

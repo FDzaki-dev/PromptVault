@@ -3,6 +3,28 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Triase 89 temuan SpotBugs: bug move Shizuku + pembatalan coroutine -- Batch 1.0.6 (2026-11-28)
+
+Run CI ke-6 (Batch 1.0.5) terverifikasi: SpotBugs 476 -> 89 persis sesuai prediksi (filter Batch 1.0.5 bekerja), lint 0 error (72 warning),
+detekt 0 temuan (typed 0), ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 0. Ke-89 temuan yang tersisa dibaca satu per satu di sumber:
+
+- `shizuku/FileOpsUserService.kt` (bug nyata, RV_RETURN_VALUE_IGNORED_BAD_PRACTICE): `moveFile` memanggil `src.delete()` tanpa cek lalu selalu
+  mengembalikan `true`. Bila file asli gagal dihapus setelah salinan sukses, app mencatat pemindahan berhasil sementara file masih di Downloads,
+  sehingga scan berikutnya mensortirnya lagi (strategi RENAME = duplikat `_1`, `_2`, ... tiap scan). Kini: `true` hanya bila `src` benar-benar
+  hilang; bila tidak, salinan di tujuan dibatalkan dan hasilnya `false` (app mencatat "Gagal memindahkan" seperti kegagalan Shizuku lain).
+- `util/FileSorter.kt` (`syncConfigBackupToSafRoot`) dan `worker/ScanExecution.kt` (`logWorkerFailure`): `catch (Exception)` di fungsi suspend
+  ikut menelan `CancellationException`. Handler tetap best-effort, tetapi kini memanggil `currentCoroutineContext().ensureActive()` sehingga
+  pembatalan coroutine/worker tetap merambat; tanpa pembatalan, perilaku sama persis.
+- `config/spotbugs/exclude.xml` (blok G-H, bukti per blok di komentar file): 76 NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE disaring di 18 kelas yang
+  semua titiknya dibaca (artefak kompilator: `Composer.rememberedValue()` dari `remember`, dan nilai balik `Object` fungsi `suspend`; tidak ada
+  satu pun panggilan API platform Java yang bisa null). 7 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE (`mkdirs()`/`delete()` best-effort yang kegagalannya
+  tertangkap di langkah berikutnya) dan 4 DE_MIGHT_IGNORE (`scanFile` kosmetik + catch backup config) disaring di `FileSorter`/`UpdateRepository`.
+
+Harapan run 7: SpotBugs 89 -> 0. Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak tersedia di sandbox: Maven/Google diblokir;
+dicek: preflight_check.sh lulus, xmllint, regex Class diuji terhadap nama kelas bytecode, sintaks Kotlin dibaca manual).
+
+File: `shizuku/FileOpsUserService.kt`, `util/FileSorter.kt`, `worker/ScanExecution.kt`, `config/spotbugs/exclude.xml`.
+
 ## [FIX] Triase SpotBugs 476 temuan + batas lokasi laporan 80 -- Batch 1.0.5 (2026-11-28)
 
 Run CI ke-5 (Batch 1.0.4) terverifikasi: lint 0 error, detekt 0 temuan (typed 0), ArchUnit lulus (8 aturan), 73 tes unit lulus,
