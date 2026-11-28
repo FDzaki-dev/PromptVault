@@ -3,6 +3,22 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Lint NewApi + temuan detekt dari laporan CI run 2 -- Batch 1.0.2 (2026-11-28)
+
+Run CI ke-2 (Batch 1.0.1): ArchUnit lulus (8 aturan), 73 tes unit lulus, tetapi `lintDebug` gagal karena 1 error `NewApi`
+dan detekt melaporkan 2 temuan (typed: 5). Semua temuan itu diperbaiki tanpa mengubah perilaku yang terlihat user:
+
+- `CrashLogger`: `longVersionCode` (API 28) diganti `PackageInfoCompat.getLongVersionCode` (minSdk 26) -- format log crash sama.
+- `ScanExecution`: `catch (e: Exception)` + `e is SecurityException` dipecah jadi dua blok catch; hasil tetap
+  `SecurityException` -> `Result.failure()`, lainnya -> `Result.retry()`, pencatatan ke Log Aktivitas tetap.
+- `ScanWidgetProvider`: `runBlocking` di Main thread diganti `goAsync()` + `Dispatchers.IO` untuk membaca ringkasan scan terakhir.
+- `FileSorter` (2 tempat) dan `ShizukuManager`: `!!` dihilangkan (nama dibaca sekali; `checkNotNull` dengan pesan jelas).
+
+Tidak dikerjakan di batch ini: 475 temuan SpotBugs (sebagian besar bising bytecode Kotlin), 9 peringatan deprecated ikon
+AutoMirrored, peringatan lint lain. Status: NOT VERIFIED sampai run CI berikutnya (sandbox tanpa Gradle/SDK; hanya cek sintaks).
+
+File: `util/CrashLogger.kt`, `worker/ScanExecution.kt`, `widget/ScanWidgetProvider.kt`, `util/FileSorter.kt`, `shizuku/ShizukuManager.kt`.
+
 ## [CI] Satu artifact laporan + perbaikan tes ArchUnit -- Batch 1.0.1 (2026-11-28)
 
 Artifact hasil mentah terpisah dihapus: workflow laporan kini hanya menghasilkan satu artifact `laporan-untuk-claude`.

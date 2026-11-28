@@ -1171,7 +1171,7 @@ class FileSorter(
         }
 
         val candidates = try {
-            parent.listFiles().filter { it.isDirectory && it.name != null && SAF_ROOT_DUPLICATE_REGEX.matches(it.name!!) }
+            parent.listFiles().filter { it.isDirectory && it.name?.let { n -> SAF_ROOT_DUPLICATE_REGEX.matches(n) } == true }
         } catch (e: Exception) {
             emptyList()
         }
@@ -1312,7 +1312,7 @@ class FileSorter(
             }
         }
         val candidates = try {
-            parent.listFiles().filter { it.isDirectory && it.name != null && SAF_ROOT_DUPLICATE_REGEX.matches(it.name!!) }
+            parent.listFiles().filter { it.isDirectory && it.name?.let { n -> SAF_ROOT_DUPLICATE_REGEX.matches(n) } == true }
         } catch (e: Exception) {
             emptyList()
         }

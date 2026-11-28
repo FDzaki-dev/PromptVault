@@ -44,7 +44,12 @@ object ShizukuManager {
     private var listenersRegistered = false
 
     private val userServiceArgs by lazy {
-        Shizuku.UserServiceArgs(ComponentName(appContext!!.packageName, FileOpsUserService::class.java.name))
+        Shizuku.UserServiceArgs(
+            ComponentName(
+                checkNotNull(appContext) { "ShizukuManager.init() belum dipanggil" }.packageName,
+                FileOpsUserService::class.java.name
+            )
+        )
             .daemon(false)
             .processNameSuffix("fileops")
             .debuggable(false)

@@ -129,6 +129,10 @@ internal suspend fun CoroutineWorker.runScanAndReport(applicationContext: Contex
             }
         }
         Result.success()
+    } catch (e: SecurityException) {
+        // Izin dicabut = penyebab PERMANEN -> Result.failure(), tidak retry sia-sia.
+        logWorkerFailure(applicationContext, e)
+        Result.failure()
     } catch (e: Exception) {
         // Batch [worker-lifecycle-fix]: sebelumnya SEMUA exception di sini
         // ditelan diam-diam lalu selalu Result.retry() tanpa batas -- kalau
@@ -139,17 +143,22 @@ internal suspend fun CoroutineWorker.runScanAndReport(applicationContext: Contex
         // Aktivitas. Sekarang: (1) selalu dicatat ke Log Aktivitas dulu,
         // supaya kegagalan level-worker (bukan per-file) tetap kelihatan;
         // (2) SecurityException (khas izin dicabut) dianggap PERMANEN ->
-        // Result.failure(), tidak retry sia-sia. Error lain (mis. I/O
-        // sementara) tetap Result.retry() seperti semula.
-        try {
-            ActivityLogRepository(applicationContext).add(
-                LogLevel.ERROR,
-                "Scan gagal dijalankan: ${e.javaClass.simpleName} - ${e.message ?: "tanpa pesan"}"
-            )
-        } catch (_: Exception) {
-            // Kalau mencatat log pun gagal (mis. DB korup), jangan sampai
-            // menutupi exception asli dengan crash baru -- lanjut ke Result di bawah.
-        }
-        if (e is SecurityException) Result.failure() else Result.retry()
+        // Result.failure() (catch terpisah di atas), tidak retry sia-sia.
+        // Error lain (mis. I/O sementara) tetap Result.retry() seperti semula.
+        logWorkerFailure(applicationContext, e)
+        Result.retry()
+    }
+}
+
+/** Catat kegagalan level-worker ke Log Aktivitas; best-effort, tidak pernah melempar. */
+private suspend fun logWorkerFailure(context: Context, e: Exception) {
+    try {
+        ActivityLogRepository(context).add(
+            LogLevel.ERROR,
+            "Scan gagal dijalankan: ${e.javaClass.simpleName} - ${e.message ?: "tanpa pesan"}"
+        )
+    } catch (_: Exception) {
+        // Kalau mencatat log pun gagal (mis. DB korup), jangan sampai
+        // menutupi exception asli dengan crash baru -- lanjut ke Result.
     }
 }

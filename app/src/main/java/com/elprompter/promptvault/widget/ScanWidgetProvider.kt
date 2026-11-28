@@ -13,7 +13,10 @@ import androidx.work.WorkManager
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.SettingsRepository
 import com.elprompter.promptvault.worker.ManualScanWorker
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * [Fase 3.1 roadmap, 2026-08-21 -- dipilih eksplisit user dari 4 opsi Fase 3
@@ -32,7 +35,7 @@ import kotlinx.coroutines.runBlocking
  * [notifyScanCompleted] segera setelah `runScanAndReport` selesai
  * (ScanExecution.kt, jalur auto-sort MAUPUN manual widget), dan dibaca
  * ulang dari [SettingsRepository.widgetLastScanSummaryFlow] di
- * [updateWidget] (`onUpdate`) supaya bertahan lintas resize/reboot/proses
+ * [onUpdate] supaya bertahan lintas resize/reboot/proses
  * widget di-restart OS -- BUKAN observer/update-loop real-time lintas-
  * proses (yang tetap dihindari sesuai risiko `ROADMAP.md` item 3.1),
  * murni tulis-sekali-baca-ulang lewat DataStore yang sudah ada. Toast
@@ -49,7 +52,21 @@ import kotlinx.coroutines.runBlocking
 class ScanWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { id -> updateWidget(context, appWidgetManager, id) }
+        // [Batch 1.0.2] Baca DataStore di Dispatchers.IO lewat goAsync() -- TIDAK
+        // lagi runBlocking di Main thread (konstitusi: dilarang blocking Main;
+        // baca pertama DataStore di proses baru bisa lambat). goAsync() menahan
+        // proses receiver hidup sampai finish() dipanggil (di finally).
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val summary = SettingsRepository(context).getWidgetLastScanSummary()
+                appWidgetIds.forEach { id ->
+                    appWidgetManager.updateAppWidget(id, buildWidgetViews(context, id, summary))
+                }
+            } finally {
+                pendingResult?.finish()
+            }
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -81,16 +98,6 @@ class ScanWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-        // [PENDING QUEUE #1, 2026-08-22] Baca ringkasan scan TERAKHIR yang
-        // dipersist -- runBlocking aman di sini: baca DataStore Preferences
-        // lokal (bukan network/disk besar), dan onUpdate cuma dipanggil
-        // jarang (widget baru ditambah/di-resize/reboot), bukan tiap detik.
-        val summary = runBlocking { SettingsRepository(context).getWidgetLastScanSummary() }
-        val views = buildWidgetViews(context, appWidgetId, summary)
-        appWidgetManager.updateAppWidget(appWidgetId, views)
-    }
-
     companion object {
         const val ACTION_SCAN_NOW = "com.elprompter.promptvault.widget.ACTION_SCAN_NOW"
 
@@ -112,7 +119,7 @@ class ScanWidgetProvider : AppWidgetProvider() {
 
         /**
          * Satu sumber pembangun RemoteViews, dipakai ULANG oleh instance
-         * [updateWidget] (baca dari persistensi) & [notifyScanCompleted]
+         * [onUpdate] (baca dari persistensi) & [notifyScanCompleted]
          * (push langsung pasca-scan) -- supaya wiring klik (PendingIntent)
          * tidak pernah ketinggalan/berbeda antara 2 jalur update ini.
          * [summary] `null`/kosong -> fallback ke label statis lama
