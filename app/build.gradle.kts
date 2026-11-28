@@ -141,7 +141,9 @@ dependencies {
     // [Batch 1.0.14, toolchain tahap 2b cluster 2] activity-compose 1.9.1 -> 1.9.3 (rilis 1.9.x terakhir, 16 Okt 2024; 1.10+ ditunda).
     // Rollback: kembalikan ke 1.9.1.
     implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.core:core-splashscreen:1.0.1")
+    // [Batch 1.0.20, toolchain tahap 2b cluster 6] core-splashscreen 1.0.1 -> 1.2.0 (rilis stabil terbaru; compileSdk 35 = sudah, Batch 1.0.12).
+    // Dipakai hanya lewat installSplashScreen() + Theme.SplashScreen (themes.xml). Rollback: 1.0.1.
+    implementation("androidx.core:core-splashscreen:1.2.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")

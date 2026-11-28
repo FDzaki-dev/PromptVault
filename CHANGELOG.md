@@ -3,6 +3,25 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 2b cluster 6: core-splashscreen 1.0.1 -> 1.2.0 -- Batch 1.0.20 (2026-11-29)
+
+Run laporan ke-23 (Batch 1.0.19, datastore-preferences 1.1.7, commit d97f881) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0),
+ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 1 (baseline). Batch ini = cluster 6 dari tahap 2b, satu variabel risiko:
+
+- `app/build.gradle.kts`: `androidx.core:core-splashscreen` 1.0.1 -> 1.2.0 (rilis stabil terbaru; lint run 23 menunjuk 1.2.0). Dicek di sandbox terhadap mirror sumber AndroidX, cabang `androidx-main`
+  yang masih memuat versi 1.2.0 (BUKAN tag rilis 1.2.0): `compileSdk` 35 (= proyek), dependensi `annotation` 1.8.1 dan `appcompat-resources` 1.7.0, API `Activity.installSplashScreen()` ada, atribut tema
+  `windowSplashScreenBackground`, `windowSplashScreenAnimatedIcon`, `postSplashScreenTheme` dan style `Theme.SplashScreen` ada.
+- Hasil baca kode: dipakai hanya di `MainActivity.onCreate` (`installSplashScreen()` polos, tanpa `setKeepOnScreenCondition`/`setOnExitAnimationListener`) dan `themes.xml` (`Theme.App.Starting`, induk
+  `Theme.SplashScreen`, dipasang di manifest untuk `MainActivity`). Tidak ada perubahan kode.
+- Tidak disentuh: AGP, Gradle, Kotlin, KSP, Compose, library lain, `compileSdk`, `targetSdk`, `minSdk`, workflow, manifest, signing, versi.
+
+Risiko (NOT VERIFIED): catatan rilis 1.1.0 dan 1.2.0 tidak dibaca; tingkat bahasa Kotlin pustaka tidak diverifikasi (metadata <= 2.1 terbaca Kotlin 2.0.21); kompilasi/tes nyata; tampilan splash di device
+(Android 12+: ikon animasi, latar AMOLED, transisi ke `Theme.PromptVault`). Rollback: 1.0.1.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (15 isu bila `GradleDependency` splashscreen hilang; sisanya tetap), peringatan kompilator 1, 73 tes lulus.
+Status: NOT VERIFIED sampai run CI berikutnya dan uji device (cold start di Android 12+ dan 15; uji adb Android 15 yang masih tertunda).
+
+File (1 non-dokumen): `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 2b cluster 5: datastore-preferences 1.1.1 -> 1.1.7 -- Batch 1.0.19 (2026-11-29)
 
 Run laporan ke-22 (Batch 1.0.18, core-ktx 1.15.0 + retry build.yml, commit 37f798a) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
