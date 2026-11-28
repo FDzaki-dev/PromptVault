@@ -19,7 +19,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.IconButton
@@ -280,7 +280,7 @@ fun ActivityLogScreen(
                 if (isEmpty) {
                     if (undoable.isEmpty()) {
                         EmptyState(
-                            icon = Icons.Filled.Undo,
+                            icon = Icons.AutoMirrored.Filled.Undo,
                             title = stringResource(R.string.activitylog_empty_undo_title),
                             message = stringResource(R.string.activitylog_empty_undo_message),
                             accentColor = colors.tertiary,

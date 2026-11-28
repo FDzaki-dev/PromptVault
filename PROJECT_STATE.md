@@ -34,13 +34,19 @@
 > pun DILARANG mencabut/melonggarkan tanpa instruksi eksplisit baru user.
 
 ## [RESUME POINT]
-Triase laporan CI run 2 (Batch 1.0.2: lint NewApi CrashLogger + detekt/detekt-typed) -> KODE SELESAI, CI NOT VERIFIED -> user jalankan DAILY UPDATE, lalu kirim `laporan-untuk-claude.txt` run berikutnya; langkah berikutnya: triase SpotBugs (475) via `config/spotbugs/exclude.xml` + 9 deprecated ikon AutoMirrored (6 file UI)
+Batch 1.0.3 (8 dari 9 deprecated ikon -> Icons.AutoMirrored, 5 file UI) -> KODE SELESAI, CI NOT VERIFIED -> user jalankan DAILY UPDATE, lalu kirim `laporan-untuk-claude.txt` run berikutnya; langkah berikutnya: sisa 1 deprecated (`SettingsScreen.kt:202` HelpOutline) + triase SpotBugs (476) -- butuh bukti per pola, lihat entri 1.0.3
+
+## [FIX] Deprecated ikon AutoMirrored (Batch 1.0.3, 2026-11-28)
+- **Hasil run 3 (commit 82101fa, Batch 1.0.2) = VERIFIED**: lint 0 error, detekt 0, detekt typed 0, ArchUnit LULUS (8), tes unit LULUS (73), kompilator 9 deprecated, SpotBugs 476 (+1 vs run 2: `DE_MIGHT_IGNORE` `ScanExecution.kt:160` = catch best-effort yang sama, kini ada di helper `logWorkerFailure`; disengaja, bukan bug).
+- **Diperbaiki (5 file)**: `VaultTopBar`, `ActivityLogScreen`, `HomeScreen`, `OnboardingScreen`, `RuleListScreen` -> `Icons.AutoMirrored.Filled.*` (8 dari 9 peringatan). Ditunda: `SettingsScreen.kt:202` (batas 5 file/task). `minSdk` tetap 26.
+- **Terbuka / NOT VERIFIED**: hasil 1.0.3 menunggu run CI berikutnya (sandbox hanya cek sintaks).
+- **SpotBugs 476 tetap ditunda**: laporan hanya memuat 120 lokasi (terurut alfabetis, terpotong), sehingga lokasi `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` (246), `RV_*`, `SA_*`, `ST_*`, `OBL_*` tidak terlihat -> belum ada bukti untuk menyaring di `exclude.xml`. Perlu laporan dengan contoh lokasi per aturan (perubahan `android-artifact.yml`) sebelum triase.
 
 ## [FIX] Triase laporan CI run 2 (Batch 1.0.2, 2026-11-28)
 - **Hasil run 2 (commit 8b3b63a, Batch 1.0.1)**: ArchUnit LULUS (8 aturan), tes unit LULUS (73), `lintDebug` GAGAL (1 error `NewApi` `CrashLogger.kt:65`), detekt 2 / typed 5, SpotBugs 475, lint 72 warning, kompilator 9 deprecated.
 - **Diperbaiki (5 file, di batas)**: `util/CrashLogger.kt` (`PackageInfoCompat`), `worker/ScanExecution.kt` (multi-catch + helper `logWorkerFailure`), `widget/ScanWidgetProvider.kt` (`goAsync()` + IO, `runBlocking` dihapus), `util/FileSorter.kt` (2x `!!`), `shizuku/ShizukuManager.kt` (`!!` -> `checkNotNull`). `minSdk` TETAP 26 (tidak dinaikkan; hanya prioritas API 31+).
-- **Terbuka / NOT VERIFIED**: Gradle/lint/detekt/tes tidak bisa dijalankan di sandbox (hanya parse sintaks Kotlin) -> tunggu run CI berikutnya. Risiko perilaku: widget kini update asinkron (`goAsync`), bukan sinkron di `onUpdate`.
-- **Ditunda (bukan bug terbukti)**: SpotBugs 475 -- dominan bising bytecode Kotlin (`NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` 246, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` 76, `BC_VACUOUS_INSTANCEOF` 55, dst); laporan hanya memuat 120 lokasi (terpotong alfabetis), jadi `RV_*`/`SA_*`/`ST_*`/`OBL_*` belum bisa dilacak. `DM_EXIT` di `FileOpsUserService.destroy()` = kontrak Shizuku UserService (sengaja). 9 peringatan deprecated ikon -> `Icons.AutoMirrored` di `VaultTopBar`, `ActivityLogScreen`, `HomeScreen`, `OnboardingScreen`, `RuleListScreen`, `SettingsScreen` (6 file UI, batch terpisah).
+- **Status**: VERIFIED oleh CI run 3 (lint/detekt/ArchUnit/tes hijau). Risiko perilaku yang tersisa: widget kini update asinkron (`goAsync`), bukan sinkron di `onUpdate`; belum dicek di device.
+- **Ditunda (bukan bug terbukti)**: SpotBugs 475 -- dominan bising bytecode Kotlin (`NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` 246, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` 76, `BC_VACUOUS_INSTANCEOF` 55, dst); laporan hanya memuat 120 lokasi (terpotong alfabetis), jadi `RV_*`/`SA_*`/`ST_*`/`OBL_*` belum bisa dilacak. `DM_EXIT` di `FileOpsUserService.destroy()` = kontrak Shizuku UserService (sengaja). 9 peringatan deprecated ikon -> dikerjakan di Batch 1.0.3 (8 dari 9).
 
 ## [CI] Adaptasi workflow Boomly -> Sortify (Batch 1.0.0, 2026-11-28)
 - **Instruksi user**: "Adaptasi maksimal workflow Boomly -> Sortify". Sumber = `Boomly.zip` (hanya workflow + config CI).

@@ -21,7 +21,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -121,7 +121,7 @@ fun RuleListScreen(
                 if (isEmpty) {
                     if (rules.isEmpty()) {
                         EmptyState(
-                            icon = Icons.Filled.PlaylistAdd,
+                            icon = Icons.AutoMirrored.Filled.PlaylistAdd,
                             title = stringResource(R.string.rule_list_empty_title),
                             message = stringResource(R.string.rule_list_empty_message),
                             accentColor = colors.primary,

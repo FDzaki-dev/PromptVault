@@ -18,9 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
@@ -85,12 +85,12 @@ private fun onboardingSteps(): List<OnboardingStep> = listOf(
         stringResource(R.string.onboarding_step3_body)
     ),
     OnboardingStep(
-        Icons.Filled.HelpOutline,
+        Icons.AutoMirrored.Filled.HelpOutline,
         stringResource(R.string.onboarding_step4_title),
         stringResource(R.string.onboarding_step4_body)
     ),
     OnboardingStep(
-        Icons.Filled.CompareArrows,
+        Icons.AutoMirrored.Filled.CompareArrows,
         stringResource(R.string.onboarding_step5_title),
         stringResource(R.string.onboarding_step5_body)
     ),

@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Peringatan deprecated ikon -> Icons.AutoMirrored -- Batch 1.0.3 (2026-11-28)
+
+Run CI ke-3 (Batch 1.0.2) mengonfirmasi perbaikan sebelumnya: lint 0 error, detekt 0 temuan (typed 0), ArchUnit lulus (8 aturan),
+73 tes unit lulus. Sisa peringatan kompilator (9 deprecated) dikerjakan: 8 pemakaian ikon `Icons.Filled.*` (ArrowBack, Undo, Rule,
+HelpOutline, CompareArrows, PlaylistAdd) pindah ke `Icons.AutoMirrored.Filled.*`. Tampilan di locale kiri-ke-kanan (Indonesia) sama
+persis; ikon hanya ikut mencermin bila app dipakai di locale kanan-ke-kiri. Sisa 1 peringatan (`SettingsScreen.kt:202`, HelpOutline)
+ditunda ke batch berikutnya karena batas 5 file per task.
+
+File: `ui/components/VaultTopBar.kt`, `ui/screens/ActivityLogScreen.kt`, `ui/screens/HomeScreen.kt`, `ui/screens/OnboardingScreen.kt`,
+`ui/screens/RuleListScreen.kt`. Status: NOT VERIFIED sampai run CI berikutnya (sandbox tanpa Gradle/SDK; hanya cek sintaks).
+
 ## [FIX] Lint NewApi + temuan detekt dari laporan CI run 2 -- Batch 1.0.2 (2026-11-28)
 
 Run CI ke-2 (Batch 1.0.1): ArchUnit lulus (8 aturan), 73 tes unit lulus, tetapi `lintDebug` gagal karena 1 error `NewApi`

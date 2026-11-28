@@ -20,9 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Rule
+import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -183,7 +183,7 @@ fun HomeScreen(
             // sini (batch sebelumnya) sudah tidak perlu lagi.
             VaultCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ManifestRow(icon = Icons.Filled.Rule, tint = colors.primary, label = stringResource(R.string.home_stat_rule_active), value = "$ruleCount")
+                    ManifestRow(icon = Icons.AutoMirrored.Filled.Rule, tint = colors.primary, label = stringResource(R.string.home_stat_rule_active), value = "$ruleCount")
                     ManifestRow(icon = Icons.Filled.Schedule, tint = colors.tertiary, label = stringResource(R.string.home_stat_autoscan), value = if (autoSortEnabled) stringResource(R.string.home_stat_autoscan_interval_fmt, intervalMinutes) else stringResource(R.string.home_stat_autoscan_off))
                     ManifestRow(icon = Icons.Filled.History, tint = colors.tertiary, label = stringResource(R.string.home_stat_sorted_week_label), value = stringResource(R.string.home_stat_sorted_value_fmt, homeStats.thisWeek))
                     ManifestRow(icon = Icons.Filled.History, tint = colors.tertiary, label = stringResource(R.string.home_stat_sorted_month_label), value = stringResource(R.string.home_stat_sorted_value_fmt, homeStats.thisMonth))
@@ -255,14 +255,14 @@ fun HomeScreen(
             val extraColors = VaultTheme.extraColors
             GroupedList(
                 rows = listOf(
-                    { GroupedListRow(Icons.Filled.Rule, stringResource(R.string.rule_list_title), colors.primary, onOpenRules) },
+                    { GroupedListRow(Icons.AutoMirrored.Filled.Rule, stringResource(R.string.rule_list_title), colors.primary, onOpenRules) },
                     // [Fitur baru, batch "Panduan User Baru" 2026-08-17] Tint
                     // pakai colors.tertiary (Amber) -- SENGAJA reuse aksen yang
                     // sama dgn "Riwayat Aktivitas" di bawah, BUKAN aksen ke-5
                     // baru. Sistem warna app dibatasi 4 aksen (primary/
                     // tertiary/error/slate, lihat Color.kt & EmptyState.kt),
                     // menambah aksen ke-5 melanggar standar itu.
-                    { GroupedListRow(Icons.Filled.HelpOutline, stringResource(R.string.pandu_title), colors.tertiary, onOpenPanduan) },
+                    { GroupedListRow(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.pandu_title), colors.tertiary, onOpenPanduan) },
                     { GroupedListRow(Icons.Filled.History, stringResource(R.string.home_menu_riwayat), colors.tertiary, onOpenLog) },
                     { GroupedListRow(Icons.Filled.BarChart, stringResource(R.string.home_menu_statistik), colors.primary, onOpenStatistics) },
                     { GroupedListRow(Icons.Filled.Settings, stringResource(R.string.settings_title), extraColors.slate, onOpenSettings) },
