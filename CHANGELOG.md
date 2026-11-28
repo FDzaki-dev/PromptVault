@@ -3,6 +3,25 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 2b cluster 4: core-ktx 1.13.1 -> 1.15.0 + [CI] retry resolve plugin -- Batch 1.0.18 (2026-11-29)
+
+Run laporan ke-21 (Batch 1.0.17, work-runtime-ktx 2.10.0, commit 13844a9) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
+73 tes unit lulus, peringatan kompilator 1 (baseline). `build.yml` run 255 di commit yang sama gagal sekali: plugin KSP 2.0.21-1.0.28 tak ter-resolve di `build.gradle.kts` baris 1 (bukan kode: versinya
+ada di rilis resmi google/ksp dan laporan di commit yang sama lolos; pola sama dengan run laporan 12-13, cache Actions rusak). Hijau setelah cache kecil dihapus + rerun (dilaporkan user). Dua perubahan terpisah:
+
+- B. `app/build.gradle.kts`: `androidx.core:core-ktx` 1.13.1 -> 1.15.0 (30 Okt 2024). Butuh compileSdk 35 (sudah sejak Batch 1.0.12); catatan rilis: hapus outlining manual API platform baru (R8/D8 via AGP 8.1+, kita 8.7.3)
+  dan parity kelas compat dengan SDK 35. Sengaja TIDAK ke 1.16+: 1.16 memakai anotasi nullness JSpecify (strict default baru di Kotlin 2.1), 1.17 butuh Kotlin 2.0 language level. Kode memakai `core.splashscreen`,
+  `FileProvider`, `ContextCompat`, `PackageInfoCompat`, `NotificationCompat`, `NotificationManagerCompat`; tak ada API yang dihapus/diubah di 1.14-1.15 menurut catatan rilis.
+- C. `.github/workflows/build.yml`, langkah "Build debug APK": bila gagal DAN log memuat "was not found in any of the following sources", ulang 1x setelah `./gradlew --stop`, buang `~/.gradle/caches/modules-2`,
+  `--refresh-dependencies`. Kegagalan lain langsung gagal (tanpa retry). Log percobaan pertama = `gradle-build-debug-attempt1.log` (terunggah lewat `*.log`). Diuji dengan `gradlew` palsu (sukses, resolve lalu sukses,
+  resolve terus = gagal, error kompilasi = tanpa retry). Tidak menyentuh langkah release, secret, tag, dan `android-artifact.yml`.
+- Tidak disentuh: AGP, Gradle, Kotlin, KSP, Compose, library lain, `compileSdk`, `targetSdk`, `minSdk`, kode sumber, manifest, signing, versi.
+
+Risiko (NOT VERIFIED): dependensi transitif core 1.15.0 dan kompilasi nyata; efektivitas pembersihan `modules-2` di runner tidak bisa diuji dari sandbox. Rollback B: core-ktx 1.13.1. Rollback C: blok kembali ke satu baris `./gradlew assembleDebug`.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (16 isu), peringatan kompilator 1, 73 tes lulus. Status: NOT VERIFIED sampai run CI berikutnya dan uji device Android 15.
+
+File (2 non-dokumen): `app/build.gradle.kts`, `.github/workflows/build.yml`.
+
 ## [TOOLCHAIN] Tahap 2b cluster 3: work-runtime-ktx 2.9.1 -> 2.10.0 -- Batch 1.0.17 (2026-11-28)
 
 Run laporan ke-19 (Batch 1.0.16, targetSdk 35, commit a4a2185) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),

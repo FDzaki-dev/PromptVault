@@ -112,10 +112,24 @@ jobs:
           } 2>&1 | tee gradle-wrapper-bootstrap.log
 
       # Build debug SELALU jalan dan tidak butuh secret apa pun — verifikasi kompilasi independen dari status keystore.
+      # [Batch 1.0.18] Retry 1x HANYA untuk pola "plugin tak ter-resolve" (insiden run 12-13 laporan dan run 255 build.yml: cache Gradle
+      # Actions rusak/kecil, plugin KSP yang versinya sah dilaporkan "was not found in any of the following sources"). Kegagalan lain
+      # (kompilasi, tes, dsb) TIDAK di-retry. Retry membuang ~/.gradle/caches/modules-2 + `--refresh-dependencies`; wrapper dists tetap.
+      # Log percobaan pertama disimpan di gradle-build-debug-attempt1.log (ikut terunggah lewat `*.log` bila gagal lagi).
       - name: Build debug APK
         run: |
           set -o pipefail
-          ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-build-debug.log
+          if ! ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-build-debug.log; then
+            if grep -q "was not found in any of the following sources" gradle-build-debug.log; then
+              echo "::warning::Plugin Gradle tak ter-resolve (pola cache rusak); bersihkan modules-2 lalu ulang 1x dengan --refresh-dependencies."
+              cp gradle-build-debug.log gradle-build-debug-attempt1.log
+              ./gradlew --stop || true
+              rm -rf "$HOME/.gradle/caches/modules-2"
+              ./gradlew assembleDebug --stacktrace --refresh-dependencies 2>&1 | tee gradle-build-debug.log
+            else
+              exit 1
+            fi
+          fi
 
       - name: Upload failure log (debug build)
         if: failure()

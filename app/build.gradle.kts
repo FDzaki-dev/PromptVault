@@ -130,7 +130,9 @@ composeCompiler {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
+    // [Batch 1.0.18, toolchain tahap 2b cluster 4] core-ktx 1.13.1 -> 1.15.0 (30 Okt 2024; butuh compileSdk 35 = sudah, Batch 1.0.12). 1.16+ ditunda:
+    // 1.16 beralih ke anotasi nullness JSpecify (strict hanya default di Kotlin 2.1+), 1.17+ butuh Kotlin 2.0 language level. Rollback: 1.13.1.
+    implementation("androidx.core:core-ktx:1.15.0")
     // [Batch 1.0.13, toolchain tahap 2b cluster 1] lifecycle 2.8.4 -> 2.8.7 (rilis 2.8.x terakhir; 2.9+ ditunda ke tahap Kotlin 2.0.x).
     // Rollback: kembalikan ketiganya ke 2.8.4.
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
