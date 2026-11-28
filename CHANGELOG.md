@@ -3,6 +3,22 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 2b cluster 2: activity-compose 1.9.1 -> 1.9.3 -- Batch 1.0.14 (2026-11-28)
+
+Run laporan ke-16 (Batch 1.0.13, lifecycle 2.8.7, commit c0bbdf2) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0),
+ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 0. Cluster 1 selesai; batch ini = cluster 2 dari tahap 2b, satu variabel risiko:
+
+- `app/build.gradle.kts`: `androidx.activity:activity-compose` 1.9.1 -> 1.9.3 (rilis 1.9.x terakhir, 16 Okt 2024; patch dalam minor yang sama, catatan rilis: bug fix).
+- Sengaja TIDAK dinaikkan ke 1.10+ (Jan 2025 ke atas): bukan patch dan belum terbukti kompatibel dengan Kotlin 1.9.24 / Compose BOM 2024.06.00. Ditunda ke tahap 3.
+- Tidak disentuh: AGP, Gradle, Kotlin 1.9.24, KSP, Compose compiler 1.5.14, Compose BOM, library lain, `compileSdk`, `targetSdk`, `minSdk`, workflow, signing, versi.
+
+Risiko: daftar dependensi transitif 1.9.3 tidak berhasil diambil (bisa menggeser versi core/lifecycle/Compose transitif); kompatibilitas Kotlin 1.9.24 hanya disimpulkan dari tanggal rilis
+(sebelum Kotlin 2.1.0 GA) dan sifat patch-nya. Rollback: `activity-compose` kembali ke 1.9.1.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (16 isu; `GradleDependency` activity tetap muncul karena versi target lint lebih tinggi), peringatan kompilator 0, 73 tes lulus.
+Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak ada di sandbox; dicek: daftar rilis activity, `preflight_check.sh`, diff dibaca manual).
+
+File (1 non-dokumen): `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 2b cluster 1: lifecycle 2.8.4 -> 2.8.7 -- Batch 1.0.13 (2026-11-28)
 
 Run laporan ke-15 (Batch 1.0.12, compileSdk 35, commit a0efeb6) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0),

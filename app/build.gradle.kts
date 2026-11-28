@@ -126,7 +126,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.activity:activity-compose:1.9.1")
+    // [Batch 1.0.14, toolchain tahap 2b cluster 2] activity-compose 1.9.1 -> 1.9.3 (rilis 1.9.x terakhir, 16 Okt 2024; 1.10+ ditunda).
+    // Rollback: kembalikan ke 1.9.1.
+    implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-splashscreen:1.0.1")
 
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
