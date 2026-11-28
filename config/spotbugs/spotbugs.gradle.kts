@@ -57,7 +57,7 @@ tasks.register<JavaExec>("spotbugsDebug") {
             val aux = LinkedHashSet<File>()
             val sdkRoot = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
             if (sdkRoot != null) {
-                val androidJar = File(sdkRoot, "platforms/android-34/android.jar")
+                val androidJar = File(sdkRoot, "platforms/android-35/android.jar")
                 if (androidJar.isFile) aux.add(androidJar)
             }
             runCatching {

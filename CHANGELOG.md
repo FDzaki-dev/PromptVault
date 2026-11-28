@@ -3,6 +3,22 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 2: compileSdk 34 -> 35 -- Batch 1.0.12 (2026-11-28)
+
+Run laporan ke-14 (Batch 1.0.11, AGP 8.7.3, commit fc98ca3) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
+73 tes unit lulus, peringatan kompilator 0; `build.yml` run 249 di commit yang sama sukses (debug + release bertanda tangan). Run laporan 12-13 sempat NOT VERIFIED semua
+(plugin KSP tak ter-resolve, cache Actions tersimpan hanya ~40 MB); lolos setelah cache itu dihapus. Batch ini = tahap 2 dari "naikkan toolchain bertahap", satu variabel risiko:
+
+- `app/build.gradle.kts`: `compileSdk` 34 -> 35 (AGP 8.7.3 mendukung API 35 menurut catatan rilis resmi). `targetSdk` TETAP 34, jadi perilaku runtime aplikasi tidak berubah.
+- `config/spotbugs/spotbugs.gradle.kts`: path aux classpath `platforms/android-34/android.jar` -> `android-35` (best effort; SpotBugs tetap jalan bila berkas tak ada).
+- Tidak disentuh: AGP, Gradle, Kotlin 1.9.24, KSP, Compose compiler 1.5.14, library, `minSdk`, `targetSdk`, workflow, signing, versi.
+
+Risiko: `android.jar` 35 bisa memunculkan isu lint baru atau ambiguitas overload (platform android-35 sudah ada di image `ubuntu-24.04` menurut daftar rilis runner-images). Rollback: `compileSdk` 34 dan `android-34` di skrip SpotBugs.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (16 isu, boleh berubah), peringatan kompilator 0, 73 tes lulus, ArchUnit/SpotBugs/detekt tetap bersih.
+Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak ada di sandbox; dicek: `preflight_check.sh`, diff dibaca manual).
+
+File (2 non-dokumen): `app/build.gradle.kts`, `config/spotbugs/spotbugs.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 1: AGP 8.5.2 -> 8.7.3 -- Batch 1.0.11 (2026-11-28)
 
 Run CI ke-11 (Batch 1.0.10, commit 7bcaa7a) terverifikasi: lint 19 -> 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),

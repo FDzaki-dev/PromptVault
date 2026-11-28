@@ -20,7 +20,9 @@ if (keystorePropsFile.exists()) {
 
 android {
     namespace = "com.elprompter.promptvault"
-    compileSdk = 34
+    // [Batch 1.0.12, toolchain tahap 2] compileSdk 34 -> 35 (didukung AGP 8.7.3). targetSdk TETAP 34 (perilaku runtime tidak berubah).
+    // Rollback: kembalikan ke 34 (dan `android-34` di config/spotbugs/spotbugs.gradle.kts).
+    compileSdk = 35
 
     // [GOVERNANCE 2026-08-27] Versi WAJIB 100% otomatis dari GitHub, TIDAK
     // BOLEH ada bump manual lagi -- lihat rule pinned di PROJECT_STATE.md.
