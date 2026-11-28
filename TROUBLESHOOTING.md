@@ -45,7 +45,7 @@ perintah diagnostik+perbaikan dalam satu paste (sudah jadi standar respons).
 
 ## 5. Folder Tujuan Kustom (SAF) bikin folder "PromptVault (1)" duplikat
 
-Riwayat panjang (v2.19.2 s/d v7.5.0, detail lengkap di `PROJECT_STATE.md`).
+Riwayat panjang (v2.19.2 s/d v7.5.0, detail lengkap di `docs/archive/PROJECT_STATE_ARCHIVE.md` dan `CHANGELOG.md`).
 Ringkas:
 - **Kalau masih pakai versi < 7.5.0**: update dulu ke versi terbaru --
   duplikat lama disebabkan race antar-coroutine + listing SAF stale, sudah

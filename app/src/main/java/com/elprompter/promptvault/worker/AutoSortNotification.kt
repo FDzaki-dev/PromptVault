@@ -45,7 +45,6 @@ object AutoSortNotification {
 
     /** Idempoten -- aman dipanggil berkali-kali (mis. dari Application.onCreate() DAN dari worker). */
     fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(

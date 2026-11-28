@@ -26,6 +26,8 @@
      supaya device API<31 (belum kenal maxResizeWidth/Height) tetap
      terlihat rapi/tersengaja kalau sempat di-resize besar. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:targetApi="31"
     android:minWidth="110dp"
     android:minHeight="40dp"
     android:maxResizeWidth="250dp"

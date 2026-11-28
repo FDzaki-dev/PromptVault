@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- PluralsCandidate: string default (res/values/strings.xml) berbahasa Indonesia. Bahasa Indonesia tidak
+         membedakan bentuk jamak (CLDR: hanya kategori "other"), jadi `<plurals>` identik dengan `<string>` biasa:
+         "%d file" tidak punya bentuk tunggal terpisah. Temuan ini false positive untuk berkas tersebut saja;
+         locale lain (bila ditambah) tetap diperiksa. -->
+    <issue id="PluralsCandidate">
+        <ignore path="src/main/res/values/strings.xml" />
+    </issue>
+</lint>

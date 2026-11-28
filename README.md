@@ -53,8 +53,8 @@ Claude yang melanjutkan pengembangan, bukan untuk end-user.
 ## Dokumentasi
 
 - `CHANGELOG.md` -- riwayat lengkap tiap versi & alasan perubahan (baca dulu buat tahu state terkini)
-- `PROJECT_STATE.md` -- **WAJIB dibaca Claude di sesi manapun sebelum lanjut kerja**: batch/versi terkini, status terkini, keputusan arsitektur, dan riwayat insiden kronologis (termasuk bug yang sudah di-fix, untuk konteks jangka panjang)
-- `PROJECT_STATE_ARCHIVE.md` -- riwayat batch/versi LAMA (era pra-governance auto-versioning, sebelum 2026-08-27) yang sudah diarsipkan dari `PROJECT_STATE.md` supaya file itu tetap ringkas; baca hanya kalau butuh detail teknis batch lama
+- `PROJECT_STATE.md` -- **WAJIB dibaca Claude di sesi manapun sebelum lanjut kerja**: snapshot kondisi proyek TERKINI (aturan pinned, konfigurasi, risiko terbuka, `[RESUME POINT]`); bukan log riwayat
+- `docs/archive/` -- arsip: `RIWAYAT_PROJECT_STATE.md` (digest insiden dan keputusan lama) dan `PROJECT_STATE_ARCHIVE.md` (era pra-governance auto-versioning, sebelum 2026-08-27); baca hanya kalau butuh detail lama
 - `FILE_MANIFEST.txt` -- daftar file yang di-track, dipakai buat percepat diff di sesi berikutnya
 - `MAINTENANCE.md` -- **wajib dibaca Claude di sesi manapun sebelum lanjut kerja**: cara onboarding cepat, audit wajib sebelum ship, gotcha CI
 - `TROUBLESHOOTING.md` -- panduan kalau build gagal atau app tidak berperilaku benar

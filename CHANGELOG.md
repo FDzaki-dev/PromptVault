@@ -3,6 +3,28 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] Lint ringan + restrukturisasi PROJECT_STATE -- Batch 1.0.7 (2026-11-28)
+
+Run CI ke-7 (Batch 1.0.6) terverifikasi: SpotBugs 89 -> 0 (filter G-H dan perbaikan `moveFile`/`ensureActive()` bekerja), detekt 0 (typed 0),
+ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 0, `lintDebug` 0 error (75 isu, 72 warning). Batch ini menyentuh
+perbaikan lint yang aman dan tanpa perubahan perilaku (sisa isu = keputusan produk, dicatat di `PROJECT_STATE.md`):
+
+- `AndroidManifest.xml`: label `MainActivity` yang sama dengan label aplikasi dihapus (`RedundantLabel`); `tools:targetApi="33"` di `<application>`
+  untuk `enableOnBackInvokedCallback` (`UnusedAttribute`, minSdk 26).
+- `res/xml/widget_scan_info.xml`: `tools:targetApi="31"` untuk atribut widget API 31+ (`maxResize*`, `targetCell*`, `previewLayout`; 5 `UnusedAttribute`).
+  Atribut tidak berubah, device API < 31 tetap mengabaikannya seperti sebelumnya.
+- `worker/AutoSortNotification.kt`: guard `SDK_INT < O` di `ensureChannel` dihapus (`ObsoleteSdkInt`; minSdk 26, tidak pernah tercapai).
+- `res/values/strings.xml`: 21 teks UI " -- " -> " — " (`TypographyDashes`); hanya tipografi.
+- `app/lint.xml` (baru): `PluralsCandidate` diabaikan hanya untuk `values/strings.xml` (Bahasa Indonesia tidak punya bentuk jamak, jadi `<plurals>`
+  identik dengan `<string>`; 19+ isu false positive). Locale lain, bila ditambah, tetap diperiksa.
+- Docs: `PROJECT_STATE.md` 154 KB -> live-state ringkas (identitas, aturan pinned, risiko terbuka, satu `[RESUME POINT]`); riwayat dipindah ke digest
+  `docs/archive/RIWAYAT_PROJECT_STATE.md`; `PROJECT_STATE_ARCHIVE.md` dipindah ke `docs/archive/`. README/MAINTENANCE/TROUBLESHOOTING disesuaikan.
+
+Tidak disentuh: `minSdk` (26), `targetSdk`, versi library (`GradleDependency`), orientasi portrait, `mipmap-anydpi-v26`, signing, workflow, versi.
+Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak ada di sandbox; dicek: `xmllint`, `preflight_check.sh`, diff dibaca manual).
+
+File: `AndroidManifest.xml`, `res/xml/widget_scan_info.xml`, `worker/AutoSortNotification.kt`, `res/values/strings.xml`, `app/lint.xml`.
+
 ## [FIX] Triase 89 temuan SpotBugs: bug move Shizuku + pembatalan coroutine -- Batch 1.0.6 (2026-11-28)
 
 Run CI ke-6 (Batch 1.0.5) terverifikasi: SpotBugs 476 -> 89 persis sesuai prediksi (filter Batch 1.0.5 bekerja), lint 0 error (72 warning),
