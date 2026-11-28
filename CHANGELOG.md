@@ -3,6 +3,23 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 1: AGP 8.5.2 -> 8.7.3 -- Batch 1.0.11 (2026-11-28)
+
+Run CI ke-11 (Batch 1.0.10, commit 7bcaa7a) terverifikasi: lint 19 -> 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
+73 tes unit lulus, peringatan kompilator 0, semua exit Gradle 0. Batch ini = tahap 1 dari rencana "naikkan toolchain bertahap" (pilihan eksplisit user), satu variabel risiko saja:
+
+- `build.gradle.kts` (root): plugin `com.android.application` 8.5.2 -> 8.7.3. Menurut catatan rilis resmi AGP 8.7: min Gradle 8.9 (sama dengan pin CI, jadi workflow
+  TIDAK berubah), JDK 17 (sama), maks API 35. `compileSdk`/`targetSdk` (34), Kotlin 1.9.24, KSP, Compose compiler 1.5.14, library, signing, versi tidak disentuh.
+- Risiko yang diketahui: sejak AGP 8.7 `lintDebug` melempar exception bila ada `LintError` (bukan hanya peringatan); lint bawaan baru bisa menambah isu. Jalur rilis (`build.yml`)
+  tidak menjalankan lint. Rollback: kembalikan versi AGP ke 8.5.2.
+- Komentar lama di `gradle.properties` dan `build.yml` yang menyebut "AGP 8.5.2" bersifat historis, sengaja tidak diubah.
+
+Harapan run 12: semua exit Gradle 0, lint 0 error (16 isu, boleh berubah bila lint baru menemukan hal baru), peringatan kompilator 0, 73 tes lulus, ArchUnit/SpotBugs/detekt tetap bersih.
+Bila merah: salin akar masalah dari laporan, rollback tahap ini saja. Tahap berikut (compileSdk 35, lalu Kotlin 2.0.x, lalu targetSdk) tidak dimulai sebelum run 12 hijau.
+Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak ada di sandbox; dicek: kompatibilitas AGP dari catatan rilis resmi, `preflight_check.sh`, diff dibaca manual).
+
+File (1 non-dokumen): `build.gradle.kts`.
+
 ## [LINT] Dependency: hapus androidTest tak terpakai + documentfile 1.1.0 -- Batch 1.0.10 (2026-11-28)
 
 Run CI ke-10 (Batch 1.0.9, commit b4e5a74) terverifikasi: lint 20 -> 19 isu (0 error; `MonochromeLauncherIcon` = 0), SpotBugs 0, detekt 0 (typed 0),

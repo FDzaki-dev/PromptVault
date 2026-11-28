@@ -4,7 +4,7 @@
 > Urutan prioritas sumber: ZIP/source terbaru > file ini > README > CHANGELOG.
 
 ## [RESUME POINT]
-Batch 1.0.10 (hapus 2 androidTestImplementation tak terpakai + documentfile 1.0.1 -> 1.1.0) -> KODE SELESAI, CI NOT VERIFIED -> user jalankan DAILY UPDATE, kirim `laporan-untuk-claude.txt` run 11; langkah berikutnya: cek lint 19 -> 16 isu (0 error), peringatan kompilator tetap 0, tak ada regresi; lalu tawarkan: sisa GradleDependency (butuh naik toolchain) atau item Fase 3 ROADMAP
+Batch 1.0.11 (toolchain tahap 1: AGP 8.5.2 -> 8.7.3, Gradle 8.9 tetap) -> KODE SELESAI, CI NOT VERIFIED -> user DAILY UPDATE, kirim laporan run 12; lalu tahap 2 (compileSdk 35), lihat Tangga toolchain
 
 ## Aturan pinned (LOCKED atas perintah eksplisit user; sesi mana pun dilarang mencabut tanpa instruksi baru)
 1. **Dilarang bump versi manual.** `versionCode`/`versionName` di `app/build.gradle.kts` 100% otomatis dari `GITHUB_RUN_NUMBER` (`versionName` = `1.0.<run>`, fallback `1.0.0-dev` hanya di luar CI). Label Batch (1.0.x) hanya label deliverable/commit/ZIP, tidak terkait versi aplikasi. (LOCKED 2026-08-27)
@@ -13,13 +13,13 @@ Batch 1.0.10 (hapus 2 androidTestImplementation tak terpakai + documentfile 1.0.
 4. **Status proyek DISCONTINUED (2026-08-29)** atas keputusan user: jangan memulai kerjaan baru tanpa permintaan eksplisit. Fase 3 `ROADMAP.md` tetap "welcome" bila disebut by name; permintaan eksplisit user (batch CI, triase, lint) sah dikerjakan.
 
 ## Verifikasi terakhir
-- **CI run 10 (commit b4e5a74, Batch 1.0.9) = VERIFIED**: ArchUnit LULUS (8 aturan), SpotBugs 0, detekt 0, detekt typed 0, tes unit 73 LULUS, peringatan kompilator 0, `lintDebug` 0 error / 19 isu (19 warning; 20 -> 19: `MonochromeLauncherIcon` = 0). Semua exit Gradle 0. Tampilan themed icon di device (API 33+) belum diverifikasi.
-- **Batch 1.0.10**: belum dijalankan di CI (NOT VERIFIED). Dicek di sandbox: `scripts/preflight_check.sh`, diff dibaca manual. Gradle/Android SDK tidak ada di sandbox: build, lint, detekt, SpotBugs, tes tidak bisa dijalankan di sini. Menyentuh 1 file non-dokumen. Perilaku jalur SAF dengan documentfile 1.1.0 belum dicoba di device.
+- **CI run 11 (commit 7bcaa7a, Batch 1.0.10) = VERIFIED**: ArchUnit LULUS (8 aturan), SpotBugs 0, detekt 0, detekt typed 0, tes unit 73 LULUS, peringatan kompilator 0, `lintDebug` 0 error / 16 isu (16 warning; 19 -> 16: 3 `GradleDependency` tertutup). Semua exit Gradle 0. Perilaku jalur SAF dengan documentfile 1.1.0 dan themed icon (API 33+) di device belum diverifikasi.
+- **Batch 1.0.11**: belum dijalankan di CI (NOT VERIFIED). Dicek di sandbox: kompatibilitas AGP 8.7.3 (min Gradle 8.9, JDK 17, maks API 35) dari catatan rilis resmi, `scripts/preflight_check.sh`, diff dibaca manual. Gradle/Android SDK tidak ada di sandbox: build, lint, detekt, SpotBugs, tes tidak bisa dijalankan di sini. Menyentuh 1 file non-dokumen (`build.gradle.kts` root).
 - Penanda laporan CI harus cocok sebelum dipakai: `APP_NAME=Sortify`, `APPLICATION_ID=com.elprompter.promptvault`, `GRADLE_ROOT_PROJECT=Sortify`, `PROJECT=PromptVault`. `RUN_NUMBER` = counter workflow laporan, BUKAN versionCode.
 
 ## Konfigurasi proyek (diverifikasi dari sumber 2026-11-28)
 - Identitas: nama tampilan Sortify; repo `PromptVault`; `applicationId`/namespace `com.elprompter.promptvault`. Placeholder Termux: `[BRANDING_NAME]`=Sortify, `[TERMUX_ROOT]`=PromptVault. ZIP: `Sortify_v<Batch>.zip`.
-- Build: compileSdk 34, targetSdk 34, **minSdk 26 (tidak dinaikkan; prioritas pengembangan API 31+)**, Kotlin 1.9.24, AGP 8.5.2, Compose compiler 1.5.14, Java 17, KSP. R8/shrinkResources release dimatikan (rollback 2026-08-27 karena regresi besar); aktifkan lagi hanya dengan crash log asli.
+- Build: compileSdk 34, targetSdk 34, **minSdk 26 (tidak dinaikkan; prioritas pengembangan API 31+)**, Kotlin 1.9.24, AGP 8.7.3 (naik dari 8.5.2 di Batch 1.0.11, belum diuji CI), Gradle 8.9 (pin di workflow), Compose compiler 1.5.14, Java 17, KSP 1.9.24-1.0.20. R8/shrinkResources release dimatikan (rollback 2026-08-27 karena regresi besar); aktifkan lagi hanya dengan crash log asli.
 - Release: tag `v1.0.<run>`, APK `PromptVault-v1.0.<n>.apk` (kontrak `UpdateRepository`, jangan diubah), judul `PromptVault v...`, pemicu hanya `main`, runner `ubuntu-24.04`, catatan Release = section teratas `CHANGELOG.md` (maks 40 baris; tiap batch WAJIB menambah section baru di paling atas).
 - CI: `build.yml` (rilis) dan `android-artifact.yml` (non-blocking: detekt 1.23.6, `lintDebug`, ArchUnit 1.3.0, SpotBugs 4.8.6, tes unit; HANYA satu artifact `SRT_laporan-untuk-claude_run<N>`, retensi 7 hari). Laporan membaca baris pertama non-kosong setelah `## [RESUME POINT]` (dipotong 200 karakter): pertahankan format satu baris ini. Secret keystore: nama baru (`KEYSTORE_*`, `KEYALIAS`|`KEY_ALIAS`) dan lama (`ANDROID_KEYSTORE_*`) sama-sama dikenali.
 - Lint: `app/lint.xml` mengabaikan `PluralsCandidate` hanya untuk `src/main/res/values/strings.xml` (default Bahasa Indonesia, tanpa bentuk jamak) (terbukti cocok di CI run 8).
@@ -33,15 +33,22 @@ Batch 1.0.10 (hapus 2 androidTestImplementation tak terpakai + documentfile 1.0.
 - **SpotBugs `config/spotbugs/exclude.xml`**: filter pola-luas (NM, BC_*, NP_PARAMETER, NP_NONNULL, blok G-H) hanya valid selama sumber 100% Kotlin tanpa `!!` dan tanpa berkas `.java`. Blok G-H menyembunyikan pola yang sama di kelas terkait: tinjau manual bila menambah `delete()`/`mkdirs()`/catch kosong/panggilan API platform di sana.
 - **Packaging**: jalankan `scripts/preflight_check.sh` sebelum ZIP; `unzip -l` hasil ZIP dan pastikan `.github/workflows` dan `.gitignore` ada (JANGAN `zip -x '*.git*'`).
 
+## Tangga toolchain (rencana aktif, dipilih user 2026-11-28: bertahap, beberapa batch CI, risiko tinggi)
+Aturan: satu variabel risiko per batch; lanjut ke tahap berikut HANYA setelah laporan CI tahap sebelumnya hijau (semua exit 0, 0 error lint); bila merah, rollback tahap itu saja.
+1. AGP 8.5.2 -> 8.7.3, Gradle 8.9 tetap (Batch 1.0.11, menunggu CI).
+2. compileSdk 34 -> 35 (didukung AGP 8.7.3); sesuaikan `platforms/android-34/android.jar` di `config/spotbugs/spotbugs.gradle.kts`; targetSdk tetap 34. Lalu library AndroidX per cluster, hanya versi yang terbukti kompatibel dengan Kotlin 1.9.24.
+3. Kotlin 1.9.24 -> 2.0.x bersama plugin Compose compiler, KSP, dan cek detekt 1.23.6: batch terpisah, paling berisiko.
+4. targetSdk: batch terpisah setelah compileSdk stabil (uji perilaku di device).
+
 ## Risiko terbuka
-1. **Batch 1.0.10 belum diuji CI.** (a) `documentfile` 1.1.0 dipakai jalur SAF (`FileSorter`, `VaultConfigBackup`; Insiden #7): perilaku diharapkan identik (catatan rilis: perbaikan `ClassVerificationFailures`, anotasi JSpecify, dokumentasi), belum dicoba di device; anotasi JSpecify pada Kotlin 1.9.24 bisa memunculkan peringatan nullness baru. Bila SAF bermasalah, kembalikan ke 1.0.1. (b) `androidTestImplementation` dihapus: bila `src/androidTest` dibuat, tambahkan lagi `androidx.test.ext:junit` dan `espresso-core` (`testInstrumentationRunner` masih terpasang). (c) Layer monochrome ikon adaptif (Batch 1.0.9) terverifikasi CI, bukan di device. `mipmap-anydpi` (tanpa `-v26`) aman selama minSdk 26; bila minSdk pernah diturunkan di bawah 26, kembalikan ke `-v26`.
+1. **Batch 1.0.11 (AGP 8.7.3) belum diuji CI.** (a) Sejak AGP 8.7, `lintDebug` melempar exception bila ada `LintError` (tidak lagi diam-diam): bila exit lint != 0 atau laporan lint hilang, akar masalah kemungkinan di sini. (b) Lint bawaan AGP baru bisa menambah isu baru (jumlah 16 bisa berubah; 0 error tetap target). (c) `build.yml` tidak menjalankan lint, jadi jalur rilis hanya terdampak lewat kompilasi/pengemasan. Rollback = kembalikan versi AGP di `build.gradle.kts` ke 8.5.2. (d) `documentfile` 1.1.0 lolos CI (run 11) tetapi jalur SAF belum dicoba di device; bila bermasalah, kembalikan ke 1.0.1. (e) `androidTestImplementation` dihapus: bila `src/androidTest` dibuat, tambahkan lagi `androidx.test.ext:junit` dan `espresso-core` (`testInstrumentationRunner` masih terpasang). (f) Layer monochrome ikon adaptif (Batch 1.0.9) terverifikasi CI, bukan di device. `mipmap-anydpi` (tanpa `-v26`) aman selama minSdk 26; bila minSdk pernah diturunkan di bawah 26, kembalikan ke `-v26`.
 2. `tools:targetApi="33"` di `<application>` (Batch 1.0.7) berlaku untuk seluruh subtree manifest dan menyembunyikan `UnusedAttribute` lain di sana.
 3. Perilaku Shizuku `moveFile` baru (rollback salinan bila `src` tak terhapus, Batch 1.0.6) belum dicoba di device.
 4. Widget memperbarui asinkron (`goAsync`, Batch 1.0.2), belum dicek di device.
 5. `FILE_MANIFEST.txt` usang (tidak diregenerasi sejak sebelum Batch 1.0.0; masih menyebut `mipmap-anydpi-v26`). Verifikasi di device asli = gap permanen (sandbox tanpa SDK).
 
 ## Sisa lint (sengaja belum disentuh, keputusan produk bukan bug)
-- `GradleDependency` (13: Compose BOM 2024.06.00, AndroidX core/lifecycle/activity/splashscreen/navigation/datastore/work/room; versi target lint jauh di atas toolchain sekarang, naik versi harus kompatibel dengan compileSdk 34/Kotlin 1.9.24/AGP 8.5.2 dan tidak bisa dicek di sandbox), `OldTargetApi` (targetSdk 34), `LockedOrientationActivity` + `DiscouragedApi` (portrait dikunci).
+- `GradleDependency` (13: Compose BOM 2024.06.00, AndroidX core/lifecycle/activity/splashscreen/navigation/datastore/work/room; versi target lint jauh di atas toolchain sekarang; naik versi harus kompatibel dengan compileSdk/Kotlin/AGP yang berlaku dan tidak bisa dicek di sandbox: dikerjakan lewat Tangga toolchain), `OldTargetApi` (targetSdk 34), `LockedOrientationActivity` + `DiscouragedApi` (portrait dikunci).
 
 ## Peta kode (`app/src/main/java/com/elprompter/promptvault/`)
 - `data/` (DataStore: Rule, `SettingsRepository`, repositori log/history), `data/db/` (Room: AppDatabase, Entity, Dao), `shizuku/` (`ShizukuManager`, `FileOpsUserService`), `update/` (in-app updater), `widget/` (`ScanWidgetProvider`), `worker/` (WorkManager: `AutoSortWorker`, `ManualScanWorker`, `ScanExecution`, `AutoSortNotification`, `WorkScheduler`, `BootCompletedReceiver`).
