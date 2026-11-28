@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -163,7 +164,7 @@ fun HomeScreen(
             // [v8.23.2] Tab "Tampilan" sekarang LIVE -- ThemeStyleToggle
             // baca/tulis lewat param themeStyle/onSelectThemeStyle (dari
             // MainViewModel.themeStyle, DataStore), bukan lagi remember lokal.
-            var selectedHomeTab by remember { mutableStateOf(0) }
+            var selectedHomeTab by remember { mutableIntStateOf(0) }
             SegmentedControl(
                 options = listOf(stringResource(R.string.home_tab_beranda), stringResource(R.string.home_tab_tampilan)),
                 selectedIndex = selectedHomeTab,

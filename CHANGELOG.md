@@ -3,6 +3,25 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] Lint tahap 2: mipmap-anydpi, ellipsis, mutableIntStateOf -- Batch 1.0.8 (2026-11-28)
+
+Run CI ke-8 (Batch 1.0.7) terverifikasi: lint 75 -> 27 isu (0 error; RedundantLabel, UnusedAttribute, TypographyDashes, PluralsCandidate = 0),
+SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 0. Batch ini menutup 7 dari 27 isu sisa,
+semuanya mekanis dan tanpa perubahan perilaku:
+
+- `res/mipmap-anydpi-v26/` -> `res/mipmap-anydpi/` (`ObsoleteSdkInt`; minSdk 26 sehingga qualifier `-v26` tidak berguna). `ic_launcher_round.xml`
+  dihapus (`UnusedResources`): isinya identik dengan `ic_launcher.xml` dan tidak dirujuk (manifest memakai `@mipmap/ic_launcher` untuk `roundIcon`).
+- `res/values/strings.xml`: 2 teks "..." -> "…" (`TypographyEllipsis`: "Menyambungkan…", "Memeriksa rilis terbaru…").
+- `ui/screens/ActivityLogScreen.kt`, `HomeScreen.kt`, `OnboardingScreen.kt`: `remember { mutableStateOf(0) }` -> `mutableIntStateOf(0)` untuk `tab`,
+  `selectedHomeTab`, `index` (`AutoboxingStateCreation`); `remember` biasa (bukan saveable), delegasi `by` tetap, tanpa boxing Int.
+
+Harapan run 9: lint 27 -> 20 isu (0 error). Tidak disentuh: `minSdk`, `targetSdk`, versi library (`GradleDependency` 16), `OldTargetApi`, portrait,
+`MonochromeLauncherIcon`, signing, workflow, versi. Status: NOT VERIFIED sampai run CI berikutnya (Gradle/SDK tidak ada di sandbox; dicek:
+`xmllint`, `preflight_check.sh`, diff dibaca manual).
+
+File (6, di atas batas 5; permintaan eksplisit "Lint tahap 2"): `res/mipmap-anydpi/ic_launcher.xml` (dipindah) + `ic_launcher_round.xml` (dihapus),
+`res/values/strings.xml`, `ActivityLogScreen.kt`, `HomeScreen.kt`, `OnboardingScreen.kt`.
+
 ## [LINT] Lint ringan + restrukturisasi PROJECT_STATE -- Batch 1.0.7 (2026-11-28)
 
 Run CI ke-7 (Batch 1.0.6) terverifikasi: SpotBugs 89 -> 0 (filter G-H dan perbaikan `moveFile`/`ensureActive()` bekerja), detekt 0 (typed 0),

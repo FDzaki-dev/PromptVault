@@ -120,7 +120,7 @@
     <string name="settings_shizuku_section_title">Mode Shizuku (Lanjutan)</string>
     <string name="settings_shizuku_section_desc">Pakai izin privileged dari aplikasi Shizuku (bukan SAF) untuk menulis ke folder tujuan kustom — termasuk lokasi yang biasanya diblokir Scoped Storage. Butuh aplikasi Shizuku terpasang &amp; jalan (root ATAU wireless debugging/adb) di HP kamu.</string>
     <string name="settings_shizuku_status_ready">Siap digunakan</string>
-    <string name="settings_shizuku_status_binding">Menyambungkan...</string>
+    <string name="settings_shizuku_status_binding">Menyambungkan…</string>
     <string name="settings_shizuku_status_permission_denied">Izin belum diberikan</string>
     <string name="settings_shizuku_status_not_running">Shizuku belum jalan / belum terpasang</string>
     <string name="settings_shizuku_status_not_installed">Status belum dicek</string>
@@ -148,7 +148,7 @@
     <string name="settings_update_section_title">Pembaruan Aplikasi</string>
     <string name="settings_update_section_desc">Cek versi terbaru Sortify langsung dari GitHub Releases.</string>
     <string name="settings_update_check_button">Cek Pembaruan</string>
-    <string name="settings_update_checking">Memeriksa rilis terbaru...</string>
+    <string name="settings_update_checking">Memeriksa rilis terbaru…</string>
     <string name="settings_update_uptodate_fmt">Sudah versi terbaru (v%1$s).</string>
     <string name="settings_update_close">Tutup</string>
     <string name="settings_update_no_apk_fmt">Rilis v%1$s tersedia, tapi belum ada APK terlampir. Coba lagi nanti atau buka halaman rilis.</string>

@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,7 +104,7 @@ fun ActivityLogScreen(
     onUndoMultiple: suspend (List<MoveHistoryEntry>) -> Pair<Int, Int>,
     onBack: () -> Unit
 ) {
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableIntStateOf(0) }
     // [Roadmap Fase 2.1, 2026-08-21] Search lintas 2 tab (Log & Undo) --
     // 1 field dipakai bersama (bukan per-tab terpisah, biar tidak nambah
     // state), filter kolom BEDA per tab (message vs fileName) di titik
