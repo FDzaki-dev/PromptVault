@@ -3,6 +3,26 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 2b cluster 3: work-runtime-ktx 2.9.1 -> 2.10.0 -- Batch 1.0.17 (2026-11-28)
+
+Run laporan ke-19 (Batch 1.0.16, targetSdk 35, commit a4a2185) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),
+73 tes unit lulus, peringatan kompilator 1 (deprecated strong skipping, sama dengan run 18). Tahap 4 lolos CI (uji device Android 15 belum). Batch ini = cluster 3 dari tahap 2b, satu variabel risiko:
+
+- `app/build.gradle.kts`: `androidx.work:work-runtime-ktx` 2.9.1 -> 2.10.0 (30 Okt 2024). Catatan rilis resmi: dikompilasi dengan SDK 35, memuat perbaikan foreground worker bertipe dataSync/shortService
+  yang timeout dan menyebabkan ANR karena `stopSelf()` tak dipanggil (berlaku di API 34 dan 35), serta stop reason `STOP_REASON_FOREGROUND_SERVICE_TIMEOUT`. Ini menutup dugaan risiko tahap 4 (batas dataSync 6 jam).
+- Sengaja TIDAK dinaikkan ke 2.10.1+ atau 2.11+: dependensi (mis. versi Room transitif) dan metadata Kotlin belum terbukti kompatibel dengan Room 2.6.1 / Kotlin 2.0.21 / minSdk. 2.10.5 memuat perbaikan
+  "foreground service berhenti saat ada pending command"; boleh dinilai ulang di batch terpisah.
+- Hasil baca kode: tidak ada override API worker yang berubah (`coroutineContext`, `getForegroundInfo`, `onStopped`), tidak ada `Configuration.Provider`/initializer kustom; `AutoSortWorker` dan
+  `ManualScanWorker` adalah `CoroutineWorker` sederhana. Tidak ada perubahan kode.
+- Tidak disentuh: AGP, Gradle, Kotlin, KSP, Compose, Room, library lain, `compileSdk`, `targetSdk`, `minSdk`, manifest, workflow, signing, versi.
+
+Risiko (NOT VERIFIED): daftar dependensi transitif work-runtime 2.10.0 tidak berhasil diambil (jika ia meminta Room di atas 2.6.1, room-runtime naik sementara room-compiler tetap 2.6.1); kompatibilitas
+Kotlin 2.0.21 disimpulkan dari tanggal rilis (sebelum Kotlin 2.1.0 GA); perilaku timeout nyata hanya bisa dibuktikan di perangkat. Rollback: `work-runtime-ktx` kembali ke 2.9.1.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (16 isu; `GradleDependency` work tetap muncul), peringatan kompilator 1, 73 tes lulus.
+Status: NOT VERIFIED sampai run CI berikutnya dan uji device Android 15 (adb: `am compat enable FGS_INTRODUCE_TIME_LIMITS com.elprompter.promptvault`; BOOT_COMPLETED; cek visual edge-to-edge).
+
+File (1 non-dokumen): `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 4: targetSdk 34 -> 35 -- Batch 1.0.16 (2026-11-28)
 
 Run laporan ke-18 (Batch 1.0.15, Kotlin 2.0.21, commit 96b0f39) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error), SpotBugs 0, detekt 0 (typed 0), ArchUnit lulus (8 aturan),

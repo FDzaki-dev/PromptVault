@@ -150,7 +150,10 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.7.7")
 
     implementation("androidx.datastore:datastore-preferences:1.1.1")
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // [Batch 1.0.17, toolchain tahap 2b cluster 3] work-runtime-ktx 2.9.1 -> 2.10.0 (30 Okt 2024, dikompilasi SDK 35; catatan rilis resmi memuat
+    // perbaikan foreground worker dataSync/shortService yang timeout tanpa stopSelf + stop reason STOP_REASON_FOREGROUND_SERVICE_TIMEOUT).
+    // 2.10.1+ dan 2.11+ ditunda (dependensi/metadata Kotlin belum terbukti). Rollback: kembalikan ke 2.9.1.
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     // [SAF, syarat (c) Insiden #7] Ditambahkan kembali khusus untuk fitur
     // Folder Kustom (DocumentFile) -- dibuang total di v2.13.0 waktu SAF lama
