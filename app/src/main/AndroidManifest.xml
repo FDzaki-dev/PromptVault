@@ -54,6 +54,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- [Batch 1.0.26] targetSdk 36: di layar >= 600dp (tablet/foldable terbuka) Android 16 mengabaikan screenOrientation. Properti
+            opt-out resmi ini mempertahankan perilaku portrait terkunci; bersifat sementara menurut Android. Rollback: hapus baris ini. -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
         </activity>
 
         <receiver

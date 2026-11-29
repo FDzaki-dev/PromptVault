@@ -42,7 +42,9 @@ android {
         minSdk = 26
         // [Batch 1.0.16, toolchain tahap 4] targetSdk 34 -> 35 (Android 15). Hanya angka ini yang berubah; butuh uji device (lihat PROJECT_STATE).
         // Rollback: kembalikan ke 34.
-        targetSdk = 35
+        // [Batch 1.0.26] targetSdk 35 -> 36 (Android 16). Orientasi portrait di layar >= 600dp dipertahankan lewat properti opt-out di AndroidManifest.xml.
+        // Rollback: kembalikan ke 35 dan hapus properti PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY.
+        targetSdk = 36
         versionCode = githubRunNumber ?: 1
         versionName = githubRunNumber?.let { "1.0.$it" } ?: "1.0.0-dev"
 

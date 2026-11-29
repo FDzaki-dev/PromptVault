@@ -3,6 +3,25 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 6: Gradle 8.11.1 -> 8.14.8 + targetSdk 35 -> 36 -- Batch 1.0.26 (2026-11-29)
+
+Run laporan ke-29 (Batch 1.0.25, commit 98cf989) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0, Room 2.8.5 lolos KSP;
+lint 0 error / 12 isu (10 `GradleDependency`, `OldTargetApi`, `AndroidGradlePluginVersion`): 3 temuan room hilang, 1 temuan baru `kotlinx-serialization-json` 1.6.3 -> 1.8.1 (penyebab tidak diketahui).
+Pilihan user: "2&3" = Gradle 8.14.8 saja + targetSdk 36, dikerjakan bersamaan.
+
+- `.github/workflows/build.yml` dan `android-artifact.yml`: bootstrap wrapper `--gradle-version 8.11.1` -> `8.14.8` (rilis 2026-11-19; URL diagnostik ikut). AGP 8.10.1 tidak dinaikkan.
+- `app/build.gradle.kts`: `targetSdk` 35 -> 36 (Android 16).
+- `AndroidManifest.xml`: properti `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` di `MainActivity` agar portrait terkunci tetap berlaku di layar >= 600dp (opt-out resmi sementara).
+- `build.gradle.kts` (root): hanya komentar pin Gradle dan rollback.
+- Audit sebelum edit (catatan resmi Android 16, perubahan untuk target 36): tidak ada opt-out edge-to-edge; predictive back sudah di-opt-in dan hanya `BackHandler` Compose yang dipakai; tidak ada `onBackPressed`/KEYCODE_BACK, `scheduleAtFixedRate`, BODY_SENSORS, `MediaStore.getVersion`, jaringan lokal.
+- Tidak dikerjakan: 10 `GradleDependency` sisa (butuh lompatan Kotlin 2.1+).
+
+Risiko (NOT VERIFIED): Gradle 8.14.8 dengan AGP 8.10.1/KGP 2.0.21/KSP/detekt baru terbukti di CI; Android 16 di device belum diuji. Rollback: pin Gradle 8.11.1 di 2 workflow, targetSdk 35, hapus properti di manifest.
+Harapan CI: semua exit Gradle 0, lint 0 error dan 10 isu (10 `GradleDependency`), peringatan kompilator 0, 73 tes lulus, SpotBugs 0.
+Status: NOT VERIFIED sampai run CI berikutnya; uji device ditunda.
+
+File (5 non-dokumen): `build.yml`, `android-artifact.yml`, `app/build.gradle.kts`, `AndroidManifest.xml`, `build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 2b cluster 8: Room 2.6.1 -> 2.8.5 -- Batch 1.0.25 (2026-11-29)
 
 Run laporan ke-28 (Batch 1.0.24, commit f9ff755) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0,

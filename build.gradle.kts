@@ -1,7 +1,7 @@
 plugins {
     // [Batch 1.0.23, toolchain tahap 5] AGP 8.7.3 -> 8.10.1 (8.10 = baris terendah yang MENYATAKAN dukungan maks API 36; 8.9.1 hanya "minimum untuk API 36").
-    // Syarat: Gradle >= 8.11.1 (pin CI naik 8.9 -> 8.11.1 di build.yml + android-artifact.yml), JDK 17. 8.11+ butuh Gradle 8.13 = ditunda.
-    // Rollback tahap 5: AGP 8.7.3, Gradle 8.9, compileSdk 35, `android-35` di spotbugs.gradle.kts. Kotlin/KSP/Compose/detekt TIDAK disentuh.
+    // Syarat: Gradle >= 8.11.1, JDK 17. [Batch 1.0.26] pin CI Gradle 8.11.1 -> 8.14.8 di build.yml + android-artifact.yml (AGP 8.11+ butuh Gradle 8.13: kini terpenuhi, tetapi AGP TIDAK dinaikkan).
+    // Rollback tahap 5: AGP 8.7.3, Gradle 8.9 (rollback Batch 1.0.26 saja: Gradle 8.11.1), compileSdk 35, `android-35` di spotbugs.gradle.kts. Kotlin/KSP/Compose/detekt TIDAK disentuh.
     id("com.android.application") version "8.10.1" apply false
     // [Batch 1.0.15, toolchain tahap 3] Kotlin 1.9.24 -> 2.0.21 (rilis 2.0.x terakhir) bersama: plugin Compose compiler baru (versi = Kotlin),
     // serialization 2.0.21, KSP 2.0.21-1.0.28 (KSP1). Rollback: Kotlin dan serialization 1.9.24, KSP 1.9.24-1.0.20, hapus plugin compose dan blok
