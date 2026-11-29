@@ -3,6 +3,7 @@ package com.elprompter.promptvault.data
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.elprompter.promptvault.util.RuleJsonSalvage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -50,11 +51,45 @@ fun isValidImportedRule(rule: Rule): Boolean {
 class RuleRepository(private val context: Context) {
 
     private val key = stringPreferencesKey("rules_json")
+
+    // [Batch 1.0.30] Salinan teks mentah rule yang terdeteksi rusak, disimpan SEBELUM ditimpa.
+    private val damagedBackupKey = stringPreferencesKey("rules_json_damaged_backup")
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
+    /**
+     * [Batch 1.0.30] Sebelumnya teks tersimpan yang rusak/terpotong didekode jadi daftar KOSONG
+     * (semua rule "hilang" dari layar, dan simpan berikutnya menimpa teks aslinya). Sekarang rule
+     * yang masih utuh diselamatkan lewat [RuleJsonSalvage].
+     */
     val rulesFlow: Flow<List<Rule>> = context.promptVaultDataStore.data.map { prefs ->
-        val raw = prefs[key] ?: "[]"
-        runCatching { json.decodeFromString<List<Rule>>(raw) }.getOrDefault(emptyList())
+        decodeStoredRules(prefs[key] ?: "[]")
+    }
+
+    private fun strictDecode(raw: String): List<Rule>? =
+        runCatching { json.decodeFromString<List<Rule>>(raw) }.getOrNull()
+
+    private fun decodeStoredRules(raw: String): List<Rule> =
+        strictDecode(raw) ?: RuleJsonSalvage.salvage(raw).rules
+
+    private fun isStoredTextDamaged(raw: String): Boolean = raw.isNotBlank() && strictDecode(raw) == null
+
+    /** Hasil [healStoredRulesIfDamaged]; [healed] = false berarti tidak ada rule yang bisa diselamatkan (teks mentah dibiarkan utuh). */
+    data class HealOutcome(val recovered: Int, val unreadableObjects: Int, val truncated: Boolean, val healed: Boolean)
+
+    /**
+     * [Batch 1.0.30] Deteksi teks rule tersimpan yang rusak/terpotong. Bila ada rule utuh di
+     * dalamnya, tulis ulang sebagai JSON yang sah (teks mentah lebih dulu dicadangkan oleh
+     * [persist]); bila tidak ada, teks mentah TIDAK ditimpa. `null` = tersimpan sehat.
+     */
+    suspend fun healStoredRulesIfDamaged(): HealOutcome? {
+        val raw = context.promptVaultDataStore.data.first()[key] ?: return null
+        if (!isStoredTextDamaged(raw)) return null
+        val salvage = RuleJsonSalvage.salvage(raw)
+        if (salvage.rules.isEmpty()) {
+            return HealOutcome(0, salvage.unreadableObjects, salvage.truncated, healed = false)
+        }
+        persist(salvage.rules)
+        return HealOutcome(salvage.rules.size, salvage.unreadableObjects, salvage.truncated, healed = true)
     }
 
     suspend fun getRules(): List<Rule> = rulesFlow.first()
@@ -143,6 +178,8 @@ class RuleRepository(private val context: Context) {
 
     private suspend fun persist(rules: List<Rule>) {
         context.promptVaultDataStore.edit { prefs ->
+            val previousRaw = prefs[key]
+            if (previousRaw != null && isStoredTextDamaged(previousRaw)) prefs[damagedBackupKey] = previousRaw
             prefs[key] = json.encodeToString(rules)
         }
     }
@@ -171,8 +208,9 @@ class RuleRepository(private val context: Context) {
     data class ImportOutcome(val parseSuccess: Boolean, val importedCount: Int)
 
     suspend fun importFromJson(jsonText: String): ImportOutcome {
-        val parseResult = runCatching { json.decodeFromString<List<Rule>>(jsonText) }
-        val imported = parseResult.getOrNull()
+        // [Batch 1.0.30] Teks rusak/terpotong: impor rule utuh yang bisa diselamatkan, bukan tolak semua.
+        val imported = strictDecode(jsonText)
+            ?: RuleJsonSalvage.salvage(jsonText).rules.takeIf { it.isNotEmpty() }
             ?: return ImportOutcome(parseSuccess = false, importedCount = 0)
         return importRules(imported)
     }

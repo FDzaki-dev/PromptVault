@@ -635,31 +635,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * [Batch 1.0.29] Import rule dari FILE konfigurasi di [uri] (SAF `OpenDocument`). Menerima
-     * format baru ([RuleConfigFile.Envelope]) dan array JSON polos export lama. Merge by-id
-     * lewat [RuleRepository.importRules]; rule yang ditolak validasi dihitung di
-     * [RuleConfigFile.ImportFileOutcome.Imported.skippedInvalid], tidak hilang diam-diam.
+     * format baru ([RuleConfigFile.Envelope]) dan array JSON polos export lama.
+     * [Batch 1.0.30] File rusak/terpotong tidak ditolak seluruhnya: rule utuh diselamatkan dan
+     * hasilnya ditandai [RuleConfigFile.ImportFileOutcome.Imported.recoveredFromDamage].
      */
     fun importRulesFromFile(uri: Uri, onDone: (RuleConfigFile.ImportFileOutcome) -> Unit) {
         viewModelScope.launch {
             val outcome: RuleConfigFile.ImportFileOutcome = try {
                 withContext(Dispatchers.IO) {
                     val resolver = getApplication<Application>().contentResolver
-                    when (val parsed = RuleConfigFile.readFromUri(resolver, uri)) {
-                        is RuleConfigFile.ParseResult.Success -> {
-                            if (parsed.rules.isEmpty()) {
-                                RuleConfigFile.ImportFileOutcome.EmptyFile
-                            } else {
-                                val result = ruleRepository.importRules(parsed.rules)
-                                RuleConfigFile.ImportFileOutcome.Imported(
-                                    importedCount = result.importedCount,
-                                    skippedInvalid = parsed.rules.size - result.importedCount
-                                )
-                            }
-                        }
-                        is RuleConfigFile.ParseResult.UnsupportedVersion ->
-                            RuleConfigFile.ImportFileOutcome.UnsupportedVersion(parsed.version)
-                        RuleConfigFile.ParseResult.Invalid -> RuleConfigFile.ImportFileOutcome.Invalid
-                    }
+                    importParsedRules(RuleConfigFile.readFromUri(resolver, uri))
                 }
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
@@ -671,16 +656,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * [Fix audit P2 #UI-13, 2026-08-15] `onDone` sekarang `(Boolean, Int) ->
-     * Unit` (parseSuccess, importedCount) -- sebelumnya `(Int) -> Unit` tidak
-     * bisa membedakan "gagal parse" dari "berhasil parse tapi 0 rule". Murni
-     * pass-through hasil [RuleRepository.ImportOutcome], nol perubahan logika.
+     * Import rule dari teks yang ditempel (export lama atau isi file konfigurasi). Jalur yang
+     * sama dengan file: teks terpotong/rusak diselamatkan sebagian, bukan ditolak seluruhnya.
      */
-    fun importRulesJson(text: String, onDone: (Boolean, Int) -> Unit) {
+    fun importRulesJson(text: String, onDone: (RuleConfigFile.ImportFileOutcome) -> Unit) {
         viewModelScope.launch {
-            val outcome = ruleRepository.importFromJson(text)
-            onDone(outcome.parseSuccess, outcome.importedCount)
+            val outcome: RuleConfigFile.ImportFileOutcome = try {
+                withContext(Dispatchers.IO) { importParsedRules(RuleConfigFile.parseText(text)) }
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                activityLogRepository.add(LogLevel.ERROR, "Import rule dari teks gagal: $e")
+                RuleConfigFile.ImportFileOutcome.Failed
+            }
+            onDone(outcome)
         }
+    }
+
+    /** Merge by-id lewat [RuleRepository.importRules]; rule yang ditolak validasi dihitung, tidak hilang diam-diam. */
+    private suspend fun importParsedRules(parsed: RuleConfigFile.ParseResult): RuleConfigFile.ImportFileOutcome =
+        when (parsed) {
+            is RuleConfigFile.ParseResult.Success -> importRuleList(parsed.rules, recoveredFromDamage = false)
+            is RuleConfigFile.ParseResult.Recovered -> importRuleList(parsed.rules, recoveredFromDamage = true)
+            is RuleConfigFile.ParseResult.UnsupportedVersion -> RuleConfigFile.ImportFileOutcome.UnsupportedVersion(parsed.version)
+            RuleConfigFile.ParseResult.Invalid -> RuleConfigFile.ImportFileOutcome.Invalid
+        }
+
+    private suspend fun importRuleList(rules: List<Rule>, recoveredFromDamage: Boolean): RuleConfigFile.ImportFileOutcome {
+        if (rules.isEmpty()) return RuleConfigFile.ImportFileOutcome.EmptyFile
+        val result = ruleRepository.importRules(rules)
+        return RuleConfigFile.ImportFileOutcome.Imported(
+            importedCount = result.importedCount,
+            skippedInvalid = rules.size - result.importedCount,
+            recoveredFromDamage = recoveredFromDamage
+        )
     }
 
     suspend fun findAllOverlaps() = ruleRepository.findAllOverlaps()
@@ -737,6 +745,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetDownloadState() {
         _downloadState.value = DownloadState.Idle
+    }
+
+    // [Batch 1.0.30] Di akhir kelas supaya semua properti sudah terinisialisasi. Satu kali saat
+    // ViewModel dibuat: deteksi teks rule tersimpan yang rusak/terpotong lalu pulihkan rule yang utuh.
+    init {
+        viewModelScope.launch {
+            try {
+                ruleRepository.healStoredRulesIfDamaged()?.let { heal ->
+                    val message = if (heal.healed) {
+                        "Teks rule tersimpan terdeteksi rusak/terpotong: ${heal.recovered} rule utuh dipulihkan, teks mentah dicadangkan. " +
+                            "Rule yang rusak atau berada setelah titik putus tidak bisa dibaca."
+                    } else {
+                        "Teks rule tersimpan terdeteksi rusak dan tidak ada rule utuh yang bisa dipulihkan; teks mentah dibiarkan utuh (tidak ditimpa)."
+                    }
+                    activityLogRepository.add(if (heal.healed) LogLevel.WARNING else LogLevel.ERROR, message)
+                }
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                activityLogRepository.add(LogLevel.ERROR, "Pemeriksaan teks rule tersimpan gagal: $e")
+            }
+        }
     }
 }
 

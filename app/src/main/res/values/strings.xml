@@ -144,12 +144,11 @@
     <string name="settings_import_file_success_fmt">%1$d rule berhasil diimpor dari file.</string>
     <string name="settings_import_file_partial_fmt">%1$d rule diimpor, %2$d rule dilewati karena tidak valid.</string>
     <string name="settings_import_file_none_valid">File terbaca, tapi tidak ada rule valid di dalamnya — tidak ada yang diimpor.</string>
-    <string name="settings_import_file_invalid">File ini bukan konfigurasi rule Sortify yang valid — tidak ada rule yang diimpor.</string>
+    <string name="settings_import_file_invalid">Isi ini bukan konfigurasi rule Sortify yang valid dan tidak ada satu pun rule utuh yang bisa diselamatkan — tidak ada yang diimpor.</string>
     <string name="settings_import_file_unsupported_fmt">File dibuat oleh versi Sortify yang lebih baru (skema %1$d). Perbarui app lalu coba lagi.</string>
-    <string name="settings_import_file_failed">File tidak bisa dibaca. Coba pilih ulang file-nya.</string>
-    <string name="settings_import_invalid">Format JSON tidak valid — tidak ada rule yang diimpor.</string>
+    <string name="settings_import_file_failed">Data tidak bisa dibaca. Coba pilih ulang file-nya atau tempel ulang teksnya.</string>
+    <string name="settings_import_recovered_fmt">Data rusak atau terpotong: %1$d rule utuh berhasil dipulihkan. Rule yang rusak atau berada setelah titik putus tidak bisa dibaca — cek daftar rule dan impor ulang dari backup lain bila ada yang kurang.</string>
     <string name="settings_import_empty">JSON valid, tapi tidak ada rule di dalamnya untuk diimpor.</string>
-    <string name="settings_import_success_fmt">%1$d rule berhasil diimpor.</string>
     <string name="settings_import_button">Import</string>
     <string name="settings_update_section_title">Pembaruan Aplikasi</string>
     <string name="settings_update_section_desc">Cek versi terbaru Sortify langsung dari GitHub Releases.</string>

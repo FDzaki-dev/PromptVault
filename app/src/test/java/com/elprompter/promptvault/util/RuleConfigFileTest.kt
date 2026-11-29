@@ -15,6 +15,9 @@ import org.junit.Test
  */
 class RuleConfigFileTest {
 
+    // Ditulis sebagai escape unicode supaya heuristik kurung di scripts/preflight_check.sh tidak salah hitung.
+    private val OPEN_BRACE = '\u007B'
+
     private val encoder = Json { encodeDefaults = true; prettyPrint = true }
 
     private val sampleRules = listOf(
@@ -63,10 +66,49 @@ class RuleConfigFileTest {
     }
 
     @Test
-    fun `truncated file is invalid and never a partial import`() {
+    fun `truncated file recovers complete rules before the cut and reports truncation`() {
         val full = encode(sampleRules)
-        val truncated = full.substring(0, full.length / 2)
-        assertEquals(RuleConfigFile.ParseResult.Invalid, RuleConfigFile.parseText(truncated))
+        val truncated = full.substring(0, full.lastIndexOf(OPEN_BRACE) + 10)
+        val parsed = RuleConfigFile.parseText(truncated)
+        assertEquals(RuleConfigFile.ParseResult.Recovered(listOf(sampleRules[0]), unreadable = 0, truncated = true), parsed)
+    }
+
+    @Test
+    fun `truncated before any complete rule is invalid`() {
+        val full = encode(sampleRules)
+        val firstRuleStart = full.indexOf(OPEN_BRACE, 1)
+        assertEquals(RuleConfigFile.ParseResult.Invalid, RuleConfigFile.parseText(full.substring(0, firstRuleStart + 5)))
+    }
+
+    @Test
+    fun `one malformed rule does not discard the others in a valid file`() {
+        val text = """{"format":"sortify-rules","schemaVersion":1,"rules":[
+            {"id":"a","folderName":"A","pattern":"*.a"},
+            {"folderName":"tanpa id","pattern":"*.b"},
+            {"id":"c","folderName":"C","pattern":"*.c","holdBackLatestZip":true}
+        ]}"""
+        val parsed = RuleConfigFile.parseText(text)
+        assertTrue(parsed is RuleConfigFile.ParseResult.Recovered)
+        val recovered = parsed as RuleConfigFile.ParseResult.Recovered
+        assertEquals(listOf("a", "c"), recovered.rules.map { it.id })
+        assertEquals(1, recovered.unreadable)
+        assertFalse(recovered.truncated)
+        assertTrue(recovered.rules.last().holdBackLatestZip)
+    }
+
+    @Test
+    fun `legacy array cut in the middle recovers leading rules`() {
+        val complete = """[{"id":"a","folderName":"A","pattern":"*.a"},{"id":"b","folderName":"B","pattern":"*.b"}]"""
+        val legacy = complete.dropLast(15)
+        val parsed = RuleConfigFile.parseText(legacy)
+        assertEquals(
+            RuleConfigFile.ParseResult.Recovered(
+                listOf(Rule(id = "a", folderName = "A", pattern = "*.a")),
+                unreadable = 0,
+                truncated = true
+            ),
+            parsed
+        )
     }
 
     @Test

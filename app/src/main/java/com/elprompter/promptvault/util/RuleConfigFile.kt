@@ -8,7 +8,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -23,6 +22,7 @@ import java.io.BufferedOutputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.InputStreamReader
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,6 +39,10 @@ import java.util.Locale
  * aktif supaya SEMUA field rule (termasuk `holdBackLatestZip`, `enabled`)
  * tertulis eksplisit. Impor tetap menerima array JSON polos hasil export lama
  * ([ParseResult.Success.isLegacyArray]).
+ *
+ * [Batch 1.0.30] Teks/file yang rusak atau terpotong tidak lagi ditolak seluruhnya: rule yang utuh
+ * diselamatkan lewat [RuleJsonSalvage] dan dilaporkan sebagai [ParseResult.Recovered]. Satu rule
+ * yang tidak terbaca juga tidak lagi menggugurkan rule lain di file yang sama.
  *
  * Parsing ([parseText]/[parseElement]) murni dan bisa diuji JVM; I/O stream
  * ([writeToUri]/[readFromUri]) tidak memuat seluruh isi file sebagai String
@@ -69,6 +73,11 @@ object RuleConfigFile {
     sealed class ParseResult {
         /** [isLegacyArray] = true bila file berupa array JSON polos (export teks versi lama). */
         data class Success(val rules: List<Rule>, val isLegacyArray: Boolean) : ParseResult()
+        /**
+         * Teks rusak/terpotong atau sebagian rule tidak terbaca; [rules] = yang utuh. [unreadable] =
+         * objek tertutup tapi bukan rule valid, [truncated] = rule setelah titik putus hilang.
+         */
+        data class Recovered(val rules: List<Rule>, val unreadable: Int, val truncated: Boolean) : ParseResult()
         /** Bukan JSON, bukan format konfigurasi rule, atau isi rule tidak terbaca. */
         data object Invalid : ParseResult()
         /** File dibuat versi app yang lebih baru (skema lebih tinggi dari [SCHEMA_VERSION]). */
@@ -78,7 +87,12 @@ object RuleConfigFile {
     /** Hasil impor dari file, dipetakan ke pesan UI oleh pemanggil. */
     sealed class ImportFileOutcome {
         /** [skippedInvalid] = rule di file yang ditolak validasi impor (folder/pattern tidak valid, dst). */
-        data class Imported(val importedCount: Int, val skippedInvalid: Int) : ImportFileOutcome()
+        data class Imported(
+            val importedCount: Int,
+            val skippedInvalid: Int,
+            /** true bila sumbernya rusak/terpotong dan hanya sebagian yang berhasil diselamatkan. */
+            val recoveredFromDamage: Boolean = false
+        ) : ImportFileOutcome()
         data object EmptyFile : ImportFileOutcome()
         data object Invalid : ImportFileOutcome()
         data class UnsupportedVersion(val version: Int) : ImportFileOutcome()
@@ -96,17 +110,29 @@ object RuleConfigFile {
     fun suggestedFileName(nowMillis: Long): String =
         "sortify_rules_" + SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date(nowMillis)) + ".json"
 
-    /** Parse teks (dipakai uji dan jalur kompatibilitas); `Invalid` bila bukan JSON valid. */
+    /**
+     * Parse teks (paste export lama, uji). JSON valid diproses ketat per elemen; teks yang bukan
+     * JSON valid (terpotong/rusak) diselamatkan lewat [RuleJsonSalvage]; tanpa rule utuh = `Invalid`.
+     */
     fun parseText(text: String): ParseResult {
-        val root = runCatching { json.parseToJsonElement(text) }.getOrNull() ?: return ParseResult.Invalid
+        val root = runCatching { json.parseToJsonElement(text) }.getOrNull()
+            ?: return fromSalvage(RuleJsonSalvage.salvage(text))
         return parseElement(root)
     }
 
     fun parseElement(root: JsonElement): ParseResult = when (root) {
-        is JsonArray -> decodeRules(root)?.let { ParseResult.Success(it, isLegacyArray = true) } ?: ParseResult.Invalid
+        is JsonArray -> resultFor(root, isLegacyArray = true)
         is JsonObject -> parseEnvelope(root)
         else -> ParseResult.Invalid
     }
+
+    /** Hasil penyelamatan -> [ParseResult]; `Invalid` bila tidak ada satu pun rule utuh. */
+    fun fromSalvage(salvage: RuleJsonSalvage.Result): ParseResult =
+        if (salvage.rules.isEmpty()) {
+            ParseResult.Invalid
+        } else {
+            ParseResult.Recovered(salvage.rules, salvage.unreadableObjects, salvage.truncated)
+        }
 
     private fun parseEnvelope(root: JsonObject): ParseResult {
         val format = (root["format"] as? JsonPrimitive)?.contentOrNull
@@ -115,12 +141,21 @@ object RuleConfigFile {
         return when {
             format != FORMAT_ID || version == null || rulesElement == null -> ParseResult.Invalid
             version > SCHEMA_VERSION -> ParseResult.UnsupportedVersion(version)
-            else -> decodeRules(rulesElement)?.let { ParseResult.Success(it, isLegacyArray = false) } ?: ParseResult.Invalid
+            else -> resultFor(rulesElement, isLegacyArray = false)
         }
     }
 
-    private fun decodeRules(array: JsonArray): List<Rule>? =
-        runCatching { json.decodeFromJsonElement(ListSerializer(Rule.serializer()), array) }.getOrNull()
+    /** Dekode per elemen: satu rule rusak tidak menggugurkan yang lain. */
+    private fun resultFor(array: JsonArray, isLegacyArray: Boolean): ParseResult {
+        val decoded = array.map { runCatching { json.decodeFromJsonElement(Rule.serializer(), it) }.getOrNull() }
+        val rules = decoded.filterNotNull()
+        val unreadable = decoded.size - rules.size
+        return when {
+            unreadable == 0 -> ParseResult.Success(rules, isLegacyArray)
+            rules.isNotEmpty() -> ParseResult.Recovered(rules, unreadable, truncated = false)
+            else -> ParseResult.Invalid
+        }
+    }
 
     /**
      * Tulis [envelope] ke [uri] lewat stream (mode `wt` = potong isi lama, supaya menimpa file
@@ -151,11 +186,23 @@ object RuleConfigFile {
                 json.decodeFromStream(JsonElement.serializer(), buffered)
             }
         } catch (e: SerializationException) {
-            return@withContext ParseResult.Invalid
+            // Bukan JSON valid (terpotong/rusak): baca ulang lewat stream dan selamatkan rule yang utuh.
+            return@withContext salvageFromUri(resolver, uri)
         } catch (e: LimitExceededException) {
             return@withContext ParseResult.Invalid
         }
         parseElement(root)
+    }
+
+    private fun salvageFromUri(resolver: ContentResolver, uri: Uri): ParseResult {
+        val input = resolver.openInputStream(uri) ?: throw IOException("openInputStream null: $uri")
+        return try {
+            InputStreamReader(LimitedInputStream(input, MAX_FILE_BYTES), Charsets.UTF_8).buffered().use { reader ->
+                fromSalvage(RuleJsonSalvage.salvage(reader))
+            }
+        } catch (e: LimitExceededException) {
+            ParseResult.Invalid
+        }
     }
 
     private class LimitExceededException : IOException("file melebihi batas $MAX_FILE_BYTES byte")

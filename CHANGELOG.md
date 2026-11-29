@@ -3,6 +3,20 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Deteksi dan pemulihan rule dari JSON rusak/terpotong -- Batch 1.0.30 (2026-11-29)
+
+Permintaan user: app harus bisa mendeteksi dan memulihkan rule yang sebenarnya ada tetapi tidak muncul karena teks JSON tidak sempurna atau terpotong.
+
+- Akar masalah (terbukti dari sumber): `RuleRepository.rulesFlow` mendekode teks tersimpan yang rusak menjadi daftar KOSONG (semua rule "hilang" dari layar, dan simpan berikutnya menimpa teks aslinya); impor menolak SELURUH teks bila satu karakter kurang; satu rule tak terbaca menggugurkan semua rule di file.
+- `util/RuleJsonSalvage.kt` (baru): pemindai streaming (aware string/escape) yang menangkap tiap objek rule yang tertutup sempurna dan mendekodenya satu per satu; objek yang terpotong tidak dikarang ulang dan ditandai `truncated`.
+- Teks rule tersimpan: dibaca lewat salvage bila rusak; saat app dibuka `healStoredRulesIfDamaged` menulis ulang rule utuh sebagai JSON sah. Teks mentah SELALU dicadangkan lebih dulu (kunci `rules_json_damaged_backup`) sebelum ditimpa; bila tidak ada rule utuh, teks mentah tidak ditimpa. Hasilnya dicatat di Log Aktivitas.
+- Impor file, tempel teks, dan restore vault: tidak lagi menolak semua. Rule utuh diimpor, hasil ditandai "dipulihkan" dengan pesan jelas; satu rule rusak tidak menggugurkan yang lain di file valid. Tempel teks memakai jalur yang sama dengan file (format baru dan array lama).
+- File non-dokumen (6): `util/RuleJsonSalvage.kt` (baru), `util/RuleConfigFile.kt`, `data/RuleRepository.kt`, `ui/MainViewModel.kt`, `ui/screens/SettingsScreen.kt`, `res/values/strings.xml`; tes: `RuleJsonSalvageTest.kt` (baru, 9), `RuleConfigFileTest.kt` (diperbarui, 12).
+
+Batas: rule setelah titik putus tidak bisa dipulihkan (datanya memang tidak ada); `.promptvault_config_backup.json` yang file-nya sendiri terpotong tetap tidak terbaca (tidak diubah).
+Risiko (NOT VERIFIED): kompilasi (hanya preflight statis 14/14 dan simulasi algoritma), perilaku di device. Rollback: kembalikan 6 file ke Batch 1.0.29.
+Harapan CI: semua exit Gradle 0, 99 tes lulus (88 + 11 baru), lint 0 error / 9 isu, SpotBugs 0, detekt 0, peringatan kompilator 0.
+
 ## [FIX] Penahan .zip terbaru di semua tujuan + export/import rule via file konfigurasi -- Batch 1.0.29 (2026-11-29)
 
 Run laporan ke-32 (Batch 1.0.28, commit c7b6dbf) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0, lint 0 error / 9 isu (9 `GradleDependency`) = persis harapan. Kotlin 2.1.20 + KSP1 terbukti jalan di CI.

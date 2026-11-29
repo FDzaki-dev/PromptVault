@@ -89,7 +89,7 @@ fun SettingsScreen(
     // [Batch 1.0.29] Export = file konfigurasi (SAF CreateDocument), bukan teks clipboard; callback
     // menerima jumlah rule tersimpan (null = gagal). Import file menerima format baru + array JSON lama.
     onExportRulesToFile: (Uri, (Int?) -> Unit) -> Unit,
-    onImportRequested: (String, (Boolean, Int) -> Unit) -> Unit,
+    onImportRequested: (String, (RuleConfigFile.ImportFileOutcome) -> Unit) -> Unit,
     onImportRulesFromFile: (Uri, (RuleConfigFile.ImportFileOutcome) -> Unit) -> Unit,
     safTreeUri: String?,
     safAccessLost: Boolean,
@@ -489,21 +489,17 @@ fun SettingsScreen(
                         label = { Text(stringResource(R.string.settings_import_field_label)) },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    val importInvalidMsg = stringResource(R.string.settings_import_invalid)
-                    val importEmptyMsg = stringResource(R.string.settings_import_empty)
                     Button(
                         onClick = {
-                            onImportRequested(importText) { parseSuccess, count ->
-                                importResult = when {
-                                    !parseSuccess -> ImportResultUiState.Error(importInvalidMsg)
-                                    count == 0 -> ImportResultUiState.Warning(importEmptyMsg)
-                                    else -> ImportResultUiState.Success(
-                                        context.getString(R.string.settings_import_success_fmt, count)
-                                    )
+                            onImportRequested(importText) { outcome ->
+                                importResult = fileImportResultUi(context, outcome)
+                                // Kosongkan field HANYA kalau ada rule yang masuk atau teksnya valid-kosong
+                                // (biar user bisa perbaiki teks yang salah tanpa ngetik ulang dari nol).
+                                if (outcome is RuleConfigFile.ImportFileOutcome.Imported ||
+                                    outcome == RuleConfigFile.ImportFileOutcome.EmptyFile
+                                ) {
+                                    importText = ""
                                 }
-                                // Kosongkan field HANYA kalau parse berhasil (biar user
-                                // bisa perbaiki teks yang salah tanpa ngetik ulang dari nol).
-                                if (parseSuccess) importText = ""
                             }
                         },
                         enabled = importText.isNotBlank(),
@@ -704,6 +700,8 @@ private fun fileImportResultUi(context: Context, outcome: RuleConfigFile.ImportF
     is RuleConfigFile.ImportFileOutcome.Imported -> when {
         outcome.importedCount == 0 ->
             ImportResultUiState.Warning(context.getString(R.string.settings_import_file_none_valid))
+        outcome.recoveredFromDamage ->
+            ImportResultUiState.Warning(context.getString(R.string.settings_import_recovered_fmt, outcome.importedCount))
         outcome.skippedInvalid > 0 ->
             ImportResultUiState.Warning(
                 context.getString(R.string.settings_import_file_partial_fmt, outcome.importedCount, outcome.skippedInvalid)
