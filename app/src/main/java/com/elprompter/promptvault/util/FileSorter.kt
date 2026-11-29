@@ -6,6 +6,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import com.elprompter.promptvault.data.ActivityLogRepository
 import com.elprompter.promptvault.data.ConflictStrategy
@@ -427,7 +428,7 @@ class FileSorter(
     private suspend fun resolveSafDestinationRoot(): SafDestinationResolution {
         val uriString = settingsRepository.getSafTreeUri() ?: return SafDestinationResolution.NotConfigured
         return try {
-            val doc = DocumentFile.fromTreeUri(context, Uri.parse(uriString))
+            val doc = DocumentFile.fromTreeUri(context, uriString.toUri())
             when {
                 doc == null -> SafDestinationResolution.AccessLost("tree URI tidak valid")
                 !doc.exists() -> SafDestinationResolution.AccessLost("folder tidak ditemukan -- mungkin dihapus/dipindah")
@@ -1012,7 +1013,7 @@ class FileSorter(
         // listFiles()/findFile()/createDirectory() TETAP berfungsi normal.
         settingsRepository.getCachedFolderUri(cacheKey)?.let { cachedUriStr ->
             try {
-                val cached = DocumentFile.fromTreeUri(context, Uri.parse(cachedUriStr))
+                val cached = DocumentFile.fromTreeUri(context, cachedUriStr.toUri())
                 if (cached != null && cached.isDirectory && cached.exists()) return cached
             } catch (e: Exception) {
                 // URI cache basi/tidak valid (mis. folder dihapus manual) -- lanjut jalur normal di bawah, JANGAN gagal di sini.
@@ -1165,7 +1166,7 @@ class FileSorter(
         // berikutnya -> crash. `fromTreeUri()` mengembalikan TreeDocumentFile yang benar.
         settingsRepository.getCachedFolderUri(SAF_ROOT_CACHE_KEY)?.let { cachedUriStr ->
             try {
-                val cached = DocumentFile.fromTreeUri(context, Uri.parse(cachedUriStr))
+                val cached = DocumentFile.fromTreeUri(context, cachedUriStr.toUri())
                 if (cached != null && cached.isDirectory && cached.exists()) return cached
             } catch (e: Exception) {
                 // Cache basi -- lanjut deteksi di bawah.
@@ -1310,7 +1311,7 @@ class FileSorter(
     private suspend fun peekCanonicalRootDirSaf(parent: DocumentFile): DocumentFile? {
         settingsRepository.getCachedFolderUri(SAF_ROOT_CACHE_KEY)?.let { cachedUriStr ->
             try {
-                val cached = DocumentFile.fromTreeUri(context, Uri.parse(cachedUriStr))
+                val cached = DocumentFile.fromTreeUri(context, cachedUriStr.toUri())
                 if (cached != null && cached.isDirectory && cached.exists()) return cached
             } catch (e: Exception) {
                 // Cache basi -- lanjut deteksi di bawah.
@@ -1539,13 +1540,13 @@ class FileSorter(
      */
     private suspend fun undoSaf(entry: MoveHistoryEntry): Boolean {
         return try {
-            val current = DocumentFile.fromSingleUri(context, Uri.parse(entry.destUri))
+            val current = DocumentFile.fromSingleUri(context, entry.destUri.toUri())
             if (current == null || !current.exists()) {
                 activityLogRepository.add(LogLevel.ERROR, "Undo gagal: \"${entry.fileName}\" sudah tidak ada di tujuan (folder kustom).")
                 return false
             }
 
-            val originalParent = DocumentFile.fromSingleUri(context, Uri.parse(entry.originalParentUri))
+            val originalParent = DocumentFile.fromSingleUri(context, entry.originalParentUri.toUri())
             if (originalParent == null || !originalParent.exists() || !originalParent.isDirectory) {
                 activityLogRepository.add(LogLevel.ERROR, "Undo gagal: folder asal \"${entry.fileName}\" (folder kustom) sudah tidak ada/tidak bisa diakses.")
                 return false
@@ -1610,7 +1611,7 @@ class FileSorter(
      */
     private suspend fun undoSafDestination(entry: MoveHistoryEntry): Boolean {
         return try {
-            val current = DocumentFile.fromSingleUri(context, Uri.parse(entry.destUri))
+            val current = DocumentFile.fromSingleUri(context, entry.destUri.toUri())
             if (current == null || !current.exists()) {
                 activityLogRepository.add(LogLevel.ERROR, "Undo gagal: \"${entry.fileName}\" sudah tidak ada di folder tujuan kustom.")
                 return false

@@ -3,6 +3,7 @@ package com.elprompter.promptvault.ui
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -543,7 +544,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun releaseSafPermission(uriString: String) {
         try {
             getApplication<Application>().contentResolver.releasePersistableUriPermission(
-                Uri.parse(uriString),
+                uriString.toUri(),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
         } catch (e: SecurityException) {

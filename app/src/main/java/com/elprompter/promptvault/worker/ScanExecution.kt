@@ -82,7 +82,7 @@ internal suspend fun CoroutineWorker.runScanAndReport(applicationContext: Contex
         // Best-effort murni: kegagalan simpan/push TIDAK BOLEH menggagalkan
         // scan yang sudah sukses memindahkan file.
         try {
-            val timeLabel = SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date())
+            val timeLabel = SimpleDateFormat("HH:mm", Locale.forLanguageTag("id-ID")).format(Date())
             val widgetSummary = applicationContext.getString(
                 R.string.widget_scan_last_result_fmt,
                 result.filesMoved,

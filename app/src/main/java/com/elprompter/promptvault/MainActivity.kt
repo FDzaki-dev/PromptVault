@@ -1,6 +1,7 @@
 package com.elprompter.promptvault
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -56,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -132,6 +134,9 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
+    // Lint ObsoleteSdkInt (AGP 8.10) salah menilai guard TIRAMISU di onCreate sebagai "selalu benar" padahal minSdk = 26: POST_NOTIFICATIONS
+    // hanya ada di API 33+, jadi guard WAJIB dipertahankan. Suppress dibatasi ke method ini (satu-satunya SDK_INT di dalam kelas Activity).
+    @SuppressLint("ObsoleteSdkInt")
     override fun onCreate(savedInstanceState: Bundle?) {
         // Splash brand-in AMOLED sebelum konten Compose siap -- kesan pertama
         // yang konsisten, bukan layar putih kosong khas app "belum jadi".
@@ -232,7 +237,7 @@ private fun PromptVaultRoot(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     val intent = Intent(
                         Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:${context.packageName}")
+                        "package:${context.packageName}".toUri()
                     )
                     context.startActivity(intent)
                 } else {
@@ -242,7 +247,7 @@ private fun PromptVaultRoot(
                 }
             },
             onOpenAppSettings = {
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
                 context.startActivity(intent)
             },
             onRecheck = { hasStoragePermission = hasManageStoragePermission(context) },

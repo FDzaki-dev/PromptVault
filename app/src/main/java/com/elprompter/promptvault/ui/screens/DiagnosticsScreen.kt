@@ -168,7 +168,7 @@ fun DiagnosticsScreen(
                 if (crashLogs.isEmpty()) {
                     Text(stringResource(id = R.string.diag_crashlog_empty), style = MaterialTheme.typography.bodySmall)
                 } else {
-                    val fmt = remember { SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID")) }
+                    val fmt = remember { SimpleDateFormat("dd MMM yyyy HH:mm", Locale.forLanguageTag("id-ID")) }
                     // UI-08 & UI-15 fix: sebelumnya clickable dipasang langsung
                     // ke Text tanpa indication & tanpa touch target eksplisit --
                     // tinggi baris cuma ikut intrinsic text, terasa seperti teks
@@ -258,7 +258,7 @@ private suspend fun readWorkStatus(
         val infos = WorkManager.getInstance(context)
             .getWorkInfosForUniqueWork(AutoSortWorker.WORK_NAME)
             .get()
-        val fmt = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID"))
+        val fmt = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.forLanguageTag("id-ID"))
         val workInfoLine = if (infos.isNullOrEmpty()) {
             noneText
         } else {

@@ -3,6 +3,23 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Triase run 27: 6 Locale deprecated + 10 UseKtx + 1 ObsoleteSdkInt (false positive) -- Batch 1.0.24 (2026-11-29)
+
+Run laporan ke-27 (Batch 1.0.23, commit 1e3ef9f) terverifikasi: AGP 8.10.1 + Gradle 8.11.1 + compileSdk 36 build sukses, semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus,
+lint 0 error / 25 isu (naik dari 13 karena lint AGP 8.10), peringatan kompilator 6 (naik dari 0 karena android.jar 36). Pilihan user: triase run 27 dalam 1 batch (7 file).
+
+- Deprecated `Locale("id", "ID")` (6x: `ActivityLogScreen` 2, `DiagnosticsScreen` 2, `SettingsScreen` 1, `ScanExecution` 1) -> `Locale.forLanguageTag("id-ID")`. Locale sama (bahasa id, wilayah ID); format tanggal tidak berubah.
+- Lint `UseKtx` (10x: `FileSorter` 7, `MainActivity` 2, `MainViewModel` 1): `Uri.parse(x)` -> `x.toUri()` (`androidx.core.net.toUri`, core-ktx 1.15.0 sudah dependensi). Hasil identik; semua argumen bertipe String non-null (dicek per baris).
+- Lint `ObsoleteSdkInt` (1x, `MainActivity`:177) = FALSE POSITIVE: minSdk 26, guard `SDK_INT >= TIRAMISU` untuk `POST_NOTIFICATIONS` wajib dipertahankan. Penyebab diduga `tools:targetApi="33"` di manifest (belum diverifikasi);
+  hanya SDK_INT di dalam kelas Activity yang ditandai. Diberi `@SuppressLint("ObsoleteSdkInt")` di `onCreate` (satu-satunya SDK_INT di method itu), bukan dihapus.
+- Tidak dikerjakan: `AndroidGradlePluginVersion` (Gradle 8.14.8 tersedia; AGP 8.11+ butuh Gradle 8.13, di luar tahap ini), `GradleDependency` x12 dan `OldTargetApi` (butuh lompatan toolchain/versi library).
+
+Risiko (NOT VERIFIED): kompilasi baru terbukti di CI; tampilan tanggal (Indonesia) dan alur SAF (`toUri`) di device. Rollback: kembalikan 7 file ke Batch 1.0.23.
+Harapan CI: semua exit Gradle 0, lint 0 error dan 14 isu (12 `GradleDependency` + `OldTargetApi` + `AndroidGradlePluginVersion`), peringatan kompilator 0, 73 tes lulus.
+Status: NOT VERIFIED sampai run CI berikutnya; uji device ditunda.
+
+File (7 non-dokumen, di atas batas 5 atas pilihan eksplisit user; tiap perubahan mekanis): `MainActivity.kt`, `MainViewModel.kt`, `FileSorter.kt`, `ActivityLogScreen.kt`, `DiagnosticsScreen.kt`, `SettingsScreen.kt`, `ScanExecution.kt`.
+
 ## [TOOLCHAIN] Tahap 5: AGP 8.7.3 -> 8.10.1 + Gradle 8.9 -> 8.11.1 + compileSdk 35 -> 36 -- Batch 1.0.23 (2026-11-29)
 
 Run laporan ke-26 (Batch 1.0.22, commit dfbd342) terverifikasi: semua exit Gradle 0, lint 13 isu (0 error: 12 `GradleDependency` + `OldTargetApi`), SpotBugs 0, detekt 0 (typed 0),

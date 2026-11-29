@@ -113,8 +113,8 @@ fun ActivityLogScreen(
     var pendingUndo by remember { mutableStateOf<MoveHistoryEntry?>(null) }
     var pendingBatchUndo by remember { mutableStateOf<List<MoveHistoryEntry>?>(null) }
     var undoInFlight by remember { mutableStateOf(false) }
-    val formatter = remember { SimpleDateFormat("dd MMM HH:mm", Locale("id", "ID")) }
-    val logExportFormatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale("id", "ID")) }
+    val formatter = remember { SimpleDateFormat("dd MMM HH:mm", Locale.forLanguageTag("id-ID")) }
+    val logExportFormatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.forLanguageTag("id-ID")) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme

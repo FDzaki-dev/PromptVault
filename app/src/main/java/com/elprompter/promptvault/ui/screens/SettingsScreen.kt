@@ -148,7 +148,7 @@ fun SettingsScreen(
     // Reuse VaultActionSheet yang sudah ada (pola konfirmasi standar app
     // ini), BUKAN AlertDialog baru.
     vaultRestoreOffer?.let { offer ->
-        val fmt = remember { SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID")) }
+        val fmt = remember { SimpleDateFormat("dd MMM yyyy HH:mm", Locale.forLanguageTag("id-ID")) }
         VaultActionSheet(
             title = stringResource(R.string.settings_restore_title),
             message = stringResource(
