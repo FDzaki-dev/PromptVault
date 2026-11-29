@@ -3,6 +3,22 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 7: kotlinx-serialization-json 1.6.3 -> 1.8.1 -- Batch 1.0.27 (2026-11-29)
+
+Run laporan ke-30 (Batch 1.0.26, commit e6664e5) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0,
+lint 0 error / 10 isu (10 `GradleDependency`) = persis harapan; `OldTargetApi` dan `AndroidGradlePluginVersion` hilang. Gradle 8.14.8 dan targetSdk 36 terbukti jalan di CI.
+Pilihan user: kotlinx-serialization-json 1.6.3 -> 1.8.1 saja (opsi lain: Kotlin 2.1.x, berhenti).
+
+- `app/build.gradle.kts`: `kotlinx-serialization-json` 1.6.3 -> 1.8.1 (satu baris). Plugin serialization (2.0.21) dan Kotlin tidak dinaikkan.
+- Dasar (rilis resmi): 1.8.0 dibangun dengan Kotlin 2.1.0, 1.8.1 dengan Kotlin 2.1.20; kompilator 2.0.21 membaca metadata satu versi di atasnya. API yang dipakai proyek stabil.
+- Tidak dikerjakan: 9 `GradleDependency` sisa (butuh Kotlin 2.1.x).
+
+Risiko (NOT VERIFIED): kompilasi dengan Kotlin 2.0.21 dan kecocokan plugin serialization 2.0.21 dengan runtime 1.8.1 baru terbukti di CI; backup/restore JSON dan cek update in-app di device belum diuji. Rollback: 1.6.3.
+Harapan CI: semua exit Gradle 0, lint 0 error dan 9 isu (9 `GradleDependency`), peringatan kompilator 0, 73 tes lulus, SpotBugs 0.
+Status: NOT VERIFIED sampai run CI berikutnya; uji device ditunda.
+
+File (1 non-dokumen): `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 6: Gradle 8.11.1 -> 8.14.8 + targetSdk 35 -> 36 -- Batch 1.0.26 (2026-11-29)
 
 Run laporan ke-29 (Batch 1.0.25, commit 98cf989) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0, Room 2.8.5 lolos KSP;
