@@ -3,6 +3,24 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 2b cluster 8: Room 2.6.1 -> 2.8.5 -- Batch 1.0.25 (2026-11-29)
+
+Run laporan ke-28 (Batch 1.0.24, commit f9ff755) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0,
+lint 0 error / 14 isu (12 `GradleDependency` + `OldTargetApi` + `AndroidGradlePluginVersion`) = persis harapan; 6 `Locale`, 10 `UseKtx` dan `ObsoleteSdkInt` hilang.
+Pilihan user: "yang high return" dari tiga opsi (Gradle 8.14.8 saja / targetSdk 36 / Room 2.8.5); dipilih Room karena menutup 3 temuan `GradleDependency` sekaligus.
+
+- Temuan sebelum edit (catatan rilis resmi developer.android.com): Room 2.7.0+ butuh Kotlin 2.0+ (proyek 2.0.21); 2.8.0 menaikkan minSdk library 21 -> 23 (proyek 26); 2.8.5 (9 Sep 2026) = rilis stabil terbaru. DAO proyek hanya `Flow<List>` dan `suspend`.
+- `app/build.gradle.kts`: `room-runtime`, `room-ktx`, `room-compiler` 2.6.1 -> 2.8.5 (satu versi untuk ketiganya).
+- `AppDatabase.kt`: `fallbackToDestructiveMigration()` (deprecated sejak Room 2.7.0) -> `fallbackToDestructiveMigration(false)`; hasil sama untuk DB ini (hanya tabel Room).
+- `app/build.gradle.kts`: `ksp { arg("room.generateKotlin", "false") }`. Room 2.7.0+ bawaannya menghasilkan kode Kotlin (nullability lebih ketat, kelasnya ikut dipindai SpotBugs); `false` = tetap Java seperti 2.6.1 (satu variabel risiko per batch).
+- Tidak dikerjakan: 9 `GradleDependency` sisa, `OldTargetApi` (targetSdk 36), `AndroidGradlePluginVersion` (Gradle 8.14.8).
+
+Risiko (NOT VERIFIED): kompatibilitas room-compiler 2.8.5 dengan KSP 2.0.21-1.0.28 baru terbukti di CI; di device `prompt_vault.db` lama harus terbuka tanpa reset (log dan riwayat Undo tetap ada). Rollback: 2 file ke Batch 1.0.24.
+Harapan CI: semua exit Gradle 0, lint 0 error dan 11 isu (9 `GradleDependency` + `OldTargetApi` + `AndroidGradlePluginVersion`), peringatan kompilator 0, 73 tes lulus, SpotBugs 0.
+Status: NOT VERIFIED sampai run CI berikutnya; uji device ditunda.
+
+File (2 non-dokumen): `app/build.gradle.kts`, `AppDatabase.kt`.
+
 ## [FIX] Triase run 27: 6 Locale deprecated + 10 UseKtx + 1 ObsoleteSdkInt (false positive) -- Batch 1.0.24 (2026-11-29)
 
 Run laporan ke-27 (Batch 1.0.23, commit 1e3ef9f) terverifikasi: AGP 8.10.1 + Gradle 8.11.1 + compileSdk 36 build sukses, semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus,

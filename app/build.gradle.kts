@@ -134,6 +134,13 @@ composeCompiler {
     featureFlags = setOf(ComposeFeatureFlag.StrongSkipping.disabled())
 }
 
+// [Batch 1.0.25] Room 2.7.0+ menghasilkan kode KOTLIN secara bawaan (`room.generateKotlin` = true) dengan aturan nullability lebih ketat, dan kelas
+// hasil generate Kotlin masuk ke `tmp/kotlin-classes/debug` yang dipindai SpotBugs. `false` = tetap kode Java seperti Room 2.6.1 (satu variabel
+// risiko per batch: hanya versi Room yang berubah). Mengganti ke Kotlin codegen = batch terpisah.
+ksp {
+    arg("room.generateKotlin", "false")
+}
+
 dependencies {
     // [Batch 1.0.18, toolchain tahap 2b cluster 4] core-ktx 1.13.1 -> 1.15.0 (30 Okt 2024; butuh compileSdk 35 = sudah, Batch 1.0.12). 1.16+ ditunda:
     // 1.16 beralih ke anotasi nullness JSpecify (strict hanya default di Kotlin 2.1+), 1.17+ butuh Kotlin 2.0 language level. Rollback: 1.13.1.
@@ -178,9 +185,11 @@ dependencies {
     // Room: dipakai khusus untuk ActivityLog & MoveHistory (data yang bisa tumbuh
     // ribuan baris). Rules & Settings TETAP di DataStore -- keduanya kecil dan
     // tidak butuh query relasional.
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    // [Batch 1.0.25, toolchain tahap 2b cluster 8] Room 2.6.1 -> 2.8.5 (3 artefak satu versi). 2.7.0+ butuh Kotlin 2.0+ (sudah 2.0.21, Batch 1.0.15);
+    // 2.8.0 menaikkan minSdk library ke 23 (proyek 26). Rollback: 2.6.1 + `fallbackToDestructiveMigration()` di AppDatabase + hapus blok `ksp {}` di atas (setelah `composeCompiler`).
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 

@@ -39,7 +39,9 @@ abstract class AppDatabase : RoomDatabase() {
                     // Tabel ini hanya berisi log/riwayat non-kritis (bukan rules
                     // pengguna). Kalau skema berubah tanpa migrasi resmi di masa
                     // depan, lebih aman reset tabel log daripada app crash total.
-                    .fallbackToDestructiveMigration()
+                    // [Batch 1.0.25] Overload tanpa argumen deprecated sejak Room 2.7.0; `false` = perilaku lama
+                    // (DB ini hanya berisi tabel Room, jadi hasilnya sama).
+                    .fallbackToDestructiveMigration(false)
                     .build()
                     .also { instance = it }
             }
