@@ -1,13 +1,16 @@
 plugins {
     // [Batch 1.0.23, toolchain tahap 5] AGP 8.7.3 -> 8.10.1 (8.10 = baris terendah yang MENYATAKAN dukungan maks API 36; 8.9.1 hanya "minimum untuk API 36").
     // Syarat: Gradle >= 8.11.1, JDK 17. [Batch 1.0.26] pin CI Gradle 8.11.1 -> 8.14.8 di build.yml + android-artifact.yml (AGP 8.11+ butuh Gradle 8.13: kini terpenuhi, tetapi AGP TIDAK dinaikkan).
-    // Rollback tahap 5: AGP 8.7.3, Gradle 8.9 (rollback Batch 1.0.26 saja: Gradle 8.11.1), compileSdk 35, `android-35` di spotbugs.gradle.kts. Kotlin/KSP/Compose/detekt TIDAK disentuh.
+    // Rollback tahap 5: AGP 8.7.3, Gradle 8.9 (rollback Batch 1.0.26 saja: Gradle 8.11.1), compileSdk 35, `android-35` di spotbugs.gradle.kts. Kotlin/KSP/Compose/detekt TIDAK disentuh (saat tahap 5; Kotlin 2.1.20 di Batch 1.0.28, lihat di bawah).
     id("com.android.application") version "8.10.1" apply false
     // [Batch 1.0.15, toolchain tahap 3] Kotlin 1.9.24 -> 2.0.21 (rilis 2.0.x terakhir) bersama: plugin Compose compiler baru (versi = Kotlin),
     // serialization 2.0.21, KSP 2.0.21-1.0.28 (KSP1). Rollback: Kotlin dan serialization 1.9.24, KSP 1.9.24-1.0.20, hapus plugin compose dan blok
     // `composeCompiler`, pulihkan `composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }` di app/build.gradle.kts, detekt 1.23.6.
-    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.0.21" apply false
-    id("com.google.devtools.ksp") version "2.0.21-1.0.28" apply false
+    // [Batch 1.0.28, toolchain tahap 8] Kotlin 2.0.21 -> 2.1.20 bersama plugin yang wajib satu versi: Compose compiler, serialization, dan KSP1 2.1.20-1.0.32
+    // (seri KSP1 terakhir; Kotlin 2.1.21 menuntut KSP seri 2.0.x = KSP2, variabel lain, sengaja tidak dipakai). 2.1.20 = Kotlin yang membangun kotlinx-serialization-json 1.8.1.
+    // Rollback: semua kembali 2.0.21 dan KSP 2.0.21-1.0.28.
+    id("org.jetbrains.kotlin.android") version "2.1.20" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.1.20" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.1.20" apply false
+    id("com.google.devtools.ksp") version "2.1.20-1.0.32" apply false
 }

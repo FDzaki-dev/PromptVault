@@ -3,6 +3,22 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 8: Kotlin 2.0.21 -> 2.1.20 (+ Compose compiler, serialization, KSP1) -- Batch 1.0.28 (2026-11-29)
+
+Run laporan ke-31 (Batch 1.0.27, commit 401a053) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0,
+lint 0 error / 9 isu (9 `GradleDependency`) = persis harapan; temuan `kotlinx-serialization-json` hilang. Kotlin 2.0.21 terbukti membaca library yang dibangun dengan Kotlin 2.1.20.
+Pilihan user: "Kotlin 2.1.x saja" (opsi lain: lompatan penuh, berhenti).
+
+- `build.gradle.kts` (root): `org.jetbrains.kotlin.android`, `plugin.compose`, `plugin.serialization` 2.0.21 -> 2.1.20; `com.google.devtools.ksp` 2.0.21-1.0.28 -> 2.1.20-1.0.32 (KSP1, seri 1.0.x terakhir; Kotlin 2.1.21 menuntut KSP seri 2.0.x = KSP2, sengaja tidak dipakai).
+- `app/build.gradle.kts`: hanya 2 komentar. AGP, Gradle, library, detekt, Room (codegen Java), dan strong skipping (dimatikan) tidak disentuh.
+- Tidak dikerjakan: 9 `GradleDependency` sisa; batch ini hanya membuka jalan (library tertunda dinilai ulang satu cluster per batch).
+
+Risiko (NOT VERIFIED): Kotlin 2.1.20 di luar tabel dukungan KGP untuk AGP 8.10.1/Gradle 8.14.8; kecocokan Room 2.8.5, detekt 1.23.8, dan SpotBugs dengan Kotlin 2.1.20 baru terbukti di CI; peringatan K2 baru mungkin muncul; perilaku di device belum diuji. Rollback: 4 pin ke 2.0.21 / KSP 2.0.21-1.0.28.
+Harapan CI: semua exit Gradle 0, lint 0 error dan 9 isu (9 `GradleDependency`), peringatan kompilator 0, 73 tes lulus, SpotBugs 0, detekt 0.
+Status: NOT VERIFIED sampai run CI berikutnya; uji device ditunda.
+
+File (2 non-dokumen): `build.gradle.kts` (root), `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 7: kotlinx-serialization-json 1.6.3 -> 1.8.1 -- Batch 1.0.27 (2026-11-29)
 
 Run laporan ke-30 (Batch 1.0.26, commit e6664e5) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0,

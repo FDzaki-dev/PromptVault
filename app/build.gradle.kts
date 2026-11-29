@@ -108,7 +108,7 @@ android {
         aidl = true
     }
     // [Batch 1.0.15, toolchain tahap 3] `composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }` dihapus: compiler Compose kini
-    // plugin `org.jetbrains.kotlin.plugin.compose` (versi = Kotlin 2.0.21), lihat blok `composeCompiler` di bawah.
+    // plugin `org.jetbrains.kotlin.plugin.compose` (versi = Kotlin; 2.1.20 sejak Batch 1.0.28), lihat blok `composeCompiler` di bawah.
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -194,7 +194,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
 
     // [Batch 1.0.27, toolchain tahap 7] kotlinx-serialization-json 1.6.3 -> 1.8.1 (dibangun dengan Kotlin 2.1.20; metadata satu versi di atas kompilator 2.0.21 masih terbaca).
-    // Plugin serialization (2.0.21) dan Kotlin TIDAK dinaikkan. Rollback: 1.6.3.
+    // Plugin serialization dan Kotlin dinaikkan ke 2.1.20 di Batch 1.0.28 (tahap berikutnya). Rollback: 1.6.3.
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 
     // [Fitur baru 2026-08-19, Release Downloader Spec] In-app updater: cek
