@@ -3,6 +3,30 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Triase run 25: 3 temuan kode + 2 lint orientasi + 1 deprecated build -- Batch 1.0.22 (2026-11-29)
+
+Run laporan ke-25 (Batch 1.0.21, Compose BOM 2025.02.00 + navigation-compose 2.8.9, commit b5cf431) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0),
+ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 6 (4x `animateItemPlacement`, `LocalLifecycleOwner`, `enableStrongSkippingMode`). Permintaan user: tuntaskan seluruh temuan, uji device belakangan.
+
+- `TactileSwitch.kt` (lint `UseOfNonLambdaOffsetOverload`): `offset(x = 3.dp + thumbOffset)` -> `offset { IntOffset((3.dp + thumbOffset).roundToPx(), 0) }`. Posisi piksel dan perilaku RTL sama; state animasi dibaca di fase layout.
+- `MainActivity.kt` (deprecated): `LocalLifecycleOwner` dari `androidx.compose.ui.platform` -> `androidx.lifecycle.compose` (lifecycle-runtime-compose 2.8.7 sudah dependensi; objeknya sama).
+- `ActivityLogScreen.kt` (2x), `SkippedFilesScreen.kt`, `RuleListScreen.kt` (deprecated): `animateItemPlacement()` -> `animateItem(fadeInSpec = null, fadeOutSpec = null)`. Padanan penggantian resmi:
+  hanya animasi posisi item (spec posisi default sama), tanpa fade masuk/keluar, jadi tampilan list tidak berubah.
+- `app/build.gradle.kts` (deprecated): `enableStrongSkippingMode = false` -> `featureFlags = setOf(ComposeFeatureFlag.StrongSkipping.disabled())` (pengganti resmi sejak Kotlin 2.0.20). Strong skipping tetap mati.
+- `AndroidManifest.xml` (lint `LockedOrientationActivity` + `DiscouragedApi`): `tools:ignore` hanya di `MainActivity`. Portrait dikunci sengaja (keputusan produk); perilaku tidak berubah.
+
+Tidak diselesaikan (butuh lompatan toolchain, bukan perbaikan kode): `GradleDependency` x12 dan `OldTargetApi`. Lint membandingkan dengan versi TERBARU (core-ktx 1.19.1, lifecycle 2.11.1, activity 1.13.0,
+BOM 2026.11.01, navigation 2.10.2, datastore 1.3.0, work 2.12.0, room 2.8.5), jadi naik ke versi antara tidak menghilangkan satu pun temuan; targetSdk di atas 35 butuh compileSdk/AGP lebih baru. Tidak dikerjakan
+buta (kompilasi/Maven tak terjangkau dari sandbox). Tidak disembunyikan lewat `lint.xml`.
+
+Risiko (NOT VERIFIED): kompilasi (`animateItem`, `ComposeFeatureFlag`, `LocalLifecycleOwner` baru) baru terbukti di CI; signature `animateItem` dibaca dari memori + dokumen sekunder (halaman referensi terlalu besar untuk dibaca utuh);
+tampilan di device. Rollback: kembalikan 7 file ke Batch 1.0.21.
+Harapan CI: semua exit Gradle laporan 0, lint 0 error dan 13 isu (12 `GradleDependency` + `OldTargetApi`), peringatan kompilator 0, 73 tes lulus.
+Status: NOT VERIFIED sampai run CI berikutnya dan uji device (ditunda atas perintah user).
+
+File (7 non-dokumen, di atas batas 5 atas permintaan eksplisit user; tiap perubahan mekanis 1-3 baris): `TactileSwitch.kt`, `MainActivity.kt`, `ActivityLogScreen.kt`, `SkippedFilesScreen.kt`,
+`RuleListScreen.kt`, `AndroidManifest.xml`, `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 2b cluster 7: navigation-compose 2.7.7 -> 2.8.9 + Compose BOM 2024.06.00 -> 2025.02.00 (digabung) -- Batch 1.0.21 (2026-11-29)
 
 Run laporan ke-24 (Batch 1.0.20, core-splashscreen 1.2.0, commit e3f980e) terverifikasi: semua exit Gradle 0, lint 15 isu (0 error; entri splashscreen hilang), SpotBugs 0, detekt 0 (typed 0),

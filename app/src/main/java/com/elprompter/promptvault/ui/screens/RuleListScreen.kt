@@ -152,7 +152,7 @@ fun RuleListScreen(
                         items(filtered, key = { it.id }) { rule ->
                             val globalIndex = rules.indexOfFirst { it.id == rule.id }
                             RuleCard(
-                                modifier = androidx.compose.ui.Modifier.animateItemPlacement(),
+                                modifier = androidx.compose.ui.Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                                 rule = rule,
                                 priority = globalIndex + 1,
                                 hasOverlapWarning = overlappingRuleIds.contains(rule.id),

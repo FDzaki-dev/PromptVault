@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.ui.theme.TactileTokens
 
@@ -112,7 +113,8 @@ fun TactileSwitch(
                 // cuma thumb yang begini, track statis).
                 TactileSurface(
                     modifier = Modifier
-                        .offset(x = 3.dp + thumbOffset)
+                        // Overload lambda: `thumbOffset` (State animasi) dibaca di fase layout, bukan tiap recomposition (lint UseOfNonLambdaOffsetOverload).
+                        .offset { IntOffset(x = (3.dp + thumbOffset).roundToPx(), y = 0) }
                         .size(ThumbSize)
                         .scale(thumbScale),
                     shape = RoundedCornerShape(50),

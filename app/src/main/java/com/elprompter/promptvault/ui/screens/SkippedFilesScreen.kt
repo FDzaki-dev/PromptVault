@@ -69,7 +69,7 @@ fun SkippedFilesScreen(
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 12.dp)) {
                     items(skipped, key = { it.fileName + it.reason }) { info ->
-                        VaultCard(modifier = Modifier.fillMaxWidth().animateItemPlacement()) {
+                        VaultCard(modifier = Modifier.fillMaxWidth().animateItem(fadeInSpec = null, fadeOutSpec = null)) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 // [Fix Audit UX, 2026-08-21] Konsisten dgn fix di ActivityLogScreen
                                 // (Undo tab) -- nama file mentah tanpa maxLines beresiko word-break

@@ -1,6 +1,7 @@
 import io.gitlab.arturbosch.detekt.Detekt
 import java.util.Properties
 import java.io.FileInputStream
+import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 
 plugins {
     id("com.android.application")
@@ -125,8 +126,10 @@ android {
 // (composable dengan parameter tak stabil jadi bisa di-skip, lambda otomatis di-remember). Compiler 1.5.14 sebelumnya memakai default mati,
 // jadi mematikannya = perilaku UI sama dengan sebelum batch ini (zero-regression; tak bisa diuji di device dari sandbox). Mengaktifkan
 // strong skipping = batch terpisah.
+// [Batch 1.0.22] `enableStrongSkippingMode = false` (deprecated sejak Kotlin 2.0.20) -> `featureFlags` (API pengganti resmi, "What's new in Kotlin 2.0.20").
+// Efek sama: strong skipping tetap mati. Rollback: `enableStrongSkippingMode = false` + hapus import `ComposeFeatureFlag`.
 composeCompiler {
-    enableStrongSkippingMode = false
+    featureFlags = setOf(ComposeFeatureFlag.StrongSkipping.disabled())
 }
 
 dependencies {

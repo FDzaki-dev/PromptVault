@@ -40,11 +40,14 @@
         keyboard mendorong konten (bukan menimpa) secara konsisten API 26-34;
         adjustResize adalah kombinasi resmi yg direkomendasikan bareng
         imePadding() utk migrasi edge-to-edge. -->
+        <!-- Portrait dikunci sengaja (keputusan produk, PROJECT_STATE.md): LockedOrientationActivity dan
+        DiscouragedApi diabaikan hanya di activity ini, bukan global. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
+            tools:ignore="LockedOrientationActivity,DiscouragedApi"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.App.Starting">
             <intent-filter>

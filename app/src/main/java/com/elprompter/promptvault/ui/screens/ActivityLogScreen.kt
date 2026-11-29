@@ -250,7 +250,7 @@ fun ActivityLogScreen(
                                 LogLevel.ERROR -> colors.error
                                 LogLevel.INFO -> colors.onSurfaceVariant
                             }
-                            VaultCard(modifier = Modifier.fillMaxWidth().animateItemPlacement()) {
+                            VaultCard(modifier = Modifier.fillMaxWidth().animateItem(fadeInSpec = null, fadeOutSpec = null)) {
                                 Row(
                                     modifier = Modifier.padding(10.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
@@ -341,7 +341,7 @@ fun ActivityLogScreen(
                                     VaultCard(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .animateItemPlacement()
+                                            .animateItem(fadeInSpec = null, fadeOutSpec = null)
                                             .onGloballyPositioned { coords -> itemBounds[entry.id] = coords.boundsInWindow() }
                                             .combinedClickable(
                                                 onClick = {
