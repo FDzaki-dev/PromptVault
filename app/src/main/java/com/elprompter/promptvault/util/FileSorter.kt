@@ -215,6 +215,45 @@ fun nextAvailableFileName(originalName: String, exists: (String) -> Boolean): St
 }
 
 /**
+ * [Batch 1.0.29] Snapshot murni (path, nama, ukuran, waktu ubah) satu file
+ * kandidat untuk keputusan "tahan versi .zip terbaru" -- dipisah dari
+ * `java.io.File` supaya [selectLatestZipHeldBack] bisa diuji JVM biasa
+ * tanpa Context/filesystem (pola sama dgn [nextAvailableFileName]).
+ */
+internal data class HoldBackCandidate(
+    val path: String,
+    val name: String,
+    val sizeKb: Long,
+    val lastModifiedMillis: Long
+)
+
+/**
+ * [Batch 1.0.29] Laporan user: penahan versi .zip terbaru mogok, seluruh zip
+ * tetap tersortir setelah app di-reset. Logika pemilihan murni: di antara
+ * file `.zip` yang cocok RULE PRIORITAS TERTINGGI yang sama (matching
+ * IDENTIK [RuleOverlapChecker.matchingRules], sama dgn jalur pemindahan) DAN
+ * rule itu opt-in ([Rule.holdBackLatestZip]), file dgn `lastModified` PALING
+ * BESAR per grup rule dikembalikan sbg path yang HARUS ditahan di Downloads.
+ * Grup 1 anggota TETAP ditahan (belum ada penggantinya). Rule opt-out
+ * (default) tidak pernah masuk grup -- perilaku lama utuh.
+ *
+ * Keputusan ini TIDAK bergantung pada jenis tujuan (Downloads/PromptVault,
+ * folder kustom SAF, maupun Shizuku) -- sebelum 1.0.29 hanya tujuan SAF yang
+ * memanggilnya sehingga reset folder kustom (kembali ke tujuan lokal) atau
+ * mode Shizuku memindahkan SEMUA zip.
+ */
+internal fun selectLatestZipHeldBack(candidates: List<HoldBackCandidate>, rules: List<Rule>): Set<String> {
+    val zipGroupsByRule = mutableMapOf<String, MutableList<HoldBackCandidate>>()
+    for (candidate in candidates) {
+        if (!candidate.name.substringAfterLast('.', "").equals("zip", ignoreCase = true)) continue
+        val topRule = RuleOverlapChecker.matchingRules(candidate.name, candidate.sizeKb, rules).firstOrNull() ?: continue
+        if (!topRule.holdBackLatestZip) continue
+        zipGroupsByRule.getOrPut(topRule.folderName) { mutableListOf() }.add(candidate)
+    }
+    return zipGroupsByRule.values.mapNotNull { group -> group.maxByOrNull { it.lastModifiedMillis }?.path }.toSet()
+}
+
+/**
  * Logika inti: scan folder Downloads (SELALU, tidak pernah folder lain --
  * lihat catatan arsitektur di [FileSorter.scanAndSort]), cocokkan tiap file
  * terhadap rule aktif (berurutan sesuai PRIORITAS, mendukung multi-pattern &
@@ -540,9 +579,18 @@ class FileSorter(
         // lintas panggilan concurrent.
         val ruleDestPaths = resolveShizukuRuleDestinations(service, rootPath, rules)
 
+        // [Batch 1.0.29] "Tahan versi .zip terbaru" juga berlaku di mode
+        // Shizuku (sebelumnya jalur ini tidak pernah memanggilnya, jadi
+        // SEMUA zip dipindah walau toggle rule ON). Dihitung SERIAL sebelum fan-out.
+        val latestZipHeldBack = computeLatestZipHeldBack(candidateFiles, rules)
+
         val semaphore = Semaphore(settingsRepository.getScanConcurrency())
         val results = candidateFiles.map { file ->
-            async { semaphore.withPermit { processCandidateShizuku(file, rules, conflictStrategy, service, ruleDestPaths) } }
+            async {
+                semaphore.withPermit {
+                    processCandidateShizuku(file, rules, conflictStrategy, service, ruleDestPaths, latestZipHeldBack)
+                }
+            }
         }.awaitAll()
 
         var moved = 0
@@ -614,12 +662,16 @@ class FileSorter(
         rules: List<Rule>,
         conflictStrategy: ConflictStrategy,
         service: IFileOpsService,
-        ruleDestPaths: Map<String, String?>
+        ruleDestPaths: Map<String, String?>,
+        latestZipHeldBack: Set<String> = emptySet()
     ): CandidateOutcome {
         val sizeKb = file.sizeKb()
         val matches = RuleOverlapChecker.matchingRules(file.name, sizeKb, rules)
         if (matches.isEmpty()) {
             return CandidateOutcome.Skipped(SkippedFileInfo(file.name, explainNoMatch(file, sizeKb, rules)))
+        }
+        if (file.absolutePath in latestZipHeldBack) {
+            return CandidateOutcome.Skipped(SkippedFileInfo(file.name, heldBackReason(matches.first().folderName)))
         }
         if (isLikelyStillWriting(file)) {
             return CandidateOutcome.Skipped(
@@ -839,17 +891,16 @@ class FileSorter(
         val safRuleDestinations: Map<String, DocumentFile?> =
             if (destinationRoot != null) resolveSafRuleDestinations(destinationRoot, rules) else emptyMap()
 
-        // [Fitur baru 2026-08-26, "tahan versi terbaru"] Scope SENGAJA
-        // dibatasi .zip + tujuan SAF SAJA (permintaan eksplisit user) --
-        // mode lokal (destinationRoot == null) dan mode Shizuku (jalur
-        // terpisah total, scanAndSortViaShizuku) TIDAK tersentuh sama
-        // sekali. Dihitung SEKALI, SERIAL, dari snapshot PENUH candidateFiles
-        // SEBELUM async{} fan-out di bawah -- pola sama persis dgn
+        // [Fitur baru 2026-08-26, "tahan versi terbaru"; [Batch 1.0.29] berlaku
+        // untuk SEMUA jenis tujuan] Sebelumnya dikunci `destinationRoot != null`
+        // (SAF saja): setelah user "Reset folder" (kembali ke tujuan lokal
+        // Downloads/PromptVault) SEMUA zip ikut dipindah walau toggle rule ON.
+        // Dihitung SEKALI, SERIAL, dari snapshot PENUH candidateFiles SEBELUM
+        // async{} fan-out di bawah -- pola sama persis dgn
         // resolveSafRuleDestinations() (hindari race antar-coroutine paralel
         // kalau dihitung per-file di dalam processCandidate). Lihat KDoc
         // lengkap di computeLatestZipHeldBack().
-        val latestZipHeldBack: Set<String> =
-            if (destinationRoot != null) computeLatestZipHeldBack(candidateFiles, rules) else emptySet()
+        val latestZipHeldBack: Set<String> = computeLatestZipHeldBack(candidateFiles, rules)
 
         // [Technical debt #4, dieksekusi 2026-08-13] Dulu Semaphore(SCAN_CONCURRENCY)
         // dengan konstanta hardcode 6 (v2.4.0). Sekarang dibaca dari SettingsRepository
@@ -907,12 +958,13 @@ class FileSorter(
 
     /**
      * [Fitur baru 2026-08-26] "Simpan versi terbaru di Downloads" -- permintaan
-     * eksplisit user, scope SENGAJA sempit: HANYA file berekstensi `.zip` DAN
-     * HANYA saat tujuan scan adalah folder kustom SAF ([destinationRoot] != null
-     * di pemanggil). Rule/ekstensi lain serta mode lokal (Downloads/PromptVault)
-     * TIDAK terpengaruh -- perilaku lama (pindahkan SEMUA yang cocok) tetap
-     * berlaku 100% di luar scope ini, TIDAK ADA perubahan default untuk siapa
-     * pun yang tidak pakai kombinasi .zip+SAF.
+     * eksplisit user, scope SENGAJA sempit: HANYA file berekstensi `.zip` dan
+     * HANYA rule yang togglenya aktif. [Batch 1.0.29] Berlaku di SEMUA jenis
+     * tujuan (Downloads/PromptVault, folder kustom SAF, Shizuku): sebelumnya
+     * dikunci ke SAF sehingga "Reset folder" atau mode Shizuku memindahkan
+     * SEMUA zip. Rule/ekstensi lain TIDAK terpengaruh -- perilaku lama
+     * (pindahkan SEMUA yang cocok) tetap berlaku 100% untuk rule dengan
+     * toggle OFF (default).
      *
      * [Batch 2, 2026-08-26] **WAJIB opt-in per rule** lewat
      * [Rule.holdBackLatestZip] -- SEBELUMNYA (v8.32.0 awal) berlaku otomatis
@@ -954,21 +1006,12 @@ class FileSorter(
      * sekali di [candidateFiles].
      */
     private fun computeLatestZipHeldBack(candidateFiles: Array<File>, rules: List<Rule>): Set<String> {
-        val zipGroupsByRule = mutableMapOf<String, MutableList<File>>()
-        for (file in candidateFiles) {
-            if (!file.name.substringAfterLast('.', "").equals("zip", ignoreCase = true)) continue
-            val matches = RuleOverlapChecker.matchingRules(file.name, file.sizeKb(), rules)
-            val topRule = matches.firstOrNull() ?: continue
-            if (!topRule.holdBackLatestZip) continue // [Batch 2] opt-in per rule, lihat KDoc di atas
-            zipGroupsByRule.getOrPut(topRule.folderName) { mutableListOf() }.add(file)
-        }
-        if (zipGroupsByRule.isEmpty()) return emptySet()
-        val heldBack = mutableSetOf<String>()
-        for (group in zipGroupsByRule.values) {
-            val latest = group.maxByOrNull { it.lastModified() } ?: continue
-            heldBack.add(latest.absolutePath)
-        }
-        return heldBack
+        // Murah: tidak ada rule opt-in -> tidak ada stat file sama sekali.
+        if (rules.none { it.holdBackLatestZip }) return emptySet()
+        val zipCandidates = candidateFiles
+            .filter { it.name.substringAfterLast('.', "").equals("zip", ignoreCase = true) }
+            .map { HoldBackCandidate(it.absolutePath, it.name, it.sizeKb(), it.lastModified()) }
+        return selectLatestZipHeldBack(zipCandidates, rules)
     }
 
     /**
@@ -1749,22 +1792,12 @@ class FileSorter(
             return CandidateOutcome.Skipped(SkippedFileInfo(file.name, explainNoMatch(file, sizeKb, rules)))
         }
 
-        // [Fitur baru 2026-08-26, scope .zip+SAF only] Dicek SEBELUM
-        // stability-check (delay 1 detik) -- file yg ditahan TIDAK akan
-        // dipindah scan ini apa pun status "sedang ditulis"-nya, jadi
-        // percuma nunggu. Set sudah PASTI kosong kalau destinationRoot
-        // null (lihat pemanggil di scanAndSortToDestination), tapi cek
-        // eksplisit di sini juga -- pertahanan lapis kedua, bukan asumsi
-        // buta thd urutan pemanggil.
-        if (destinationRoot != null && file.absolutePath in latestZipHeldBack) {
-            return CandidateOutcome.Skipped(
-                SkippedFileInfo(
-                    file.name,
-                    "Ditahan di Downloads: ini versi .zip PALING BARU untuk rule \"${matches.first().folderName}\" " +
-                        "(mode folder tujuan kustom). Versi lama dipindah otomatis, versi ini menunggu sampai ada " +
-                        "yang lebih baru lagi."
-                )
-            )
+        // [Fitur baru 2026-08-26; [Batch 1.0.29] tidak lagi dikunci ke tujuan
+        // SAF] Dicek SEBELUM stability-check (delay 1 detik) -- file yg
+        // ditahan TIDAK akan dipindah scan ini apa pun status "sedang
+        // ditulis"-nya, jadi percuma nunggu.
+        if (file.absolutePath in latestZipHeldBack) {
+            return CandidateOutcome.Skipped(SkippedFileInfo(file.name, heldBackReason(matches.first().folderName)))
         }
 
         if (isLikelyStillWriting(file)) {
@@ -1815,6 +1848,11 @@ class FileSorter(
 
     private fun explainNoMatch(file: File, sizeKb: Long, rules: List<Rule>): String =
         explainNoMatchByName(file.name, sizeKb, rules)
+
+    /** Alasan file .zip ditahan di Downloads (dipakai jalur lokal/SAF dan Shizuku). */
+    private fun heldBackReason(ruleFolderName: String): String =
+        "Ditahan di Downloads: ini versi .zip PALING BARU untuk rule \"$ruleFolderName\". " +
+            "Versi lama dipindah otomatis, versi ini menunggu sampai ada yang lebih baru lagi."
 
     /**
      * Uji pattern include+exclude (belum tentu tersimpan sebagai rule) terhadap

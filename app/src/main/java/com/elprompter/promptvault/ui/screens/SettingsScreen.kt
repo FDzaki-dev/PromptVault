@@ -1,6 +1,9 @@
 package com.elprompter.promptvault.ui.screens
 
+import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VpnKey
@@ -44,13 +46,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipboardManager
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
@@ -63,6 +62,7 @@ import com.elprompter.promptvault.ui.MainViewModel
 import com.elprompter.promptvault.update.DownloadState
 import com.elprompter.promptvault.update.GithubAssetDto
 import com.elprompter.promptvault.update.UpdateCheckResult
+import com.elprompter.promptvault.util.RuleConfigFile
 import com.elprompter.promptvault.ui.components.SectionHeader
 import com.elprompter.promptvault.ui.components.ToggleRow
 import com.elprompter.promptvault.ui.components.VaultActionSheet
@@ -86,8 +86,11 @@ fun SettingsScreen(
     onConflictStrategySelected: (ConflictStrategy) -> Unit,
     currentScanConcurrency: Int,
     onScanConcurrencySelected: (Int) -> Unit,
-    onExportRequested: suspend () -> String,
+    // [Batch 1.0.29] Export = file konfigurasi (SAF CreateDocument), bukan teks clipboard; callback
+    // menerima jumlah rule tersimpan (null = gagal). Import file menerima format baru + array JSON lama.
+    onExportRulesToFile: (Uri, (Int?) -> Unit) -> Unit,
     onImportRequested: (String, (Boolean, Int) -> Unit) -> Unit,
+    onImportRulesFromFile: (Uri, (RuleConfigFile.ImportFileOutcome) -> Unit) -> Unit,
     safTreeUri: String?,
     safAccessLost: Boolean,
     onPickSafFolder: () -> Unit,
@@ -126,7 +129,6 @@ fun SettingsScreen(
     onClearGithubToken: () -> Unit,
     onBack: () -> Unit
 ) {
-    var exportedText by remember { mutableStateOf<String?>(null) }
     var importText by remember { mutableStateOf("") }
     // [Fix audit P2 #UI-13, 2026-08-15] Sebelumnya String? polos ("$count rule
     // berhasil diimpor.") -- tidak ada perbedaan visual sukses/kosong/gagal.
@@ -135,11 +137,32 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val uriHandler = LocalUriHandler.current
-    // [Fix audit P2 #UI-12, 2026-08-15] Dipakai tombol "Salin JSON" export --
-    // pola identik dgn tombol "Salin Log" di ActivityLogScreen (Insiden #6).
-    val clipboardManager: ClipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+
+    // [Batch 1.0.29] Backup/export rule = FILE konfigurasi di lokasi pilihan user. Teks panjang di
+    // clipboard tidak selalu tersalin utuh sehingga rule lama ikut hilang saat dipulihkan.
+    val exportRulesLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(RuleConfigFile.MIME_TYPE)
+    ) { uri ->
+        if (uri != null) {
+            onExportRulesToFile(uri) { savedCount ->
+                val message = if (savedCount != null) {
+                    context.getString(R.string.settings_backup_export_success_fmt, savedCount)
+                } else {
+                    context.getString(R.string.settings_backup_export_failed)
+                }
+                scope.launch { snackbarHostState.showSnackbar(message) }
+            }
+        }
+    }
+    val importRulesFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onImportRulesFromFile(uri) { outcome -> importResult = fileImportResultUi(context, outcome) }
+        }
+    }
 
     // [Fitur baru 2026-08-18, "selamatkan uninstall"] Ditampilkan SEGERA
     // setelah user memilih folder tujuan kustom yang TERNYATA sudah pernah
@@ -442,35 +465,10 @@ fun SettingsScreen(
                         description = stringResource(R.string.settings_backup_section_desc)
                     )
                     OutlinedButton(
-                        onClick = { scope.launch { exportedText = onExportRequested() } },
+                        onClick = { exportRulesLauncher.launch(RuleConfigFile.suggestedFileName(System.currentTimeMillis())) },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
                     ) {
-                        Text(stringResource(R.string.settings_backup_show_export))
-                    }
-
-                    exportedText?.let { text ->
-                        OutlinedTextField(
-                            value = text,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.settings_backup_export_field_label)) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        // [Fix audit P2 #UI-12, 2026-08-15] Sebelumnya user harus
-                        // long-press + select manual di field read-only -- rendah
-                        // discoverability utk aksi UTAMA fitur backup. Field
-                        // read-only TETAP ada sbg preview (tidak dihapus).
-                        OutlinedButton(
-                            onClick = {
-                                clipboardManager.setText(AnnotatedString(text))
-                                val copiedMsg = context.getString(R.string.settings_backup_copied_snackbar)
-                                scope.launch { snackbarHostState.showSnackbar(copiedMsg) }
-                            },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                        ) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(" " + stringResource(R.string.settings_backup_copy_json))
-                        }
+                        Text(stringResource(R.string.settings_backup_export_file))
                     }
                 }
             }
@@ -481,6 +479,10 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_import_section_title),
                         description = stringResource(R.string.settings_import_section_desc)
                     )
+                    OutlinedButton(
+                        onClick = { importRulesFileLauncher.launch(arrayOf(RuleConfigFile.ANY_MIME_TYPE)) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
+                    ) { Text(stringResource(R.string.settings_import_pick_file)) }
                     OutlinedTextField(
                         value = importText,
                         onValueChange = { importText = it },
@@ -695,6 +697,24 @@ private sealed class ImportResultUiState(val message: String) {
     class Success(message: String) : ImportResultUiState(message)
     class Warning(message: String) : ImportResultUiState(message)
     class Error(message: String) : ImportResultUiState(message)
+}
+
+/** [Batch 1.0.29] Pesan UI untuk hasil import dari file konfigurasi; rule yang ditolak validasi selalu dilaporkan. */
+private fun fileImportResultUi(context: Context, outcome: RuleConfigFile.ImportFileOutcome): ImportResultUiState = when (outcome) {
+    is RuleConfigFile.ImportFileOutcome.Imported -> when {
+        outcome.importedCount == 0 ->
+            ImportResultUiState.Warning(context.getString(R.string.settings_import_file_none_valid))
+        outcome.skippedInvalid > 0 ->
+            ImportResultUiState.Warning(
+                context.getString(R.string.settings_import_file_partial_fmt, outcome.importedCount, outcome.skippedInvalid)
+            )
+        else -> ImportResultUiState.Success(context.getString(R.string.settings_import_file_success_fmt, outcome.importedCount))
+    }
+    RuleConfigFile.ImportFileOutcome.EmptyFile -> ImportResultUiState.Warning(context.getString(R.string.settings_import_empty))
+    RuleConfigFile.ImportFileOutcome.Invalid -> ImportResultUiState.Error(context.getString(R.string.settings_import_file_invalid))
+    is RuleConfigFile.ImportFileOutcome.UnsupportedVersion ->
+        ImportResultUiState.Error(context.getString(R.string.settings_import_file_unsupported_fmt, outcome.version))
+    RuleConfigFile.ImportFileOutcome.Failed -> ImportResultUiState.Error(context.getString(R.string.settings_import_file_failed))
 }
 
 /**

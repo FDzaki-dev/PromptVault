@@ -124,4 +124,65 @@ class FileSorterPureLogicTest {
         val name = nextAvailableFileName("README") { it in existing }
         assertEquals("README_3", name)
     }
+
+    // ---- selectLatestZipHeldBack ([Batch 1.0.29]: berlaku di semua tujuan, bukan hanya SAF) ----
+
+    private fun zip(name: String, modified: Long, sizeKb: Long = 10) =
+        HoldBackCandidate(path = "/dl/$name", name = name, sizeKb = sizeKb, lastModifiedMillis = modified)
+
+    @Test
+    fun `latest zip of an opt-in rule is held and older ones are released`() {
+        val rules = listOf(Rule(id = "1", folderName = "Arsip", pattern = "*.zip", holdBackLatestZip = true))
+        val held = selectLatestZipHeldBack(
+            listOf(zip("a_v1.zip", 100), zip("a_v3.zip", 300), zip("a_v2.zip", 200)),
+            rules
+        )
+        assertEquals(setOf("/dl/a_v3.zip"), held)
+    }
+
+    @Test
+    fun `single zip of an opt-in rule is still held until a newer one arrives`() {
+        val rules = listOf(Rule(id = "1", folderName = "Arsip", pattern = "*.zip", holdBackLatestZip = true))
+        assertEquals(setOf("/dl/solo.zip"), selectLatestZipHeldBack(listOf(zip("solo.zip", 50)), rules))
+    }
+
+    @Test
+    fun `rule without the toggle never holds anything`() {
+        val rules = listOf(Rule(id = "1", folderName = "Arsip", pattern = "*.zip"))
+        assertTrue(selectLatestZipHeldBack(listOf(zip("a.zip", 100), zip("b.zip", 200)), rules).isEmpty())
+    }
+
+    @Test
+    fun `non zip files and zips without a matching rule are ignored`() {
+        val rules = listOf(Rule(id = "1", folderName = "Arsip", pattern = "proj_*.zip", holdBackLatestZip = true))
+        val held = selectLatestZipHeldBack(
+            listOf(
+                zip("proj_1.zip", 100),
+                zip("lain.zip", 900),
+                HoldBackCandidate("/dl/proj_2.rar", "proj_2.rar", 10, 800)
+            ),
+            rules
+        )
+        assertEquals(setOf("/dl/proj_1.zip"), held)
+    }
+
+    @Test
+    fun `each opt-in rule holds its own latest zip`() {
+        val rules = listOf(
+            Rule(id = "1", folderName = "Alpha", pattern = "alpha_*.zip", holdBackLatestZip = true),
+            Rule(id = "2", folderName = "Beta", pattern = "beta_*.zip", holdBackLatestZip = true)
+        )
+        val held = selectLatestZipHeldBack(
+            listOf(zip("alpha_1.zip", 10), zip("alpha_2.zip", 20), zip("beta_1.zip", 5), zip("beta_2.zip", 6)),
+            rules
+        )
+        assertEquals(setOf("/dl/alpha_2.zip", "/dl/beta_2.zip"), held)
+    }
+
+    @Test
+    fun `zip extension check is case insensitive`() {
+        val rules = listOf(Rule(id = "1", folderName = "Arsip", pattern = "*.zip", holdBackLatestZip = true))
+        val held = selectLatestZipHeldBack(listOf(zip("A.ZIP", 1), zip("B.Zip", 2)), rules)
+        assertEquals(setOf("/dl/B.Zip"), held)
+    }
 }

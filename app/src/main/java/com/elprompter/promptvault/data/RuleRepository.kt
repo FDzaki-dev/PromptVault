@@ -174,6 +174,16 @@ class RuleRepository(private val context: Context) {
         val parseResult = runCatching { json.decodeFromString<List<Rule>>(jsonText) }
         val imported = parseResult.getOrNull()
             ?: return ImportOutcome(parseSuccess = false, importedCount = 0)
+        return importRules(imported)
+    }
+
+    /**
+     * [Batch 1.0.29] Jalur merge by-id yang SAMA dgn [importFromJson], untuk rule yang sudah
+     * ter-decode (file konfigurasi, lihat util/RuleConfigFile). `importedCount` = jumlah rule
+     * valid yang masuk; selisihnya dgn `imported.size` = rule yang ditolak [isValidImportedRule].
+     * Urutan `imported` dipertahankan (urutan = prioritas rule).
+     */
+    suspend fun importRules(imported: List<Rule>): ImportOutcome {
         if (imported.isEmpty()) return ImportOutcome(parseSuccess = true, importedCount = 0)
         val valid = imported.filter { isValidImportedRule(it) }
         if (valid.isEmpty()) return ImportOutcome(parseSuccess = true, importedCount = 0)

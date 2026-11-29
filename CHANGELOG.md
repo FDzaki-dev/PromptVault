@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Penahan .zip terbaru di semua tujuan + export/import rule via file konfigurasi -- Batch 1.0.29 (2026-11-29)
+
+Run laporan ke-32 (Batch 1.0.28, commit c7b6dbf) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0, lint 0 error / 9 isu (9 `GradleDependency`) = persis harapan. Kotlin 2.1.20 + KSP1 terbukti jalan di CI.
+Laporan user atas perbaikan sebelumnya: (1) "tahan versi .zip terbaru" mogok, seluruh zip tetap tersortir setelah app di-reset; (2) export rule berupa teks di clipboard tidak tersalin utuh sehingga rule lama hilang.
+
+- Akar masalah 1 (terbukti dari sumber): `computeLatestZipHeldBack` hanya dipanggil bila `destinationRoot != null` (tujuan SAF) dan jalur Shizuku tidak memanggilnya sama sekali. Setelah "Reset folder" (kembali ke Downloads/PromptVault) atau di mode Shizuku, semua zip dipindah walau toggle rule ON. Fix: dihitung untuk SEMUA tujuan; logika dipisah jadi fungsi pure `selectLatestZipHeldBack` (diuji JVM); hint toggle diperbarui. Rule dengan toggle OFF tidak berubah.
+- Akar masalah 2: export hanya `OutlinedTextField` + salin ke clipboard. Fix: export = file konfigurasi `.json` (SAF `CreateDocument`, ditulis lewat stream, dibaca ulang dan dicocokkan jumlahnya sebelum dinyatakan sukses); import dari file (SAF `OpenDocument`, stream, batas 8 MB). Format baru `util/RuleConfigFile.kt` (penanda `sortify-rules`, `schemaVersion`, `ruleCount`, semua field rule eksplisit termasuk `holdBackLatestZip`); array JSON export lama tetap diterima (file maupun tempel teks). File terpotong = Invalid, tidak ada impor parsial; rule yang ditolak validasi dilaporkan jumlahnya.
+- File non-dokumen (8, kontrak data export berubah): `util/FileSorter.kt`, `util/RuleConfigFile.kt` (baru), `data/RuleRepository.kt` (`importRules`), `ui/MainViewModel.kt`, `ui/screens/SettingsScreen.kt`, `MainActivity.kt`, `res/values/strings.xml`; tes: `RuleConfigFileTest.kt` (baru, 9), `FileSorterPureLogicTest.kt` (+6).
+
+Risiko (NOT VERIFIED): kompilasi (sandbox tanpa SDK; hanya preflight statis 14/14), `decodeFromStream`/`encodeToStream` (opt-in eksperimental, versi 1.8.1), alur picker SAF di device, tulis ulang ke file yang sudah ada (mode `wt`). Rollback: kembalikan 7 file ke Batch 1.0.28.
+Harapan CI: semua exit Gradle 0, 88 tes lulus, lint 0 error / 9 isu, SpotBugs 0, detekt 0, peringatan kompilator 0.
+Status: NOT VERIFIED sampai run CI berikutnya; uji device (reset folder lalu scan, export lalu import file) belum.
+
 ## [TOOLCHAIN] Tahap 8: Kotlin 2.0.21 -> 2.1.20 (+ Compose compiler, serialization, KSP1) -- Batch 1.0.28 (2026-11-29)
 
 Run laporan ke-31 (Batch 1.0.27, commit 401a053) terverifikasi: semua exit Gradle 0, ArchUnit lulus (8 aturan), SpotBugs 0, detekt 0 (typed 0), 73 tes unit lulus, peringatan kompilator 0,

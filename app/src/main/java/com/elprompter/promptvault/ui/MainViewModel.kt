@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.elprompter.promptvault.data.ActivityLogEntry
 import com.elprompter.promptvault.data.ActivityLogRepository
 import com.elprompter.promptvault.data.ConflictStrategy
+import com.elprompter.promptvault.data.LogLevel
 import com.elprompter.promptvault.data.MoveHistoryEntry
 import com.elprompter.promptvault.data.MoveHistoryRepository
 import com.elprompter.promptvault.data.Rule
@@ -24,11 +25,14 @@ import com.elprompter.promptvault.update.UpdateCheckResult
 import com.elprompter.promptvault.update.UpdateRepository
 import com.elprompter.promptvault.util.FileSorter
 import com.elprompter.promptvault.util.PatternPreviewResult
+import com.elprompter.promptvault.util.RuleConfigFile
 import com.elprompter.promptvault.util.SkippedFileInfo
 import com.elprompter.promptvault.util.VaultConfigBackup
 import com.elprompter.promptvault.worker.WorkScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -595,7 +599,76 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         success to failed
     }
 
-    suspend fun exportRulesJson(): String = ruleRepository.exportAsJson()
+    /**
+     * [Batch 1.0.29] Export rule = FILE konfigurasi ([RuleConfigFile]) ke [uri] pilihan user
+     * (SAF `CreateDocument`), bukan teks di clipboard. Setelah ditulis, file dibaca ulang dan
+     * jumlah rule dicocokkan; `onDone(jumlah)` HANYA bila cocok, `onDone(null)` bila gagal
+     * (kegagalan dicatat mentah ke Log Aktivitas).
+     */
+    fun exportRulesToFile(uri: Uri, onDone: (Int?) -> Unit) {
+        viewModelScope.launch {
+            val savedCount: Int? = try {
+                withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    val rules = ruleRepository.getRules()
+                    val envelope = RuleConfigFile.buildEnvelope(rules, currentVersionName(), System.currentTimeMillis())
+                    RuleConfigFile.writeToUri(resolver, uri, envelope)
+                    val check = RuleConfigFile.readFromUri(resolver, uri)
+                    if (check is RuleConfigFile.ParseResult.Success && check.rules.size == rules.size) {
+                        rules.size
+                    } else {
+                        activityLogRepository.add(
+                            LogLevel.ERROR,
+                            "Export rule ke file tidak lolos verifikasi baca-ulang (${rules.size} rule ditulis); file tujuan tidak dianggap valid."
+                        )
+                        null
+                    }
+                }
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                activityLogRepository.add(LogLevel.ERROR, "Export rule ke file gagal: $e")
+                null
+            }
+            onDone(savedCount)
+        }
+    }
+
+    /**
+     * [Batch 1.0.29] Import rule dari FILE konfigurasi di [uri] (SAF `OpenDocument`). Menerima
+     * format baru ([RuleConfigFile.Envelope]) dan array JSON polos export lama. Merge by-id
+     * lewat [RuleRepository.importRules]; rule yang ditolak validasi dihitung di
+     * [RuleConfigFile.ImportFileOutcome.Imported.skippedInvalid], tidak hilang diam-diam.
+     */
+    fun importRulesFromFile(uri: Uri, onDone: (RuleConfigFile.ImportFileOutcome) -> Unit) {
+        viewModelScope.launch {
+            val outcome: RuleConfigFile.ImportFileOutcome = try {
+                withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    when (val parsed = RuleConfigFile.readFromUri(resolver, uri)) {
+                        is RuleConfigFile.ParseResult.Success -> {
+                            if (parsed.rules.isEmpty()) {
+                                RuleConfigFile.ImportFileOutcome.EmptyFile
+                            } else {
+                                val result = ruleRepository.importRules(parsed.rules)
+                                RuleConfigFile.ImportFileOutcome.Imported(
+                                    importedCount = result.importedCount,
+                                    skippedInvalid = parsed.rules.size - result.importedCount
+                                )
+                            }
+                        }
+                        is RuleConfigFile.ParseResult.UnsupportedVersion ->
+                            RuleConfigFile.ImportFileOutcome.UnsupportedVersion(parsed.version)
+                        RuleConfigFile.ParseResult.Invalid -> RuleConfigFile.ImportFileOutcome.Invalid
+                    }
+                }
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                activityLogRepository.add(LogLevel.ERROR, "Import rule dari file gagal: $e")
+                RuleConfigFile.ImportFileOutcome.Failed
+            }
+            onDone(outcome)
+        }
+    }
 
     /**
      * [Fix audit P2 #UI-13, 2026-08-15] `onDone` sekarang `(Boolean, Int) ->
