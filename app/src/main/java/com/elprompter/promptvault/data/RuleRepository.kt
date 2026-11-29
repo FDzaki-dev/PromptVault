@@ -82,8 +82,12 @@ data class RuleRestorePlan(val toAdd: List<Rule>, val skippedExisting: Int, val 
  * sehingga prioritas rule lama tidak bergeser.
  */
 fun planRuleRestore(current: List<Rule>, selected: List<Rule>): RuleRestorePlan {
-    val ids = current.mapTo(HashSet()) { it.id }
-    val signatures = current.mapTo(HashSet()) { ruleSignature(it) }
+    val ids = HashSet<String>()
+    val signatures = HashSet<String>()
+    for (rule in current) {
+        ids.add(rule.id)
+        signatures.add(ruleSignature(rule))
+    }
     val toAdd = mutableListOf<Rule>()
     var existing = 0
     var invalid = 0

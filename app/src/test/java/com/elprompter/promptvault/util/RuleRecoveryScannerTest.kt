@@ -166,6 +166,71 @@ class RuleRecoveryScannerTest {
         assertFalse(RuleRecoveryScanner.isSkippedDirectoryName("PromptVault"))
     }
 
+    @Test
+    fun `file notes list readable files newest first then unreadable ones`() {
+        val result = RuleRecoveryScanner.buildResult(
+            found = listOf(
+                file("lama.json", 10, rule("1", "Foto", "*.jpg")),
+                file("baru.json", 20, rule("2", "Video", "*.mp4"), rule("3", "Musik", "*.mp3"), damaged = true)
+            ),
+            current = emptyList(),
+            filesExamined = 3,
+            unreadableNames = listOf("PromptVault/.promptvault_config_backup.json")
+        )
+        assertEquals(
+            listOf(
+                RuleRecoveryScanner.FileNote("baru.json", 2, true),
+                RuleRecoveryScanner.FileNote("lama.json", 1, false),
+                RuleRecoveryScanner.FileNote("PromptVault/.promptvault_config_backup.json", 0, false)
+            ),
+            result.fileNotes
+        )
+    }
+
+    @Test
+    fun `describe explains totals duplicates and an unreadable backup`() {
+        val same = rule("1", "Foto", "*.jpg")
+        val result = RuleRecoveryScanner.buildResult(
+            found = listOf(
+                file("a.json", 20, same, rule("2", "Video", "*.mp4")),
+                file("b.json", 10, same.copy(id = "9"), rule("3", "Musik", "*.mp3"))
+            ),
+            current = listOf(rule("7", "Arsip", "*.zip")),
+            filesExamined = 4,
+            unreadableNames = listOf(".promptvault_config_backup.json", "lain.json")
+        )
+        val text = RuleRecoveryScanner.describe(result)
+        assertTrue(text.contains("4 file .json diperiksa, 2 berisi rule"))
+        assertTrue(text.contains("Total 4 rule terbaca: 3 ditawarkan, 0 sudah ada di aplikasi, 0 tidak valid, 1 duplikat antar file."))
+        assertTrue(text.contains("- a.json: 2 rule"))
+        assertTrue(text.contains("- b.json: 2 rule"))
+        assertTrue(text.contains("- .promptvault_config_backup.json: tidak ada rule yang terbaca"))
+        assertTrue(text.contains("- 1 file .json lain tidak berisi rule yang terbaca"))
+    }
+
+    @Test
+    fun `describe flags damage and limit and access denied`() {
+        val limited = RuleRecoveryScanner.buildResult(
+            found = listOf(file("a.json", 10, rule("1"), damaged = true)),
+            current = emptyList(),
+            filesExamined = 1,
+            limitReached = true
+        )
+        val text = RuleRecoveryScanner.describe(limited)
+        assertTrue(text.contains("1 rusak atau terpotong"))
+        assertTrue(text.contains("BATAS TERCAPAI"))
+        assertTrue(text.contains("- a.json: 1 rule (rusak, hanya sebagian selamat)"))
+        assertTrue(RuleRecoveryScanner.describe(RuleRecoveryScanner.emptyResult(accessDenied = true)).contains("tidak bisa dibaca"))
+    }
+
+    @Test
+    fun `describe caps the number of detailed files`() {
+        val many = (1..12).map { n -> file("f$n.json", n.toLong(), rule("$n", "Folder$n", "*.x$n")) }
+        val text = RuleRecoveryScanner.describe(RuleRecoveryScanner.buildResult(many, emptyList(), filesExamined = 12))
+        assertEquals(10, text.lines().size)
+        assertTrue(text.contains("- 4 file lain berisi rule (tidak dirinci)"))
+    }
+
     private fun touch(root: File, path: String) {
         val target = File(root, path)
         target.parentFile?.mkdirs()

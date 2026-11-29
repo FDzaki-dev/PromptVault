@@ -3,6 +3,22 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [DIAGNOSTIK] Rincian pemindaian rule di Log Aktivitas + 5 temuan SpotBugs run 35 -- Batch 1.0.32 (2026-11-29)
+
+Run laporan ke-35 (Batch 1.0.31, commit 9eb18b1) terverifikasi: semua exit Gradle 0, lint 9 isu (0 error; 9 `GradleDependency`), detekt 0 (typed 0), ArchUnit lulus (8 aturan), 125 tes lulus, peringatan kompilator 0. SpotBugs 5 temuan (di bawah).
+
+Laporan user: folder di Documents ada 19, tetapi pemindaian hanya menemukan 13 rule. Analisis dari dua tangkapan layar dan sumber (isi file `.json` di perangkat TIDAK tersedia, jadi penyebab pasti belum terbukti): jumlah folder BUKAN jumlah rule. Pemindai hanya membaca definisi rule di dalam file `.json`, tidak menurunkan rule dari nama folder. Dari tangkapan layar: `logs` bukan folder rule; 10 dari 13 rule punya folder bernama sama; 3 rule (Boomly, Lagfix, Laporan) belum punya folder; 8 folder tidak punya rule (Adshield, AudioEnhancerPro, AudioPlayer, FloatingApps, GalleryCleaner, PromptVault, TXT Vault, VideoResizer). Rule SONIX memakai pattern `AudioPlayer*.zip` dan rule Snaply `GalleryCleaner*zip`, jadi folder lama kemungkinan nama sebelum rule diganti nama (dugaan).
+
+Celah yang terbukti dari kode: (a) file `.json` yang tidak terbaca sama sekali (mis. `.promptvault_config_backup.json` terpotong; batas yang sudah tercatat di 1.0.31) dibuang diam-diam, tidak dihitung dan tidak terlihat; (b) hasil hanya menampilkan jumlah kandidat, tanpa rincian per file; (c) cadangan otomatis ditimpa tiap daftar rule berubah (hapus lalu tulis, tanpa pembanding), jadi cadangan hanya mencerminkan rule SAAT INI. (c) dicatat saja, tidak diubah.
+
+- `util/RuleRecoveryScanner.kt`: `FileNote` dan `ScanResult.fileNotes` (default kosong), `buildResult(..., unreadableNames)` (default kosong), file yang tidak terbaca kini dicatat, fungsi pure `describe(result)`.
+- `ui/MainViewModel.kt`: tiap pemindaian menulis `describe(result)` ke Log Aktivitas (INFO, best-effort; gagal menulis tidak mengganggu status pemindaian). Isinya: file diperiksa, rule terbaca per file, ditawarkan/sudah ada/tidak valid/duplikat, file rusak atau tidak terbaca, batas tercapai.
+- SpotBugs run 35 (5 temuan dari kode Batch 1.0.31): `mapTo(HashSet())` x4 (`RuleRepository.planRuleRestore`, `RuleRecoveryScanner.buildResult`) diganti loop eksplisit; `when (c)` di `RuleJsonSalvage` diberi `else -> Unit`. Perilaku tidak berubah.
+- Tidak diubah: penyaringan/dedupe, `restoreMissingRules`, UI dialog, cadangan otomatis, batas pemindaian.
+
+Tes +4 (harapan 129). Status: NOT VERIFIED sampai run CI berikutnya dan uji device (Cari rule di Documents, lalu buka Log Aktivitas). Rollback: 4 file ke Batch 1.0.31.
+File (4 non-dokumen + 1 tes): `data/RuleRepository.kt`, `util/RuleJsonSalvage.kt`, `util/RuleRecoveryScanner.kt`, `ui/MainViewModel.kt`, `RuleRecoveryScannerTest.kt`.
+
 ## [FITUR] Pindai Documents dan pulihkan rule yang belum ada (tanpa menimpa) -- Batch 1.0.31 (2026-11-29)
 
 Permintaan user: setelah reset data atau uninstall, file rule yang masih ada di folder Documents (sebagian JSON-nya rusak) harus dipindai, lalu aplikasi menampilkan opsi memulihkan rule yang belum tersimpan di aplikasi, BUKAN menimpa dengan yang baru.

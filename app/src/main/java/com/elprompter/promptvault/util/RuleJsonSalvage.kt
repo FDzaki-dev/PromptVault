@@ -72,6 +72,7 @@ object RuleJsonSalvage {
                             capture = null
                         }
                     }
+                    else -> Unit
                 }
             }
             if ((capture?.length ?: 0) > MAX_OBJECT_CHARS) {

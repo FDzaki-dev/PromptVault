@@ -63,6 +63,12 @@ object RuleRecoveryScanner {
         val conflictFolder: String?
     )
 
+    /**
+     * [Batch 1.0.32] Rincian satu file .json yang diperiksa, untuk Log Aktivitas ([describe]).
+     * [ruleCount] 0 = tidak ada rule yang terbaca (bukan file rule, atau rusak total).
+     */
+    data class FileNote(val name: String, val ruleCount: Int, val damaged: Boolean)
+
     data class ScanResult(
         val candidates: List<Candidate>,
         val filesExamined: Int,
@@ -71,7 +77,8 @@ object RuleRecoveryScanner {
         val alreadyPresent: Int,
         val invalidSkipped: Int,
         val limitReached: Boolean,
-        val accessDenied: Boolean
+        val accessDenied: Boolean,
+        val fileNotes: List<FileNote> = emptyList()
     )
 
     /** Hasil [collectJsonFiles]. */
@@ -102,12 +109,17 @@ object RuleRecoveryScanner {
         found: List<FoundFile>,
         current: List<Rule>,
         filesExamined: Int,
-        limitReached: Boolean = false
+        limitReached: Boolean = false,
+        unreadableNames: List<String> = emptyList()
     ): ScanResult {
-        val currentIds = current.mapTo(HashSet()) { it.id }
-        val currentSignatures = current.mapTo(HashSet()) { ruleSignature(it) }
+        val currentIds = HashSet<String>()
+        val currentSignatures = HashSet<String>()
         val folderByPattern = HashMap<String, String>()
-        for (rule in current) folderByPattern.putIfAbsent(rulePatternKey(rule), rule.folderName)
+        for (rule in current) {
+            currentIds.add(rule.id)
+            currentSignatures.add(ruleSignature(rule))
+            folderByPattern.putIfAbsent(rulePatternKey(rule), rule.folderName)
+        }
 
         val seenIds = HashSet<String>()
         val offeredSignatures = HashSet<String>()
@@ -136,8 +148,53 @@ object RuleRecoveryScanner {
             alreadyPresent = present,
             invalidSkipped = invalid,
             limitReached = limitReached,
-            accessDenied = false
+            accessDenied = false,
+            fileNotes = found.sortedByDescending { it.modifiedMillis }.map { FileNote(it.name, it.rules.size, it.damaged) } +
+                unreadableNames.map { FileNote(it, 0, false) }
         )
+    }
+
+    /** Batas baris rincian di [describe] supaya satu entri Log Aktivitas tetap ringkas. */
+    private const val MAX_DESCRIBED_FILES = 8
+    private const val MAX_DESCRIBED_UNREADABLE = 5
+
+    /** Nama file .json yang tidak terbaca dirinci hanya bila mengandung salah satu petunjuk ini (file .json lain cukup dihitung). */
+    private val RELEVANT_NAME_HINTS = listOf("rule", "sortify", "promptvault", "backup", "config")
+
+    /**
+     * [Batch 1.0.32] Pure (diuji JVM). Ringkasan satu pemindaian untuk Log Aktivitas, supaya "kenapa
+     * hanya N rule yang ditemukan?" bisa dijawab tanpa menebak: berapa file diperiksa, berapa rule
+     * terbaca per file, berapa yang sudah ada/tidak valid/duplikat, file yang rusak atau tidak
+     * terbaca (mis. cadangan yang terpotong), dan apakah batas pemindaian tercapai.
+     */
+    fun describe(result: ScanResult): String {
+        if (result.accessDenied) {
+            return "Pemindaian rule: folder tidak bisa dibaca (izin akses semua file belum diberikan atau folder tidak valid)."
+        }
+        val withRules = result.fileNotes.filter { it.ruleCount > 0 }
+        val unreadable = result.fileNotes.filter { it.ruleCount == 0 }
+        val rulesRead = withRules.sumOf { it.ruleCount }
+        val duplicates = (rulesRead - result.candidates.size - result.alreadyPresent - result.invalidSkipped).coerceAtLeast(0)
+        val head = StringBuilder("Pemindaian rule: ${result.filesExamined} file .json diperiksa, ${withRules.size} berisi rule")
+        if (result.damagedFiles > 0) head.append(" (${result.damagedFiles} rusak atau terpotong)")
+        head.append(
+            ". Total $rulesRead rule terbaca: ${result.candidates.size} ditawarkan, ${result.alreadyPresent} sudah ada di aplikasi, " +
+                "${result.invalidSkipped} tidak valid, $duplicates duplikat antar file."
+        )
+        if (result.limitReached) head.append(" BATAS TERCAPAI: sebagian file tidak diperiksa.")
+        val lines = mutableListOf(head.toString())
+        for (note in withRules.take(MAX_DESCRIBED_FILES)) {
+            lines.add("- ${note.name}: ${note.ruleCount} rule" + if (note.damaged) " (rusak, hanya sebagian selamat)" else "")
+        }
+        if (withRules.size > MAX_DESCRIBED_FILES) {
+            lines.add("- ${withRules.size - MAX_DESCRIBED_FILES} file lain berisi rule (tidak dirinci)")
+        }
+        val relevant = unreadable.filter { note -> RELEVANT_NAME_HINTS.any { hint -> note.name.contains(hint, ignoreCase = true) } }
+        val listed = relevant.take(MAX_DESCRIBED_UNREADABLE)
+        for (note in listed) lines.add("- ${note.name}: tidak ada rule yang terbaca (rusak total atau bukan file rule)")
+        val rest = unreadable.size - listed.size
+        if (rest > 0) lines.add("- $rest file .json lain tidak berisi rule yang terbaca")
+        return lines.joinToString("\n")
     }
 
     /**
@@ -189,12 +246,14 @@ object RuleRecoveryScanner {
             .sortedByDescending { it.lastModified() }
         val toRead = eligible.take(MAX_JSON_FILES)
         val found = ArrayList<FoundFile>()
+        val unreadable = ArrayList<String>()
         for (file in toRead) {
             currentCoroutineContext().ensureActive()
             val displayName = file.relativeTo(root).path
-            readFile(resolver, file.toUri(), displayName, file.lastModified())?.let { found.add(it) }
+            val read = readFile(resolver, file.toUri(), displayName, file.lastModified())
+            if (read != null) found.add(read) else unreadable.add(displayName)
         }
-        buildResult(found, current, toRead.size, collected.limitReached || eligible.size > toRead.size)
+        buildResult(found, current, toRead.size, collected.limitReached || eligible.size > toRead.size, unreadable)
     }
 
     private class DocEntry(val doc: DocumentFile, val name: String, val modifiedMillis: Long)
@@ -228,11 +287,13 @@ object RuleRecoveryScanner {
         val sorted = entries.sortedByDescending { it.modifiedMillis }
         val toRead = sorted.take(MAX_JSON_FILES)
         val found = ArrayList<FoundFile>()
+        val unreadable = ArrayList<String>()
         for (entry in toRead) {
             currentCoroutineContext().ensureActive()
-            readFile(context.contentResolver, entry.doc.uri, entry.name, entry.modifiedMillis)?.let { found.add(it) }
+            val read = readFile(context.contentResolver, entry.doc.uri, entry.name, entry.modifiedMillis)
+            if (read != null) found.add(read) else unreadable.add(entry.name)
         }
-        buildResult(found, current, toRead.size, limit || sorted.size > toRead.size)
+        buildResult(found, current, toRead.size, limit || sorted.size > toRead.size, unreadable)
     }
 
     /** `null` = file tidak berisi rule yang bisa dibaca (atau gagal dibaca; satu file buruk tidak menghentikan pemindaian). */
