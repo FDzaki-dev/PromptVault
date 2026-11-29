@@ -1,5 +1,6 @@
 package com.elprompter.promptvault.data
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,5 +67,63 @@ class RuleRepositoryPureLogicTest {
     @Test
     fun `null size bounds are accepted`() {
         assertTrue(isValidImportedRule(validRule(minSizeKb = null, maxSizeKb = null)))
+    }
+
+    // --- [Batch 1.0.31] Pemulihan rule tanpa menimpa ---
+
+    private fun r(id: String, folder: String = "Arsip", pattern: String = "*.zip") =
+        Rule(id = id, folderName = folder, pattern = pattern)
+
+    @Test
+    fun `pattern key ignores case spacing and order`() {
+        assertEquals(rulePatternKey(r("1", pattern = "*.JPG, *.png")), rulePatternKey(r("2", pattern = " *.png,*.jpg ")))
+    }
+
+    @Test
+    fun `signature combines normalized folder and pattern`() {
+        assertEquals(ruleSignature(r("1", "Foto", "*.jpg")), ruleSignature(r("2", " FOTO ", "*.JPG")))
+        assertFalse(ruleSignature(r("1", "Foto", "*.jpg")) == ruleSignature(r("1", "Video", "*.jpg")))
+    }
+
+    @Test
+    fun `restore plan adds only missing rules in order and below existing ones`() {
+        val plan = planRuleRestore(
+            current = listOf(r("1", "Foto", "*.jpg")),
+            selected = listOf(r("2", "Video", "*.mp4"), r("3", "Dokumen", "*.pdf"))
+        )
+        assertEquals(listOf("2", "3"), plan.toAdd.map { it.id })
+        assertEquals(0, plan.skippedExisting)
+        assertEquals(0, plan.skippedInvalid)
+    }
+
+    @Test
+    fun `restore plan never replaces an existing rule with the same id`() {
+        val plan = planRuleRestore(
+            current = listOf(r("1", "Foto", "*.jpg")),
+            selected = listOf(r("1", "FotoLama", "*.png"))
+        )
+        assertTrue(plan.toAdd.isEmpty())
+        assertEquals(1, plan.skippedExisting)
+    }
+
+    @Test
+    fun `restore plan skips a rule with the same folder and pattern under another id`() {
+        val plan = planRuleRestore(
+            current = listOf(r("1", "Foto", "*.jpg")),
+            selected = listOf(r("9", "foto", "*.JPG"))
+        )
+        assertTrue(plan.toAdd.isEmpty())
+        assertEquals(1, plan.skippedExisting)
+    }
+
+    @Test
+    fun `restore plan counts invalid rules and adds duplicates in the selection once`() {
+        val plan = planRuleRestore(
+            current = emptyList(),
+            selected = listOf(r("1", "../x", "*.a"), r("2", "Ok", "*.b"), r("2", "Ok", "*.b"), r("3", "Ok", "*.b"))
+        )
+        assertEquals(listOf("2"), plan.toAdd.map { it.id })
+        assertEquals(1, plan.skippedInvalid)
+        assertEquals(2, plan.skippedExisting)
     }
 }

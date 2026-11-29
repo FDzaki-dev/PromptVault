@@ -3,6 +3,8 @@ package com.elprompter.promptvault.util
 import com.elprompter.promptvault.data.Rule
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -142,5 +144,43 @@ class RuleConfigFileTest {
     fun `suggested file name is a json file with sortify prefix`() {
         val name = RuleConfigFile.suggestedFileName(0L)
         assertTrue(name.matches(Regex("sortify_rules_\\d{8}_\\d{4}\\.json")))
+    }
+
+    // --- [Batch 1.0.31] Mode lenient untuk pemindai pemulihan ---
+
+    private val oneRuleArrayText = "[" + "\u007B" + "\"id\":\"a\",\"folderName\":\"A\",\"pattern\":\"*.a\"" + "\u007D" + "]"
+
+    @Test
+    fun `lenient reads a backup snapshot object holding a rules array`() {
+        val root = buildJsonObject {
+            put("schemaVersion", JsonPrimitive(1))
+            put("rules", Json.parseToJsonElement(oneRuleArrayText))
+        }
+        val parsed = RuleConfigFile.parseElement(root, lenient = true)
+        assertTrue(parsed is RuleConfigFile.ParseResult.Success)
+        assertEquals(listOf("a"), (parsed as RuleConfigFile.ParseResult.Success).rules.map { it.id })
+        assertEquals(RuleConfigFile.ParseResult.Invalid, RuleConfigFile.parseElement(root))
+    }
+
+    @Test
+    fun `lenient reads a vault config backup with rules as nested json text`() {
+        val root = buildJsonObject {
+            put("schemaVersion", JsonPrimitive(1))
+            put("rulesJson", JsonPrimitive(oneRuleArrayText))
+        }
+        val parsed = RuleConfigFile.parseElement(root, lenient = true)
+        assertTrue(parsed is RuleConfigFile.ParseResult.Success)
+        assertEquals(listOf("a"), (parsed as RuleConfigFile.ParseResult.Success).rules.map { it.id })
+        assertEquals(RuleConfigFile.ParseResult.Invalid, RuleConfigFile.parseElement(root))
+    }
+
+    @Test
+    fun `lenient still rejects unrelated objects and keeps proper envelopes working`() {
+        val unrelated = buildJsonObject { put("foo", JsonPrimitive(1)) }
+        assertEquals(RuleConfigFile.ParseResult.Invalid, RuleConfigFile.parseElement(unrelated, lenient = true))
+        val envelope = Json.parseToJsonElement(encode(sampleRules))
+        val parsed = RuleConfigFile.parseElement(envelope, lenient = true)
+        assertTrue(parsed is RuleConfigFile.ParseResult.Success)
+        assertEquals(2, (parsed as RuleConfigFile.ParseResult.Success).rules.size)
     }
 }

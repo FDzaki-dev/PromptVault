@@ -3,6 +3,21 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FITUR] Pindai Documents dan pulihkan rule yang belum ada (tanpa menimpa) -- Batch 1.0.31 (2026-11-29)
+
+Permintaan user: setelah reset data atau uninstall, file rule yang masih ada di folder Documents (sebagian JSON-nya rusak) harus dipindai, lalu aplikasi menampilkan opsi memulihkan rule yang belum tersimpan di aplikasi, BUKAN menimpa dengan yang baru.
+
+- `util/RuleRecoveryScanner.kt` (baru): menelusuri Documents (maks 3 tingkat, 100 file `.json` terbaru, file <= 1 MB, folder `logs` dilewati) atau folder pilihan user lewat SAF. Tiap file dibaca lewat `RuleConfigFile.readFromUri(lenient = true)`, jadi file rusak/terpotong tetap diselamatkan per rule (Batch 1.0.30). Pemindaian hanya membaca.
+- Penyaringan: rule yang SUDAH ada di aplikasi (id sama, atau folder+pattern sama walau id berbeda) tidak ditawarkan sama sekali. Bila id sama muncul di beberapa file, versi di file terbaru yang dipakai; salinan identik ditawarkan sekali; rule tidak valid dihitung dan dibuang. Pattern sama dengan rule yang ada tetapi folder berbeda ditandai konflik dan tidak dicentang otomatis.
+- `RuleRepository.restoreMissingRules` + fungsi pure `planRuleRestore`/`ruleSignature`: menambah HANYA rule yang belum ada, dalam satu transaksi DataStore, diletakkan di bawah daftar (prioritas rule lama tidak bergeser). Sengaja BUKAN `importRules` (merge by-id yang menimpa).
+- `RuleConfigFile`: mode `lenient` (default mati, impor biasa tidak berubah) membaca snapshot cadangan (`rules`) dan cadangan vault (`rulesJson`).
+- UI Kelola Rule: pindai otomatis sekali saat app dibuka (hanya membaca) memunculkan banner "N rule ditemukan"; tombol "Cari rule di Documents" dan "Pilih folder lain" untuk pindai manual; dialog dengan kotak centang, "Pilih semua", asal file/tanggal, penanda file rusak, dan konfirmasi hasil. Tanpa izin akses semua file di Android 11+, pesan jelas muncul dan folder bisa dipilih lewat SAF.
+- File non-dokumen (8, kontrak data pemulihan rule dan parse lenient berubah): `util/RuleRecoveryScanner.kt` (baru), `ui/components/RuleRecoveryUi.kt` (baru), `util/RuleConfigFile.kt`, `data/RuleRepository.kt`, `ui/MainViewModel.kt`, `ui/screens/RuleListScreen.kt`, `MainActivity.kt`, `res/values/strings.xml`; tes: `RuleRecoveryScannerTest.kt` (baru, 16), `RuleRepositoryPureLogicTest.kt` (+6), `RuleConfigFileTest.kt` (+3).
+
+Batas: `.promptvault_config_backup.json` yang file-nya sendiri terpotong tetap tidak terbaca; rule setelah titik putus tidak ada datanya. File di luar Documents hanya terjangkau lewat Pilih folder lain.
+Risiko (NOT VERIFIED): kompilasi (sandbox tanpa SDK; hanya preflight statis 14/14 dan simulasi penelusuran folder), izin akses semua file, pindai SAF, perilaku di device. Rollback: kembalikan 8 file ke Batch 1.0.30.
+Harapan CI: semua exit Gradle 0, 124 tes lulus (99 + 25 baru), lint 0 error / 9 isu, SpotBugs 0, detekt 0, peringatan kompilator 0.
+
 ## [FIX] Deteksi dan pemulihan rule dari JSON rusak/terpotong -- Batch 1.0.30 (2026-11-29)
 
 Permintaan user: app harus bisa mendeteksi dan memulihkan rule yang sebenarnya ada tetapi tidak muncul karena teks JSON tidak sempurna atau terpotong.

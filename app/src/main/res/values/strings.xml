@@ -73,6 +73,29 @@
     <string name="rule_list_delete_title">Hapus rule?</string>
     <string name="rule_list_delete_message">Rule \"%1$s\" (%2$s) akan dihapus. Tindakan ini tidak bisa dibatalkan.</string>
     <string name="rule_list_deleted_snackbar">Rule \"%1$s\" dihapus</string>
+    <string name="recovery_scan_button">Cari rule di Documents</string>
+    <string name="recovery_pick_folder">Pilih folder lain</string>
+    <string name="recovery_scanning">Memindai folder</string>
+    <string name="recovery_banner_fmt">%1$d rule ditemukan di file penyimpanan dan belum ada di aplikasi.</string>
+    <string name="recovery_banner_review">Tinjau dan pulihkan</string>
+    <string name="recovery_banner_dismiss">Abaikan</string>
+    <string name="recovery_dialog_title">Pulihkan rule</string>
+    <string name="recovery_dialog_intro">Rule di bawah ada di file penyimpanan tetapi belum tersimpan di aplikasi. Memulihkan hanya MENAMBAH rule yang kamu centang. Rule yang sudah ada tidak diubah atau ditimpa, dan rule yang dipulihkan diletakkan di bawah daftar.</string>
+    <string name="recovery_select_all">Pilih semua</string>
+    <string name="recovery_confirm_fmt">Pulihkan %1$d rule</string>
+    <string name="recovery_close">Tutup</string>
+    <string name="recovery_source_fmt">Dari: %1$s (%2$s)</string>
+    <string name="recovery_source_damaged_fmt">Dari: %1$s (%2$s), file rusak dan hanya sebagian yang selamat</string>
+    <string name="recovery_conflict_fmt">Pattern yang sama sudah dipakai rule folder \"%1$s\". Tidak dicentang otomatis.</string>
+    <string name="recovery_damaged_note_fmt">%1$d file rusak atau terpotong. Hanya rule yang masih utuh yang bisa dipulihkan.</string>
+    <string name="recovery_limit_note">Pemindaian dibatasi (100 file terbaru, 3 tingkat folder), jadi sebagian file mungkin tidak diperiksa.</string>
+    <string name="recovery_none_fmt">Tidak ada rule yang perlu dipulihkan. %1$d file diperiksa, %2$d rule di dalamnya sudah ada di aplikasi.</string>
+    <string name="recovery_none_files_fmt">Tidak ada file rule ditemukan. %1$d file .json diperiksa.</string>
+    <string name="recovery_access_denied">Folder tidak bisa dibaca karena izin akses semua file belum diberikan. Berikan izinnya, atau pilih folder lewat tombol Pilih folder lain.</string>
+    <string name="recovery_failed">Pemindaian gagal. Detailnya ada di Log Aktivitas.</string>
+    <string name="recovery_restored_fmt">%1$d rule dipulihkan.</string>
+    <string name="recovery_restored_partial_fmt">%1$d rule dipulihkan, %2$d dilewati (sudah ada atau tidak valid).</string>
+    <string name="recovery_restore_failed">Pemulihan gagal. Detailnya ada di Log Aktivitas.</string>
 
     <!-- RuleCard.kt -->
     <string name="rule_card_priority_label">PRIORITAS #%1$d</string>

@@ -1,10 +1,14 @@
 package com.elprompter.promptvault.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +23,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -27,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.elprompter.promptvault.ui.components.EmptyState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,9 +43,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.Rule
+import com.elprompter.promptvault.data.RuleRestorePlan
 import com.elprompter.promptvault.ui.MainViewModel
 import com.elprompter.promptvault.ui.components.VaultActionSheet
 import com.elprompter.promptvault.ui.components.RuleCard
+import com.elprompter.promptvault.ui.components.RuleRecoveryBanner
+import com.elprompter.promptvault.ui.components.RuleRecoveryDialog
 import com.elprompter.promptvault.ui.components.VaultTopBar
 import kotlinx.coroutines.launch
 
@@ -56,9 +65,20 @@ fun RuleListScreen(
     onAddRule: () -> Unit,
     ruleSaveFeedback: MainViewModel.RuleSaveFeedback?,
     onRuleSaveFeedbackConsumed: () -> Unit,
+    recovery: MainViewModel.RuleRecoveryState,
+    onScanRecoveryDocuments: () -> Unit,
+    onScanRecoveryTree: (Uri) -> Unit,
+    onDismissRecoveryBanner: () -> Unit,
+    onRestoreRecovered: (Set<String>, (RuleRestorePlan?) -> Unit) -> Unit,
     onBack: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var showRecoveryDialog by remember { mutableStateOf(false) }
+    // [Batch 1.0.31] Mulai dari eventId saat layar dibuka: hanya pemindaian manual BARU yang memicu dialog atau pesan.
+    var handledRecoveryEventId by remember { mutableLongStateOf(recovery.manualEventId) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) onScanRecoveryTree(uri)
+    }
     var pendingDelete by remember { mutableStateOf<Rule?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -78,6 +98,24 @@ fun RuleListScreen(
         val feedback = ruleSaveFeedback ?: return@LaunchedEffect
         onRuleSaveFeedbackConsumed()
         snackbarHostState.showSnackbar(context.getString(R.string.rule_list_saved_snackbar, feedback.folderName))
+    }
+
+    LaunchedEffect(recovery.manualEventId) {
+        if (recovery.manualEventId == handledRecoveryEventId) return@LaunchedEffect
+        handledRecoveryEventId = recovery.manualEventId
+        val result = recovery.result
+        val message: String? = when {
+            recovery.scanFailed -> context.getString(R.string.recovery_failed)
+            result == null -> null
+            result.accessDenied -> context.getString(R.string.recovery_access_denied)
+            result.candidates.isNotEmpty() -> {
+                showRecoveryDialog = true
+                null
+            }
+            result.filesWithRules == 0 -> context.getString(R.string.recovery_none_files_fmt, result.filesExamined)
+            else -> context.getString(R.string.recovery_none_fmt, result.filesExamined, result.alreadyPresent)
+        }
+        if (message != null) snackbarHostState.showSnackbar(message)
     }
 
     val filtered = remember(rules, query) {
@@ -110,6 +148,23 @@ fun RuleListScreen(
                 stringResource(R.string.rule_list_priority_hint),
                 style = MaterialTheme.typography.bodySmall
             )
+            val offeredCount = recovery.result?.candidates?.size ?: 0
+            if (offeredCount > 0 && !recovery.bannerDismissed) {
+                RuleRecoveryBanner(
+                    count = offeredCount,
+                    onReview = { showRecoveryDialog = true },
+                    onDismiss = onDismissRecoveryBanner,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onScanRecoveryDocuments, enabled = !recovery.scanning) {
+                    Text(stringResource(if (recovery.scanning) R.string.recovery_scanning else R.string.recovery_scan_button))
+                }
+                TextButton(onClick = { folderPicker.launch(null) }, enabled = !recovery.scanning) {
+                    Text(stringResource(R.string.recovery_pick_folder))
+                }
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -169,6 +224,30 @@ fun RuleListScreen(
                 }
             }
         }
+    }
+
+    val recoveryResult = recovery.result
+    if (showRecoveryDialog && recoveryResult != null && recoveryResult.candidates.isNotEmpty()) {
+        RuleRecoveryDialog(
+            result = recoveryResult,
+            onRestore = { ids ->
+                showRecoveryDialog = false
+                onRestoreRecovered(ids) { plan ->
+                    val message = when {
+                        plan == null -> context.getString(R.string.recovery_restore_failed)
+                        plan.skippedExisting + plan.skippedInvalid == 0 ->
+                            context.getString(R.string.recovery_restored_fmt, plan.toAdd.size)
+                        else -> context.getString(
+                            R.string.recovery_restored_partial_fmt,
+                            plan.toAdd.size,
+                            plan.skippedExisting + plan.skippedInvalid
+                        )
+                    }
+                    scope.launch { snackbarHostState.showSnackbar(message) }
+                }
+            },
+            onDismiss = { showRecoveryDialog = false }
+        )
     }
 
     pendingDelete?.let { rule ->

@@ -15,6 +15,7 @@ import com.elprompter.promptvault.data.MoveHistoryEntry
 import com.elprompter.promptvault.data.MoveHistoryRepository
 import com.elprompter.promptvault.data.Rule
 import com.elprompter.promptvault.data.RuleRepository
+import com.elprompter.promptvault.data.RuleRestorePlan
 import com.elprompter.promptvault.data.SaveRuleCheck
 import com.elprompter.promptvault.data.SettingsRepository
 import com.elprompter.promptvault.data.ThemeStyleOption
@@ -26,6 +27,7 @@ import com.elprompter.promptvault.update.UpdateRepository
 import com.elprompter.promptvault.util.FileSorter
 import com.elprompter.promptvault.util.PatternPreviewResult
 import com.elprompter.promptvault.util.RuleConfigFile
+import com.elprompter.promptvault.util.RuleRecoveryScanner
 import com.elprompter.promptvault.util.SkippedFileInfo
 import com.elprompter.promptvault.util.VaultConfigBackup
 import com.elprompter.promptvault.worker.WorkScheduler
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -691,6 +694,97 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    /**
+     * [Batch 1.0.31] Status pemulihan rule dari file di penyimpanan (folder Documents atau folder
+     * pilihan user). [result] = null berarti belum pernah dipindai. [manualEventId] naik HANYA
+     * saat pemindaian manual selesai (pola eventId seperti [ScanFeedback]) sehingga layar tahu
+     * kapan harus menampilkan hasilnya. [bannerDismissed] menyembunyikan banner sampai pemindaian
+     * manual berikutnya atau sampai app dibuka ulang.
+     */
+    data class RuleRecoveryState(
+        val scanning: Boolean = false,
+        val result: RuleRecoveryScanner.ScanResult? = null,
+        val scanFailed: Boolean = false,
+        val bannerDismissed: Boolean = false,
+        val manualEventId: Long = 0L
+    )
+
+    private val _ruleRecovery = MutableStateFlow(RuleRecoveryState())
+    val ruleRecovery: StateFlow<RuleRecoveryState> = _ruleRecovery.asStateFlow()
+
+    /** Pindai folder Documents (butuh izin akses semua file di Android 11+; tanpa izin hasilnya `accessDenied`). */
+    fun scanRuleRecoveryFromDocuments() {
+        viewModelScope.launch { runRuleRecoveryScan(manual = true) { app -> scanDocumentsForRecovery(app) } }
+    }
+
+    /** Pindai folder pilihan user (SAF), untuk lokasi ekspor di luar Documents atau saat izin akses semua file tidak ada. */
+    fun scanRuleRecoveryFromTree(treeUri: Uri) {
+        viewModelScope.launch {
+            runRuleRecoveryScan(manual = true) { app ->
+                RuleRecoveryScanner.scanTree(app, treeUri, ruleRepository.getRules())
+            }
+        }
+    }
+
+    fun dismissRuleRecoveryBanner() {
+        _ruleRecovery.update { it.copy(bannerDismissed = true) }
+    }
+
+    private suspend fun scanDocumentsForRecovery(app: Application): RuleRecoveryScanner.ScanResult =
+        RuleRecoveryScanner.scanDocuments(app.contentResolver, ruleRepository.getRules())
+
+    private suspend fun runRuleRecoveryScan(
+        manual: Boolean,
+        source: suspend (Application) -> RuleRecoveryScanner.ScanResult
+    ) {
+        _ruleRecovery.update { it.copy(scanning = true) }
+        val result = try {
+            source(getApplication<Application>())
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            activityLogRepository.add(LogLevel.ERROR, "Pemindaian rule di penyimpanan gagal: $e")
+            null
+        }
+        _ruleRecovery.update { state ->
+            state.copy(
+                scanning = false,
+                result = result ?: state.result,
+                scanFailed = result == null,
+                bannerDismissed = if (manual) false else state.bannerDismissed,
+                manualEventId = if (manual) System.currentTimeMillis() else state.manualEventId
+            )
+        }
+    }
+
+    /**
+     * [Batch 1.0.31] Tambahkan rule pilihan user ([selectedIds] = id rule kandidat) lewat
+     * [RuleRepository.restoreMissingRules]: rule yang sudah ada TIDAK ditimpa. Rule yang dipilih
+     * dikeluarkan dari daftar tawaran; `onDone(null)` bila gagal (dicatat mentah ke Log Aktivitas).
+     */
+    fun restoreRecoveredRules(selectedIds: Set<String>, onDone: (RuleRestorePlan?) -> Unit) {
+        viewModelScope.launch {
+            val plan: RuleRestorePlan? = try {
+                val chosen = _ruleRecovery.value.result?.candidates.orEmpty().filter { it.rule.id in selectedIds }
+                val outcome = withContext(Dispatchers.IO) { ruleRepository.restoreMissingRules(chosen.map { it.rule }) }
+                activityLogRepository.add(
+                    LogLevel.INFO,
+                    "Pemulihan rule dari file di penyimpanan: ${outcome.toAdd.size} rule ditambahkan tanpa menimpa rule yang ada, " +
+                        "${outcome.skippedExisting} sudah ada, ${outcome.skippedInvalid} tidak valid."
+                )
+                _ruleRecovery.update { state ->
+                    val remaining = state.result?.candidates.orEmpty().filter { it.rule.id !in selectedIds }
+                    state.copy(result = state.result?.copy(candidates = remaining))
+                }
+                outcome
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                activityLogRepository.add(LogLevel.ERROR, "Pemulihan rule dari file di penyimpanan gagal: $e")
+                null
+            }
+            onDone(plan)
+        }
+    }
+
     suspend fun findAllOverlaps() = ruleRepository.findAllOverlaps()
 
     /** Uji pattern include+exclude langsung terhadap isi Downloads saat ini (belum tersimpan sebagai rule). */
@@ -765,6 +859,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 currentCoroutineContext().ensureActive()
                 activityLogRepository.add(LogLevel.ERROR, "Pemeriksaan teks rule tersimpan gagal: $e")
             }
+            // [Batch 1.0.31] Setelah pemeriksaan di atas (rule tersimpan sudah dipulihkan semaksimal mungkin):
+            // cari rule di Documents yang belum ada di aplikasi. Hanya membaca; hasilnya jadi banner di Kelola Rule.
+            runRuleRecoveryScan(manual = false) { app -> scanDocumentsForRecovery(app) }
         }
     }
 }

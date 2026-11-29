@@ -120,10 +120,25 @@ object RuleConfigFile {
         return parseElement(root)
     }
 
-    fun parseElement(root: JsonElement): ParseResult = when (root) {
+    /**
+     * [lenient] (Batch 1.0.31, dipakai pemindai pemulihan) = objek yang BUKAN amplop konfigurasi
+     * tetap diperiksa untuk cadangan versi lain: snapshot cadangan (kunci `rules` berupa array)
+     * dan cadangan konfigurasi vault (kunci `rulesJson` berupa teks JSON). Default false: perilaku
+     * impor biasa tidak berubah.
+     */
+    fun parseElement(root: JsonElement, lenient: Boolean = false): ParseResult = when (root) {
         is JsonArray -> resultFor(root, isLegacyArray = true)
-        is JsonObject -> parseEnvelope(root)
+        is JsonObject -> if (lenient) parseObjectLenient(root) else parseEnvelope(root)
         else -> ParseResult.Invalid
+    }
+
+    private fun parseObjectLenient(root: JsonObject): ParseResult {
+        val strict = parseEnvelope(root)
+        if (strict !is ParseResult.Invalid) return strict
+        val rulesArray = root["rules"] as? JsonArray
+        if (rulesArray != null) return resultFor(rulesArray, isLegacyArray = false)
+        val embedded = (root["rulesJson"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return if (embedded != null) parseText(embedded) else ParseResult.Invalid
     }
 
     /** Hasil penyelamatan -> [ParseResult]; `Invalid` bila tidak ada satu pun rule utuh. */
@@ -173,9 +188,10 @@ object RuleConfigFile {
     /**
      * Baca & parse file di [uri] lewat stream, maksimal [MAX_FILE_BYTES]. File terlalu besar
      * atau bukan konfigurasi rule = [ParseResult.Invalid]; kegagalan I/O dilempar mentah.
+     * [lenient]: lihat [parseElement].
      */
     @OptIn(ExperimentalSerializationApi::class)
-    suspend fun readFromUri(resolver: ContentResolver, uri: Uri): ParseResult = withContext(Dispatchers.IO) {
+    suspend fun readFromUri(resolver: ContentResolver, uri: Uri, lenient: Boolean = false): ParseResult = withContext(Dispatchers.IO) {
         // Panjang tidak dilaporkan semua provider: gagal baca panjang BUKAN alasan menolak file
         // (batas ukuran tetap dijaga LimitedInputStream di bawah).
         val declared = runCatching { resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
@@ -191,7 +207,7 @@ object RuleConfigFile {
         } catch (e: LimitExceededException) {
             return@withContext ParseResult.Invalid
         }
-        parseElement(root)
+        parseElement(root, lenient)
     }
 
     private fun salvageFromUri(resolver: ContentResolver, uri: Uri): ParseResult {

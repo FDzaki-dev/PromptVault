@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.Locale
 
 /**
  * Hasil pengecekan sebelum menyimpan rule baru/edit.
@@ -46,6 +47,58 @@ fun isValidImportedRule(rule: Rule): Boolean {
     if (max != null && max < 0) return false
     if (min != null && max != null && min > max) return false
     return true
+}
+
+/**
+ * [Batch 1.0.31] Kunci pattern yang dinormalisasi: tiap pola dipangkas dan dijadikan huruf kecil,
+ * urutan diabaikan, sehingga "*.JPG, *.png" sama dengan "*.png,*.jpg". Pure (diuji JVM).
+ */
+fun rulePatternKey(rule: Rule): String =
+    rule.pattern.split(',')
+        .map { it.trim().lowercase(Locale.ROOT) }
+        .filter { it.isNotEmpty() }
+        .sorted()
+        .joinToString(",")
+
+/**
+ * [Batch 1.0.31] Identitas isi rule = nama folder + pattern (dinormalisasi). Dipakai untuk menilai
+ * apakah sebuah rule dari file di penyimpanan SUDAH ada di aplikasi walau id-nya berbeda (rule
+ * dibuat ulang manual setelah reset data).
+ */
+fun ruleSignature(rule: Rule): String =
+    rule.folderName.trim().lowercase(Locale.ROOT) + "|" + rulePatternKey(rule)
+
+/**
+ * [Batch 1.0.31] Rencana pemulihan rule: [toAdd] = rule baru yang boleh ditambahkan (urutan
+ * dipertahankan), [skippedExisting] = sudah ada di aplikasi (id sama ATAU folder+pattern sama),
+ * [skippedInvalid] = ditolak [isValidImportedRule].
+ */
+data class RuleRestorePlan(val toAdd: List<Rule>, val skippedExisting: Int, val skippedInvalid: Int)
+
+/**
+ * [Batch 1.0.31] Pure (diuji JVM). Rule yang sudah ada di [current] TIDAK PERNAH diubah atau
+ * ditimpa: rule dengan id sama atau isi (folder+pattern) sama dilewati, bukan di-merge. Yang
+ * ditambahkan hanya rule yang belum ada, dan nanti diletakkan DI BAWAH rule yang sudah ada
+ * sehingga prioritas rule lama tidak bergeser.
+ */
+fun planRuleRestore(current: List<Rule>, selected: List<Rule>): RuleRestorePlan {
+    val ids = current.mapTo(HashSet()) { it.id }
+    val signatures = current.mapTo(HashSet()) { ruleSignature(it) }
+    val toAdd = mutableListOf<Rule>()
+    var existing = 0
+    var invalid = 0
+    for (rule in selected) {
+        if (!isValidImportedRule(rule)) {
+            invalid++
+        } else if (rule.id in ids || ruleSignature(rule) in signatures) {
+            existing++
+        } else {
+            toAdd.add(rule)
+            ids.add(rule.id)
+            signatures.add(ruleSignature(rule))
+        }
+    }
+    return RuleRestorePlan(toAdd, existing, invalid)
 }
 
 class RuleRepository(private val context: Context) {
@@ -229,5 +282,25 @@ class RuleRepository(private val context: Context) {
         valid.forEach { current[it.id] = it }
         persist(current.values.toList())
         return ImportOutcome(parseSuccess = true, importedCount = valid.size)
+    }
+
+    /**
+     * [Batch 1.0.31] Tambahkan HANYA rule yang belum ada (lihat [planRuleRestore]); rule yang sudah
+     * tersimpan tidak diubah. Baca-putuskan-tulis dilakukan di dalam satu transaksi DataStore
+     * supaya perubahan lain di antara pemindaian dan pemulihan tidak tertimpa. Bila teks
+     * tersimpan rusak, salinan mentahnya dicadangkan lebih dulu (kunci yang sama dengan [persist]).
+     */
+    suspend fun restoreMissingRules(selected: List<Rule>): RuleRestorePlan {
+        var plan = RuleRestorePlan(emptyList(), 0, 0)
+        context.promptVaultDataStore.edit { prefs ->
+            val raw = prefs[key] ?: "[]"
+            val current = decodeStoredRules(raw)
+            plan = planRuleRestore(current, selected)
+            if (plan.toAdd.isNotEmpty()) {
+                if (isStoredTextDamaged(raw)) prefs[damagedBackupKey] = raw
+                prefs[key] = json.encodeToString(current + plan.toAdd)
+            }
+        }
+        return plan
     }
 }

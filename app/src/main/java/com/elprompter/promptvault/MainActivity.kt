@@ -366,6 +366,7 @@ private fun PromptVaultRoot(
                 overlapIds = viewModel.findAllOverlaps().keys.map { it.id }.toSet()
             }
             val ruleSaveFeedback by viewModel.ruleSaveFeedback.collectAsStateWithLifecycle()
+            val ruleRecovery by viewModel.ruleRecovery.collectAsStateWithLifecycle()
             RuleListScreen(
                 rules = rules,
                 overlappingRuleIds = overlapIds,
@@ -377,6 +378,11 @@ private fun PromptVaultRoot(
                 onAddRule = { navController.navigate(Routes.addEditRule(null)) },
                 ruleSaveFeedback = ruleSaveFeedback,
                 onRuleSaveFeedbackConsumed = { viewModel.consumeRuleSaveFeedback() },
+                recovery = ruleRecovery,
+                onScanRecoveryDocuments = { viewModel.scanRuleRecoveryFromDocuments() },
+                onScanRecoveryTree = { uri -> viewModel.scanRuleRecoveryFromTree(uri) },
+                onDismissRecoveryBanner = { viewModel.dismissRuleRecoveryBanner() },
+                onRestoreRecovered = { ids, onDone -> viewModel.restoreRecoveredRules(ids, onDone) },
                 onBack = { navController.popBackStack() }
             )
         }
