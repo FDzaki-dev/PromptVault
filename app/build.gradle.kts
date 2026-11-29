@@ -145,13 +145,17 @@ dependencies {
     // Dipakai hanya lewat installSplashScreen() + Theme.SplashScreen (themes.xml). Rollback: 1.0.1.
     implementation("androidx.core:core-splashscreen:1.2.0")
 
-    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    // [Batch 1.0.21, toolchain tahap 2b cluster 7, DIGABUNG] compose-bom 2024.06.00 -> 2025.02.00 (Compose 1.6.8 -> 1.7.8, material3 1.2.1 -> 1.3.1;
+    // BOM terakhir di jalur Compose 1.7.x) + navigation-compose 2.7.7 -> 2.8.9 (rilis 2.8.x terakhir). Satu batch karena navigation-compose 2.8.x
+    // mensyaratkan Compose runtime/ui/animation >= 1.7.0: dinaikkan sendirian ia menyeret Compose inti ke 1.7 sementara BOM menahan 1.6.8 (versi campuran).
+    // Compose 1.8+ dan navigation 2.9+ ditunda (belum terbukti terbaca Kotlin 2.0.21). Rollback: BOM 2024.06.00 DAN navigation-compose 2.7.7 sekaligus.
+    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("androidx.navigation:navigation-compose:2.8.9")
 
     // [Batch 1.0.19, toolchain tahap 2b cluster 5] datastore-preferences 1.1.1 -> 1.1.7 (20 Mei 2025; rilis 1.1.x terakhir, dependensi kompilasi tetap kotlin-stdlib 1.8.22).
     // 1.2+ ditunda: 1.2.0-alpha01 menaikkan kotlin-stdlib ke 2.1.10 dan 1.2.0 dilaporkan regresi dukungan 16 KB page size. Rollback: 1.1.1.

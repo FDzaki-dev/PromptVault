@@ -3,6 +3,26 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 2b cluster 7: navigation-compose 2.7.7 -> 2.8.9 + Compose BOM 2024.06.00 -> 2025.02.00 (digabung) -- Batch 1.0.21 (2026-11-29)
+
+Run laporan ke-24 (Batch 1.0.20, core-splashscreen 1.2.0, commit e3f980e) terverifikasi: semua exit Gradle 0, lint 15 isu (0 error; entri splashscreen hilang), SpotBugs 0, detekt 0 (typed 0),
+ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 1 (baseline). Cluster 7 dipilih user: navigation-compose.
+
+- Temuan sebelum edit: navigation-compose 2.8.x mensyaratkan Compose runtime, runtime-saveable, ui, animation >= 1.7.0 (dibaca dari mirror AndroidX, commit 29 Agu 2024, cabang `androidx-main`, BUKAN tag
+  rilis 2.8.9; serialization-core 1.6.3 = versi json proyek), sedangkan BOM 2024.06.00 menahan Compose 1.6.8. Naik sendirian = Compose inti campuran. Karena itu navigation dan BOM DIGABUNG (disetujui user).
+- `app/build.gradle.kts`: `compose-bom` 2024.06.00 -> 2025.02.00 (pemetaan resmi: Compose 1.7.8, material3 1.3.1) dan `navigation-compose` 2.7.7 -> 2.8.9. Kode Kotlin tidak diubah.
+- Hasil baca kode: `NavHost` (`enterTransition`/`exitTransition`, `navArgument` + route string) dan `ModalBottomSheet` (`VaultActionSheet`) memakai API yang masih ada. 4x `animateItemPlacement()`
+  (ActivityLogScreen 2x, SkippedFilesScreen, RuleListScreen) deprecated di Compose 1.7: peringatan kompilator naik, perilaku sama; sengaja TIDAK diganti ke `animateItem()` (animasi fade ikut berubah).
+- Tidak disentuh: AGP, Gradle, Kotlin, KSP, library lain, `compileSdk`, `targetSdk`, `minSdk`, workflow, manifest, signing, versi, `enableStrongSkippingMode`.
+
+Risiko (NOT VERIFIED): dependensi tepat navigation-compose 2.8.9 (Maven Google tak terjangkau dari sandbox); kompilasi/tes nyata; catatan rilis menyebut masalah lint "Obsolete custom lint check" (AGP 8.4+) pada aturan
+lint baru navigation 2.8.x dengan perbaikan tercatat di 2.8.4 (teks terpotong, tidak dibaca utuh); `kotlinx-serialization-core` transitif bisa naik di atas json 1.6.3; tampilan di device (ModalBottomSheet,
+transisi NavHost, 4 gaya tema, material3 1.3). Rollback: BOM 2024.06.00 dan navigation-compose 2.7.7 sekaligus.
+Harapan CI: `build.yml` hijau, semua exit Gradle laporan 0, lint 0 error (15 isu), peringatan kompilator naik dari 1 jadi sekitar 5 (4x `animateItemPlacement` deprecated), 73 tes lulus.
+Status: NOT VERIFIED sampai run CI berikutnya dan uji device.
+
+File (1 non-dokumen): `app/build.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 2b cluster 6: core-splashscreen 1.0.1 -> 1.2.0 -- Batch 1.0.20 (2026-11-29)
 
 Run laporan ke-23 (Batch 1.0.19, datastore-preferences 1.1.7, commit d97f881) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0),
