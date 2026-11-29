@@ -24,7 +24,9 @@ android {
     namespace = "com.elprompter.promptvault"
     // [Batch 1.0.12, toolchain tahap 2] compileSdk 34 -> 35 (didukung AGP 8.7.3). targetSdk TETAP 34 (perilaku runtime tidak berubah).
     // Rollback: kembalikan ke 34 (dan `android-34` di config/spotbugs/spotbugs.gradle.kts).
-    compileSdk = 35
+    // [Batch 1.0.23, toolchain tahap 5] compileSdk 35 -> 36 (min AGP 8.9.1; dipakai AGP 8.10.1). targetSdk TETAP 35 (perilaku runtime tidak berubah).
+    // Rollback: kembalikan ke 35 (dan `android-35` di config/spotbugs/spotbugs.gradle.kts, AGP 8.7.3, Gradle 8.9).
+    compileSdk = 36
 
     // [GOVERNANCE 2026-08-27] Versi WAJIB 100% otomatis dari GitHub, TIDAK
     // BOLEH ada bump manual lagi -- lihat rule pinned di PROJECT_STATE.md.

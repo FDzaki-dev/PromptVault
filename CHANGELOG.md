@@ -3,6 +3,28 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 5: AGP 8.7.3 -> 8.10.1 + Gradle 8.9 -> 8.11.1 + compileSdk 35 -> 36 -- Batch 1.0.23 (2026-11-29)
+
+Run laporan ke-26 (Batch 1.0.22, commit dfbd342) terverifikasi: semua exit Gradle 0, lint 13 isu (0 error: 12 `GradleDependency` + `OldTargetApi`), SpotBugs 0, detekt 0 (typed 0),
+ArchUnit lulus (8 aturan), 73 tes unit lulus, peringatan kompilator 0. Permintaan user: "mulai dari AGP + compileSdk 36".
+
+- Temuan sebelum edit (dokumentasi resmi developer.android.com): API 36.0 butuh AGP >= 8.9.1; catatan rilis AGP 8.9 masih menyebut maks API 35, AGP 8.10 menyatakan maks API 36. AGP 8.9 dan 8.10 sama-sama
+  butuh Gradle >= 8.11.1 dan JDK 17; AGP 8.11+ butuh Gradle 8.13. Dipilih AGP 8.10.1 (rilis 8.10 terakhir) + Gradle 8.11.1.
+- `build.gradle.kts` (root): AGP 8.7.3 -> 8.10.1. `app/build.gradle.kts`: `compileSdk` 35 -> 36 (targetSdk TETAP 35, minSdk 26).
+- `build.yml` + `android-artifact.yml`: bootstrap wrapper `--gradle-version 8.9` -> `8.11.1` (URL diagnostik ikut).
+- `config/spotbugs/spotbugs.gradle.kts`: classpath bantu `platforms/android-35/android.jar` -> `android-36` (jar tak ada = dilewati tanpa error).
+- Kode Kotlin/XML, library, Kotlin, KSP, detekt, Compose, manifest, signing tidak diubah.
+
+Risiko (NOT VERIFIED): kompilasi/build penuh belum jalan (sandbox tanpa Gradle/SDK/Maven). Kotlin 2.0.21 resmi diuji sampai Gradle 8.8 (8.7-8.10 didukung) dan AGP 8.5 (kotlinlang.org); Gradle 8.11.1 dan AGP 8.10.1
+di luar tabel itu (dokumen: bisa muncul peringatan deprecasi / fitur baru tak jalan). Gradle 8.9 + AGP 8.7.3 sudah di luar tabel dan lolos CI, tetapi lompatan ini belum terbukti. Gradle 8.11.1 tak terhindarkan untuk
+compileSdk 36 di jalur AGP 8.x. Kompatibilitas detekt 1.23.8 dan KSP 2.0.21-1.0.28 dengan AGP 8.10.1/Gradle 8.11.1 tidak diperiksa dari sumber. Cache Gradle Actions dingin (kunci hash berubah): bila "was not found in
+any of the following sources", lihat PROJECT_STATE (`build.yml` punya retry otomatis, `android-artifact.yml` tidak). Lint AGP 8.10 bisa menambah temuan baru. Platform `android-36` harus ada di runner (AGP mengunduh bila tak ada).
+Harapan CI: semua exit Gradle 0, lint 0 error (13 isu +/- temuan baru bawaan lint 8.10), peringatan kompilator 0, 73 tes lulus.
+Rollback: AGP 8.7.3, Gradle 8.9, compileSdk 35, `android-35` (5 file di bawah).
+Status: NOT VERIFIED sampai run CI berikutnya; uji device ditunda.
+
+File (5 non-dokumen, batas maks): `build.gradle.kts`, `app/build.gradle.kts`, `config/spotbugs/spotbugs.gradle.kts`, `.github/workflows/build.yml`, `.github/workflows/android-artifact.yml`.
+
 ## [FIX] Triase run 25: 3 temuan kode + 2 lint orientasi + 1 deprecated build -- Batch 1.0.22 (2026-11-29)
 
 Run laporan ke-25 (Batch 1.0.21, Compose BOM 2025.02.00 + navigation-compose 2.8.9, commit b5cf431) terverifikasi: semua exit Gradle 0, lint 16 isu (0 error, 16 warning), SpotBugs 0, detekt 0 (typed 0),
