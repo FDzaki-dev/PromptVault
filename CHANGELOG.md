@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TEMA] Efek sumur/cekung realistis di semua tema -- Batch 1.0.33 (2026-11-29)
+
+Permintaan user: kedalaman sumur/cekung realistis ala Neumorphism, berlaku di SEMUA tema, tidak membebani GPU, dan bukan pencahayaan murahan yang menyatu dengan latar. Sebelumnya `recessed` hanya gradien fill terbalik (Neumorphism) atau fill lebih gelap tanpa cahaya (3 tema lain); di fill sangat gelap (`SurfaceContainerLowest` 0xFF090A0C, AMOLED) itu nyaris tak terbaca.
+
+- Teknik: cahaya dari kiri-atas. Tepi atas dan kiri = bayangan dalam yang meluruh (3 titik gradien, seperti penumbra); tepi bawah dan kanan = rim terang bibir sumur; alas menerang pelan ke kanan-bawah (kecil, supaya sumur tetap lebih gelap dari kartu sekitarnya). Kontras datang dari arah cahaya + rim, bukan dari fill yang digelapkan, jadi tetap terbaca di fill hampir hitam.
+- GPU: 5 `drawRect` bergradien kecil (alas + 4 pita tepi) lewat `drawWithCache`; TANPA blur, RenderEffect, shadow layer, offscreen layer, atau animasi; brush dihitung hanya saat ukuran berubah. Di Neumorphism recessed justru 2 layer gradien fill penuh dibuang (overdraw turun).
+- Semua tema: `TactileSurface` `recessed=true` (track SegmentedControl, track switch OFF, grabber pill sheet, tombol Scan saat ditekan) di Neumorphism/Material3/Cupertino/Glass. Kekuatan per tema di `InsetWellTokens`: Neumorphism terdalam (10dp), Glass 8dp, Material3 6dp, Cupertino terhalus 4dp. Kedalaman dibatasi 42% sisi terpendek (grabber 4dp tetap proporsional).
+- Neumorphism recessed tidak lagi memakai border platinum default (penanda timbul); border eksplisit pemanggil tetap dihormati. Permukaan timbul (`recessed=false`) TIDAK berubah di semua tema.
+- `util`/data/logika tidak disentuh. File (3 non-dokumen + 1 tes): `ui/theme/InsetWellTokens.kt` (baru), `ui/components/InsetWell.kt` (baru), `ui/components/TactileSurface.kt`, `InsetWellTokensTest.kt` (baru, 6 tes).
+
+Verifikasi: token + tes dikompilasi dan dijalankan dengan kotlinc nyata (6/6 lulus). Kode Compose (`InsetWell.kt`, `TactileSurface.kt`) NOT VERIFIED: tidak bisa dikompilasi di sandbox (tanpa pustaka Compose); hanya preflight statis. Tampilan di device belum dilihat: kekuatan bayangan/rim di fill 0xFF090A0C perlu dinilai langsung; mudah disetel lewat angka di `InsetWellTokens`.
+Rollback: 3 file ke Batch 1.0.32 (hapus 2 file baru + tesnya, kembalikan `TactileSurface.kt`).
+
 ## [DIAGNOSTIK] Rincian pemindaian rule di Log Aktivitas + 5 temuan SpotBugs run 35 -- Batch 1.0.32 (2026-11-29)
 
 Run laporan ke-35 (Batch 1.0.31, commit 9eb18b1) terverifikasi: semua exit Gradle 0, lint 9 isu (0 error; 9 `GradleDependency`), detekt 0 (typed 0), ArchUnit lulus (8 aturan), 125 tes lulus, peringatan kompilator 0. SpotBugs 5 temuan (di bawah).

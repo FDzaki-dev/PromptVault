@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.data.ThemeStyleOption
 import com.elprompter.promptvault.ui.theme.CupertinoTokens
 import com.elprompter.promptvault.ui.theme.GlassTokens
+import com.elprompter.promptvault.ui.theme.InsetWellTokens
 import com.elprompter.promptvault.ui.theme.Material3Tokens
 import com.elprompter.promptvault.ui.theme.NeumorphTokens
 import com.elprompter.promptvault.ui.theme.TactileTokens
@@ -67,6 +68,13 @@ import com.elprompter.promptvault.ui.theme.VaultTheme
  *   lebih gelap) yang membawa kesan cekung; fill lebih transparan & TANPA
  *   sheen menguatkan kesan itu di gaya glass. Di gaya Neumorphism, arah
  *   shadow dibalik (lihat di atas) alih-alih transparansi.
+ *   [Batch 1.0.33] SEMUA gaya (Neumorphism/Material3/Cupertino/Glass) kini
+ *   menggambar sumur realistis di belakang konten saat `recessed=true`:
+ *   bayangan dalam arah cahaya kiri-atas + rim terang kanan-bawah + alas
+ *   menerang pelan ([insetWell], kekuatan per gaya di [InsetWellTokens]) --
+ *   menggantikan gradien fill terbalik Neumorphism yang menyatu dgn latar.
+ *   Neumorphism `recessed` tidak lagi memakai border platinum (itu penanda
+ *   timbul); border eksplisit pemanggil tetap dihormati.
  */
 @Composable
 fun TactileSurface(
@@ -97,6 +105,15 @@ fun TactileSurface(
     val style = VaultTheme.style
     val effectiveElevation = if (recessed) 0.dp else elevation
 
+    // [Batch 1.0.33] Konten saat `recessed=true` di SEMUA gaya: lapisan sumur di belakang `content()`.
+    // `propagateMinConstraints = true` WAJIB (pola sama dgn neumorphContent/glassContent di bawah).
+    val recessedContent: @Composable () -> Unit = {
+        Box(propagateMinConstraints = true) {
+            Box(modifier = Modifier.matchParentSize().insetWell(InsetWellTokens.profile(style)))
+            content()
+        }
+    }
+
     if (style == ThemeStyleOption.NEUMORPHISM) {
         // [v8.28.0 -- FIX REGRESI NYATA dari v8.27.0, ditemukan user via
         // screenshot: tab "Tampilan" hilang total + kartu kosong blank di
@@ -123,22 +140,27 @@ fun TactileSurface(
         // Fill gradient tint (poin 2, TIDAK diubah) TETAP jadi sumber
         // utama kesan "timbul/cekung" -- itu 100% aman krn cuma di DALAM
         // `content()`, tidak pernah menyentuh struktur node di luar Surface.
-        val highlightBrush = if (recessed) NeumorphTokens.fillShadeBrush() else NeumorphTokens.fillHighlightBrush()
-        val shadeBrush = if (recessed) NeumorphTokens.fillHighlightBrush() else NeumorphTokens.fillShadeBrush()
+        val highlightBrush = NeumorphTokens.fillHighlightBrush()
+        val shadeBrush = NeumorphTokens.fillShadeBrush()
 
         val neumorphContent: @Composable () -> Unit = {
-            // `propagateMinConstraints = true` WAJIB -- pola sama persis
-            // fix regresi centering yang sudah didokumentasikan di cabang
-            // Glass di bawah, dicegah terulang di sini dari awal.
-            Box(propagateMinConstraints = true) {
-                Box(modifier = Modifier.matchParentSize().background(highlightBrush))
-                Box(modifier = Modifier.matchParentSize().background(shadeBrush))
-                content()
+            if (recessed) {
+                recessedContent()
+            } else {
+                // `propagateMinConstraints = true` WAJIB -- pola sama persis
+                // fix regresi centering yang sudah didokumentasikan di cabang
+                // Glass di bawah, dicegah terulang di sini dari awal.
+                Box(propagateMinConstraints = true) {
+                    Box(modifier = Modifier.matchParentSize().background(highlightBrush))
+                    Box(modifier = Modifier.matchParentSize().background(shadeBrush))
+                    content()
+                }
             }
         }
 
         val neumorphElevation = if (recessed) 0.dp else NeumorphTokens.ShadowElevation
-        val neumorphBorder = border ?: BorderStroke(NeumorphTokens.BorderWidth, NeumorphTokens.borderBrush())
+        // [Batch 1.0.33] recessed: tanpa border platinum default (penanda timbul); bibir sumur digambar [insetWell].
+        val neumorphBorder = border ?: if (recessed) null else BorderStroke(NeumorphTokens.BorderWidth, NeumorphTokens.borderBrush())
         // [v8.30.0] Stacked Cards Effect -- `drawBehind` ditempel LANGSUNG
         // ke `modifier` yang SAMA dipakai `Surface` di bawah (BUKAN `Box`
         // pembungkus baru, lihat javadoc lengkap alasan di
@@ -230,7 +252,7 @@ fun TactileSurface(
                 tonalElevation = effectiveElevation,
                 shadowElevation = effectiveElevation,
                 interactionSource = interactionSource,
-                content = content
+                content = if (recessed) recessedContent else content
             )
         } else {
             Surface(
@@ -240,7 +262,7 @@ fun TactileSurface(
                 border = material3Border,
                 tonalElevation = effectiveElevation,
                 shadowElevation = effectiveElevation,
-                content = content
+                content = if (recessed) recessedContent else content
             )
         }
         return
@@ -274,7 +296,7 @@ fun TactileSurface(
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
                 interactionSource = interactionSource,
-                content = content
+                content = if (recessed) recessedContent else content
             )
         } else {
             Surface(
@@ -284,7 +306,7 @@ fun TactileSurface(
                 border = cupertinoBorder,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
-                content = content
+                content = if (recessed) recessedContent else content
             )
         }
         return
@@ -296,7 +318,7 @@ fun TactileSurface(
 
     val glassContent: @Composable () -> Unit = {
         if (recessed) {
-            content()
+            recessedContent()
         } else {
             // [Fix regresi centering, 2026-08-23] `propagateMinConstraints = true`
             // WAJIB -- tanpa ini, min-constraint (mis. fillMaxWidth/fillMaxSize
