@@ -1,9 +1,56 @@
-# Riwayat PROJECT_STATE (digest ringkas, diarsipkan di Batch 1.0.7)
+# Riwayat PROJECT_STATE (digest ringkas; diarsipkan di Batch 1.0.7, diperbarui di Batch 1.0.36)
 
-> Arsip, BUKAN state aktif. Isi lama `PROJECT_STATE.md` (154 KB, 2152 baris, per Batch 1.0.6) diringkas ke sini; teks lengkapnya ada di
-> riwayat Git (commit Batch 1.0.6 dan sebelumnya) dan `CHANGELOG.md`. Urutan descending (terbaru di atas). Aturan yang masih berlaku
-> sudah dipindah ke `PROJECT_STATE.md`; baca file ini hanya bila butuh akar masalah suatu insiden lama.
+> Arsip, BUKAN state aktif. Isi lama `PROJECT_STATE.md` (154 KB, 2152 baris, per Batch 1.0.6; 29,8 KB per Batch 1.0.35) diringkas ke sini; teks lengkapnya ada di
+> riwayat Git (commit Batch 1.0.6 dan 1.0.35) dan `CHANGELOG.md`. Urutan descending (terbaru di atas). Aturan yang masih berlaku
+> sudah dipindah ke `PROJECT_STATE.md`; baca file ini hanya bila butuh akar masalah suatu insiden lama atau asal-usul suatu pin toolchain.
 > Era sebelum 2026-08-27 (versi manual `v8.x`): lihat `PROJECT_STATE_ARCHIVE.md` di folder ini.
+
+## 2026-11-30 -- Dipindah dari PROJECT_STATE saat restrukturisasi Batch 1.0.36 (per batch: `CHANGELOG.md`; rollback per pin: komentar `Rollback:` di file gradle)
+### Tangga toolchain (rencana 2026-11-28: bertahap, satu variabel risiko per batch, risiko tinggi; semua SELESAI)
+| Tahap | Perubahan | Batch | Bukti CI |
+|---|---|---|---|
+| 1 | AGP 8.5.2 -> 8.7.3 (Gradle 8.9 tetap) | 1.0.11 | run 14 |
+| 2 | compileSdk 34 -> 35 + `android-35` di skrip SpotBugs (targetSdk tetap 34) | 1.0.12 | run 15 |
+| 2b-1 | lifecycle 2.8.4 -> 2.8.7 | 1.0.13 | run 16 |
+| 2b-2 | activity-compose 1.9.1 -> 1.9.3 | 1.0.14 | run 17 |
+| 3 | Kotlin 1.9.24 -> 2.0.21 + plugin Compose compiler, KSP 2.0.21-1.0.28, detekt 1.23.8, strong skipping dimatikan | 1.0.15 | run 18 |
+| 4 | targetSdk 34 -> 35 | 1.0.16 | run 19 |
+| 2b-3 | work-runtime-ktx 2.9.1 -> 2.10.0 | 1.0.17 | run 21 (PROJECT_STATE lama sempat menulis run 22 di satu tempat; CHANGELOG 1.0.18 menyebut run 21) |
+| 2b-4 | core-ktx 1.13.1 -> 1.15.0 + retry resolve plugin di `build.yml` | 1.0.18 | run 22 |
+| 2b-5 | datastore-preferences 1.1.1 -> 1.1.7 | 1.0.19 | run 23 |
+| 2b-6 | core-splashscreen 1.0.1 -> 1.2.0 | 1.0.20 | run 24 |
+| 2b-7 | navigation-compose 2.7.7 -> 2.8.9 DIGABUNG Compose BOM 2024.06.00 -> 2025.02.00 (dipilih user 2026-11-29; tak bisa dipisah: navigation 2.8.x menyeret Compose >= 1.7.0) | 1.0.21 | run 25 |
+| - | perbaikan temuan run 25: strong skipping lewat `featureFlags`, `animateItem(fadeInSpec = null, fadeOutSpec = null)` | 1.0.22 | tak ada laporan terpisah; kodenya ikut terbangun di run 27 dan sesudahnya |
+| 5 | AGP 8.7.3 -> 8.10.1 + Gradle 8.9 -> 8.11.1 + compileSdk 35 -> 36 (digabung atas permintaan user 2026-11-29: compileSdk 36 butuh AGP >= 8.9.1 yang butuh Gradle 8.11.1); targetSdk tetap 35 | 1.0.23 | run 27 |
+| - | triase run 27: 6 Locale deprecated, 10 UseKtx, 1 ObsoleteSdkInt (`@SuppressLint`) | 1.0.24 | run 28 |
+| 2b-8 | Room 2.6.1 -> 2.8.5 (codegen Java lewat `room.generateKotlin=false`) | 1.0.25 | run 29 |
+| 6 | Gradle 8.11.1 -> 8.14.8 + targetSdk 35 -> 36 | 1.0.26 | run 30 |
+| 7 | kotlinx-serialization-json 1.6.3 -> 1.8.1 | 1.0.27 | run 31 |
+| 8 | Kotlin 2.0.21 -> 2.1.20 + plugin Compose/serialization + KSP1 2.1.20-1.0.32 (dipilih user 2026-11-29) | 1.0.28 | run 32 |
+
+Alasan penundaan yang tercatat saat itu: core-ktx 1.16 beralih ke anotasi nullness JSpecify (strict default di Kotlin 2.1+), 1.17+ butuh Kotlin 2.0 language level; datastore 1.2.0-alpha01 menaikkan kotlin-stdlib ke 2.1.10 dan 1.2.0 dilaporkan regresi dukungan 16 KB page size; work 2.10.1+/2.11+ belum terbukti dependensi/metadata Kotlinnya. Compose 1.8+/navigation 2.9+ ditunda karena belum terbukti terbaca Kotlin 2.0.21 (kini Kotlin proyek 2.1.20). Kotlin 2.1.21 menuntut KSP seri 2.0.x = KSP2 (variabel lain, sengaja tidak dipakai). Strong skipping: default aktif sejak Kotlin 2.0.20; dimatikan agar rekomposisi sama dengan compiler 1.5.14; `enableStrongSkippingMode = false` (deprecated sejak 2.0.20) dipakai Batch 1.0.15-1.0.21 dan lolos CI run 18-25.
+
+### Riwayat verifikasi CI (laporan `android-artifact.yml` kecuali dinyatakan lain)
+- Run 35 (commit 9eb18b1, Batch 1.0.31): semua exit 0, ArchUnit 8 aturan, detekt 0/0, tes 125, lint 0 error / 9 `GradleDependency`, kompilator 0; SpotBugs 5 (diperbaiki di 1.0.32).
+- Run 32 (c7b6dbf, Batch 1.0.28): ArchUnit 8, SpotBugs 0, detekt 0/0, tes 73, lint 0 error / 9, exit 0, kompilator 0.
+- Run 31 (401a053, Batch 1.0.27): sama dengan run 32; terbukti Kotlin 2.0.21 membaca library yang dibangun dengan Kotlin 2.1.20 (serialization-json 1.8.1).
+- Run 30 (Batch 1.0.26), 29 (Room 2.8.5), 28 (Batch 1.0.24): hijau.
+- `build.yml` Batch 1.0.17 (run 255): gagal sekali karena plugin KSP 2.0.21-1.0.28 tak ter-resolve (pola cache Actions rusak, bukan kode; cache Gradle tersimpan ~40 MB, normal ~700 MB); hijau setelah cache kecil dihapus + rerun. Batch 1.0.18 hijau (dilaporkan user, lognya tidak dilihat). Batch 1.0.19-1.0.24: status `build.yml` tidak dilaporkan.
+- Snapshot versi TERBARU yang dibandingkan lint (run 26): core-ktx 1.19.1, lifecycle 2.11.1, activity 1.13.0, BOM 2026.11.01, navigation 2.10.2, datastore 1.3.0, work 2.12.0, room 2.8.5. Temuan lint yang sudah tertutup: `OldTargetApi` (targetSdk 36, run 30), `AndroidGradlePluginVersion` (Gradle 8.14.8, run 30), `kotlinx-serialization-json` (run 31), 3 temuan Room (run 29).
+
+### Digest Batch 1.0.29-1.0.35 (detail dan rollback: `CHANGELOG.md`)
+- 1.0.35: sumur kartu dipertegas (`InsetWellTokens.cardProfile`) + efek tekan baris menu (`GroupedListRow`, `pressProfile`, ripple dilepas). Penyebab: sumur 1.0.34 (profil kontrol x1.5) terlalu tipis di fill gelap (selisih bayangan ~10-25 level; tepi kiri/atas lebih gelap dari latar).
+- 1.0.34: opt-in `well` di `TactileSurface` supaya `VaultCard` ikut sumur (1.0.33 hanya menyentuh permukaan `recessed`).
+- 1.0.33: efek sumur/cekung ala Neumorphism di semua tema, ringan GPU (`InsetWellTokens` + `Modifier.insetWell`: 5 `drawRect` bergradien lewat `drawWithCache`).
+- 1.0.32: `describe(result)` + `ScanResult.fileNotes` di `RuleRecoveryScanner`, rincian pemindaian ke Log Aktivitas; 5 temuan SpotBugs run 35 diperbaiki.
+- 1.0.31: pindai Documents + pulihkan rule tanpa menimpa (`RuleRecoveryScanner`, `RuleRepository.restoreMissingRules`, `RuleRecoveryUi`); batas pindai maks 3 tingkat / 100 file terbaru / file <= 1 MB / 4000 entri, lewati folder `logs`, baca lewat `RuleConfigFile.readFromUri(lenient = true)`.
+- 1.0.30: salvage JSON rule rusak (`RuleJsonSalvage`, `healStoredRulesIfDamaged`); 6 file non-dokumen (batas 8: kontrak data penyimpanan rule berubah).
+- 1.0.29: tahan-zip berlaku di SEMUA tujuan (`selectLatestZipHeldBack`); export rule = file `.json` via SAF + import dari file; 8 file non-dokumen (kontrak data export berubah).
+
+### Detail risiko lama yang tidak lagi berlaku
+- Isi catatan rilis datastore 1.1.2-1.1.7 dan splashscreen 1.1.0/1.2.0 tidak dibaca saat upgrade (versi sudah lolos CI).
+- `kotlinx-serialization-core` transitif navigation bisa naik di atas json 1.6.3: gugur sejak json 1.8.1 (Batch 1.0.27).
+- Batch 1.0.22 "belum diuji CI": gugur, kodenya terbangun di run 27 dan sesudahnya.
 
 ## 2026-11-28 -- Batch CI/triase 1.0.0 s/d 1.0.6 (detail per batch: `CHANGELOG.md`)
 - 1.0.6: triase 89 temuan SpotBugs; bug nyata `FileOpsUserService.moveFile` (`src.delete()` diabaikan, selalu `true` -> RENAME menggandakan file tiap scan); `ensureActive()` di 2 catch suspend. Run 7: SpotBugs 0.

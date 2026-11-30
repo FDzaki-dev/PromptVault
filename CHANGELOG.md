@@ -3,6 +3,20 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [DOCS] Restrukturisasi PROJECT_STATE (live state only) -- Batch 1.0.36 (2026-11-30)
+
+Permintaan eksplisit user: "restrukturisasi terhadap project_state". Batch ini HANYA dokumen: kode aplikasi, build, dan workflow = Batch 1.0.35 (section di bawah), tidak ada yang berubah. Aturan pinned #3 (tanpa ZIP docs-only) tidak dicabut; batch ini sah karena diminta eksplisit.
+Masalah: `PROJECT_STATE.md` menumpuk (29,9 KB): narasi verifikasi per batch (urutan tidak descending), tangga toolchain yang sudah selesai, risiko #1 dengan sub-butir (a)-(j) bercampur butir yang sudah gugur, riwayat rollback per library yang sudah ada di komentar gradle.
+
+- `PROJECT_STATE.md` 29,9 KB -> 19,2 KB, 10 section: `[RESUME POINT]` (satu baris, 192 karakter < batas potong CI 200), aturan pinned (isi 1-4 TIDAK diubah), Status verifikasi (descending), Konfigurasi (pin saat ini saja), Keputusan aktif, Rencana toolchain, Risiko terbuka (9 butir, digabung per area dengan checklist uji device), Sisa lint, Peta kode, Arsip.
+- `docs/archive/RIWAYAT_PROJECT_STATE.md`: section baru di paling atas (tabel tangga toolchain tahap 1-8 + run CI, riwayat verifikasi CI run 28-35, digest Batch 1.0.29-1.0.35, risiko lama yang gugur). Teks lengkap lama: Git/ZIP Batch 1.0.35.
+- `README.md`: deskripsi arsip disesuaikan (1 baris).
+- Dicocokkan dengan sumber sebelum ditulis: pin toolchain/library (`build.gradle.kts`, `app/build.gradle.kts`), `minSdk`/`targetSdk`/`compileSdk`, Room v1, 8 aturan ArchUnit, 140 `@Test` (grep), nama artifact/retensi/runner/retry di workflow, penanda manifest (`launchMode`, portrait, predictive back, properti opt-out), keberadaan file Kotlin yang disebut, 0 berkas `.java`, `DEFAULT_SCAN_CONCURRENCY` = 6.
+- Koreksi isi lama: run CI work-runtime-ktx 2.10.0 = 21 (bukan 22; sesuai CHANGELOG 1.0.18); klaim "cadangan vault ditimpa tiap daftar rule berubah" dipersempit ke yang terbukti dari kode (`VaultConfigBackup.writeBackup` hapus lalu tulis); "Batch 1.0.22 belum diuji CI" dihapus (kodenya terbangun di run 27+); sisa lint dibuat konsisten (naik ke versi antara tidak mengurangi temuan).
+
+Terverifikasi: `scripts/preflight_check.sh` 0 gagal (13 butir lulus + butir 7 review manual); format `[RESUME POINT]` terbaca oleh awk `android-artifact.yml` baris 338 (192 karakter). NOT VERIFIED: tidak ada (tanpa perubahan kode); status CI dan device Batch 1.0.32-1.0.35 tetap NOT VERIFIED (lihat section di bawah).
+Rollback: kembalikan `PROJECT_STATE.md`, `README.md`, `docs/archive/RIWAYAT_PROJECT_STATE.md`, dan section ini ke Batch 1.0.35.
+
 ## [TEMA] Sumur kartu dipertegas + efek tekan baris menu -- Batch 1.0.35 (2026-11-30)
 
 Laporan user: "kartu masih aja datar, saat di-press cuma ripple". Penyebab (terbukti dari simulasi piksel dengan warna asli, `0xFF181A20` di atas latar `0xFF0D0E12`): sumur 1.0.34 memakai profil kontrol kecil x1.5, jadi bayangan hitam hanya turun ~10-25 level dari isi kartu dan tepi atas/kiri justru LEBIH GELAP dari latar (kartu menyatu dgn latar); shadow native + gradien fill Neumorphism dibuang untuk kartu, jadi tak ada isyarat kedalaman lain. Tekan: baris menu Home (`GroupedListRow`) hanya ripple `LocalIndication`.
