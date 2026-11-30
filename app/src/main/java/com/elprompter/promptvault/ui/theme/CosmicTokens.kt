@@ -30,9 +30,15 @@ import kotlin.math.sin
  * Anggaran GPU (SYARAT KERAS user, jangan dilanggar): semua ornamen = op `draw*` statis di `drawWithCache`
  * (brush/path/titik dibangun SEKALI per ukuran, digambar ulang hanya saat ukuran berubah). DILARANG:
  * blur, RenderEffect, `graphicsLayer` offscreen, shadow native, animasi/infinite transition, bitmap runtime.
- * Latar: 1 `drawRect` solid + 2 nebula (gradien radial, masing-masing hanya persegi pembatasnya) + 1 planet
- * + 2 cincin + 2 busur + 2 bulan + 3 `drawPoints` (seluruh bintang) + 1 `drawPath` (kilau) = 14 op.
- * Kartu: maks 7 op, tiap op hanya menyentuh pojoknya sendiri.
+ * Latar (23 op): 1 `drawRect` solid + 2 nebula (gradien radial, hanya persegi pembatasnya) + cakrawala planet raksasa
+ * (1 path isi + 2 goresan, hanya ~40-90dp terbawah) + planet bola (cincin belakang 2, cakram penutup 1, badan 1,
+ * terminator 1, kilap 1, atmosfer 1, cincin depan 2) + 2 busur + 2 bulan bola + 3 `drawPoints` + 1 `drawPath` (kilau).
+ * Kartu (maks 9 op): 2 kilau pojok, busur orbit, rasi + bintang, kilau, dan planet mini bercincin; tiap op hanya
+ * menyentuh pojoknya sendiri.
+ *
+ * Efek 3D = isyarat kedalaman STATIS dengan satu arah cahaya konsisten (kiri-atas): bola berbayang (kilap + terminator
+ * + atmosfer), cincin depan/belakang dengan cakram penutup (oklusi), cakrawala planet raksasa di depan planet kecil
+ * di depan bintang (3 lapis jarak), bevel border kartu terang di kiri-atas. Tanpa sensor/animasi/parallax runtime.
  *
  * Batas alpha di bawah dihitung WCAG terhadap TextSecondary (lihat KDoc `CosmicTextSecondary`): menaikkannya
  * tanpa menghitung ulang kontras = regresi keterbacaan.
@@ -46,6 +52,17 @@ object CosmicTokens {
 
     /** Alpha puncak planet. Di atas nebula (maks ~0.12 di lokasi planet) kontras teks sekunder tetap >= 5,8:1. */
     const val PLANET_ALPHA = 0.22f
+
+    /** Alpha puncak kilap spekular planet (kiri-atas bola). Di atas badan planet+nebula: teks sekunder >= 4,5:1, ikon primary >= 3,5:1. */
+    const val PLANET_SPECULAR_ALPHA = 0.09f
+
+    /** Alpha hitam terminator (sisi gelap bola planet); hanya menggelapkan, tidak menurunkan kontras. */
+    const val PLANET_TERMINATOR_ALPHA = 0.38f
+
+    /** Cakrawala planet raksasa di dasar layar: isi gelap (menggelapkan = kontras naik), goresan tepi, dan kilau tepi. */
+    const val LIMB_FILL_ALPHA = 0.55f
+    const val LIMB_RIM_ALPHA = 0.26f
+    const val LIMB_GLOW_ALPHA = 0.07f
 
     /** Alpha puncak kilau nebula oranye di pojok kanan-atas kartu. */
     const val CARD_GLOW_ALPHA = 0.16f
@@ -182,22 +199,27 @@ private val PlanetBody = Color(0xFFFF7A2E)
 private val PlanetShade = Color(0xFF8A3A12)
 private val ConstellationLine = Color(0xFFFFB27A)
 private val OrbitViolet = Color(0xFFB08CFF)
+private val SpecWhite = Color(0xFFFFE0C2)
+private val LimbFillColor = Color(0xFF090610)
 
 /**
- * Border kartu "rim orbit": oranye di kiri-atas memudar lewat ungu ke transparan di kanan-bawah (sisi kanan-bawah
- * sudah diterangi rim sumur). Satu instance dipakai bersama semua kartu; shader dibuat per ukuran saat digambar.
+ * Border kartu "rim orbit" = bevel: kilap putih-hangat di sudut kiri-atas -> oranye -> ungu redup -> transparan,
+ * lalu semburat ungu tipis di sudut kanan-bawah (sisi itu juga diterangi rim sumur). Arah cahaya kiri-atas, sama
+ * dengan bola-bola di latar. Satu instance dipakai bersama semua kartu; shader dibuat per ukuran saat digambar.
  */
 internal val CosmicRimBrush: Brush = Brush.linearGradient(
-    colors = listOf(
-        CosmicOrange.copy(alpha = 0.78f),
-        OrbitViolet.copy(alpha = 0.32f),
-        Color.Transparent
-    )
+    0f to SpecWhite.copy(alpha = 0.70f),
+    0.18f to CosmicOrange.copy(alpha = 0.80f),
+    0.50f to OrbitViolet.copy(alpha = 0.22f),
+    0.75f to Color.Transparent,
+    1f to OrbitViolet.copy(alpha = 0.26f)
 )
 
 private const val PLANET_RADIUS_DP = 62f
 private const val PLANET_INSET_X_DP = 30f
 private const val PLANET_CENTER_Y_DP = 70f
+private const val LIMB_EDGE_DP = 40f
+private const val LIMB_PEAK_DP = 92f
 private const val RING_TILT_DEGREES = -20f
 private const val RING_STROKE_DP = 1.2f
 private const val HAIRLINE_DP = 1f
@@ -214,6 +236,16 @@ private val SparkleSpots = listOf(
     Triple(0.80f, 0.88f, 7f),
     Triple(0.34f, 0.94f, 5f)
 )
+
+/** Bola berbayang: terang di kiri-atas ([lit]), badan ([mid]), gelap di tepi kanan-bawah ([shade]). Satu gradien radial. */
+private fun sphereBrush(center: Offset, radius: Float, lit: Color, mid: Color, shade: Color): Brush =
+    Brush.radialGradient(
+        0f to lit,
+        0.5f to mid,
+        1f to shade,
+        center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
+        radius = radius * 1.6f
+    )
 
 private fun starPoints(field: FloatArray, from: Int, count: Int, w: Float, h: Float): List<Offset> =
     List(count) { i -> Offset(field[(from + i) * 2] * w, field[(from + i) * 2 + 1] * h) }
@@ -235,7 +267,7 @@ private fun Path.sparkle(cx: Float, cy: Float, outer: Float) {
  * [Batch 1.0.37] Latar Cosmic Orange, dipasang SEKALI di root (`MainActivity`) hanya saat gaya aktif. Layar-layar
  * transparan (`CosmicOrangeColors.background` = Transparent) sehingga tidak perlu menyentuh satu pun `Scaffold`.
  * Ornamen paling terlihat di status bar, top bar, margin, dan celah antar kartu (kartu opak menutup sisanya).
- * Statis, di-cache per ukuran; 14 op gambar total (lihat [CosmicTokens]).
+ * Statis, di-cache per ukuran; 23 op gambar total (lihat [CosmicTokens]).
  */
 internal fun Modifier.cosmicBackdrop(): Modifier = this.drawWithCache {
     val w = size.width
@@ -264,17 +296,79 @@ internal fun Modifier.cosmicBackdrop(): Modifier = this.drawWithCache {
 
         val pr = PLANET_RADIUS_DP.dp.toPx()
         val pc = Offset(w - PLANET_INSET_X_DP.dp.toPx(), PLANET_CENTER_Y_DP.dp.toPx())
-        val planet = Brush.radialGradient(
+        val lightSpot = Offset(pc.x - pr * 0.38f, pc.y - pr * 0.38f)
+        val planetBody = Brush.radialGradient(
             0f to PlanetHighlight.copy(alpha = CosmicTokens.PLANET_ALPHA),
-            0.6f to PlanetBody.copy(alpha = CosmicTokens.PLANET_ALPHA * 0.82f),
+            0.55f to PlanetBody.copy(alpha = CosmicTokens.PLANET_ALPHA * 0.82f),
             1f to PlanetShade.copy(alpha = CosmicTokens.PLANET_ALPHA * 0.64f),
-            center = Offset(pc.x - pr * 0.35f, pc.y - pr * 0.35f),
-            radius = pr * 1.6f
+            center = lightSpot,
+            radius = pr * 1.7f
+        )
+        val terminator = Brush.radialGradient(
+            0f to Color.Transparent,
+            0.6f to Color.Transparent,
+            1f to Color.Black.copy(alpha = CosmicTokens.PLANET_TERMINATOR_ALPHA),
+            center = lightSpot,
+            radius = pr * 1.9f
+        )
+        val specularR = pr * 0.5f
+        val specular = Brush.radialGradient(
+            0f to SpecWhite.copy(alpha = CosmicTokens.PLANET_SPECULAR_ALPHA),
+            1f to Color.Transparent,
+            center = lightSpot,
+            radius = specularR
+        )
+        val atmosphere = Brush.linearGradient(
+            0f to CosmicOrange.copy(alpha = 0.55f),
+            0.5f to CosmicOrange.copy(alpha = 0.12f),
+            1f to Color.Transparent,
+            start = Offset(pc.x - pr, pc.y - pr),
+            end = Offset(pc.x + pr, pc.y + pr)
         )
         val ringStroke = Stroke(width = RING_STROKE_DP.dp.toPx())
         val hairStroke = Stroke(width = HAIRLINE_DP.dp.toPx())
-        val ringNear = CosmicOrange.copy(alpha = 0.30f)
-        val ringFar = CosmicOrange.copy(alpha = 0.16f)
+        val atmosphereStroke = Stroke(width = 1.5.dp.toPx())
+        val ringNearTopLeft = Offset(pc.x - pr * 1.9f, pc.y - pr * 0.5f)
+        val ringNearSize = Size(pr * 3.8f, pr)
+        val ringFarTopLeft = Offset(pc.x - pr * 2.4f, pc.y - pr * 0.66f)
+        val ringFarSize = Size(pr * 4.8f, pr * 1.32f)
+        val ringBackNear = CosmicOrange.copy(alpha = 0.14f)
+        val ringBackFar = CosmicOrange.copy(alpha = 0.08f)
+        val ringFrontNear = CosmicOrange.copy(alpha = 0.38f)
+        val ringFrontFar = CosmicOrange.copy(alpha = 0.20f)
+
+        // Cakrawala planet raksasa di dasar layar (lapisan terdekat): isi gelap + goresan tepi + kilau tepi.
+        val limbEdgeY = h - LIMB_EDGE_DP.dp.toPx()
+        val limbPeakY = h - LIMB_PEAK_DP.dp.toPx()
+        val limbControlY = 2f * limbPeakY - limbEdgeY
+        val limbFill = Path().apply {
+            moveTo(0f, h)
+            lineTo(0f, limbEdgeY)
+            quadraticTo(w * 0.5f, limbControlY, w, limbEdgeY)
+            lineTo(w, h)
+            close()
+        }
+        val limbCurve = Path().apply {
+            moveTo(0f, limbEdgeY)
+            quadraticTo(w * 0.5f, limbControlY, w, limbEdgeY)
+        }
+        val limbRim = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to CosmicOrange.copy(alpha = CosmicTokens.LIMB_RIM_ALPHA),
+            1f to Color.Transparent,
+            startX = 0f,
+            endX = w
+        )
+        val limbGlow = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to CosmicOrange.copy(alpha = CosmicTokens.LIMB_GLOW_ALPHA),
+            1f to Color.Transparent,
+            startX = 0f,
+            endX = w
+        )
+        val limbFillColor = LimbFillColor.copy(alpha = CosmicTokens.LIMB_FILL_ALPHA)
+        val limbRimStroke = Stroke(width = 2.dp.toPx())
+        val limbGlowStroke = Stroke(width = 9.dp.toPx())
 
         val orbitNear = 150.dp.toPx()
         val orbitFar = 230.dp.toPx()
@@ -290,7 +384,10 @@ internal fun Modifier.cosmicBackdrop(): Modifier = this.drawWithCache {
             pc.x + orbitFar * cos(moonFarAngle).toFloat(),
             pc.y + orbitFar * sin(moonFarAngle).toFloat()
         )
-        val moonRadius = 2.5.dp.toPx()
+        val moonNearRadius = 5.dp.toPx()
+        val moonFarRadius = 3.5.dp.toPx()
+        val moonNearBrush = sphereBrush(moonNear, moonNearRadius, SpecWhite.copy(alpha = 0.95f), StarGold.copy(alpha = 0.80f), PlanetShade.copy(alpha = 0.90f))
+        val moonFarBrush = sphereBrush(moonFar, moonFarRadius, SpecWhite.copy(alpha = 0.95f), OrbitViolet.copy(alpha = 0.75f), PlanetShade.copy(alpha = 0.90f))
 
         val field = CosmicTokens.starField(CosmicTokens.BACKDROP_STAR_COUNT, CosmicTokens.BACKDROP_STAR_SEED)
         val tiers = CosmicTokens.starTierCounts(CosmicTokens.BACKDROP_STAR_COUNT)
@@ -322,20 +419,23 @@ internal fun Modifier.cosmicBackdrop(): Modifier = this.drawWithCache {
                 topLeft = Offset(violetCenter.x - violetRadius, violetCenter.y - violetRadius),
                 size = Size(violetRadius * 2f, violetRadius * 2f)
             )
-            drawCircle(brush = planet, radius = pr, center = pc)
+            // Lapisan terdekat: cakrawala planet raksasa (isi gelap + tepi bercahaya).
+            drawPath(path = limbFill, color = limbFillColor)
+            drawPath(path = limbCurve, brush = limbGlow, style = limbGlowStroke)
+            drawPath(path = limbCurve, brush = limbRim, style = limbRimStroke)
+            // Planet bola: cincin belakang -> cakram penutup (oklusi) -> badan, terminator, kilap, atmosfer -> cincin depan.
             rotate(degrees = RING_TILT_DEGREES, pivot = pc) {
-                drawOval(
-                    color = ringNear,
-                    topLeft = Offset(pc.x - pr * 1.9f, pc.y - pr * 0.5f),
-                    size = Size(pr * 3.8f, pr),
-                    style = ringStroke
-                )
-                drawOval(
-                    color = ringFar,
-                    topLeft = Offset(pc.x - pr * 2.4f, pc.y - pr * 0.66f),
-                    size = Size(pr * 4.8f, pr * 1.32f),
-                    style = hairStroke
-                )
+                drawArc(color = ringBackNear, startAngle = 180f, sweepAngle = 180f, useCenter = false, topLeft = ringNearTopLeft, size = ringNearSize, style = ringStroke)
+                drawArc(color = ringBackFar, startAngle = 180f, sweepAngle = 180f, useCenter = false, topLeft = ringFarTopLeft, size = ringFarSize, style = hairStroke)
+            }
+            drawCircle(color = CosmicBase, radius = pr, center = pc)
+            drawCircle(brush = planetBody, radius = pr, center = pc)
+            drawCircle(brush = terminator, radius = pr, center = pc)
+            drawCircle(brush = specular, radius = specularR, center = lightSpot)
+            drawCircle(brush = atmosphere, radius = pr, center = pc, style = atmosphereStroke)
+            rotate(degrees = RING_TILT_DEGREES, pivot = pc) {
+                drawArc(color = ringFrontNear, startAngle = 0f, sweepAngle = 180f, useCenter = false, topLeft = ringNearTopLeft, size = ringNearSize, style = ringStroke)
+                drawArc(color = ringFrontFar, startAngle = 0f, sweepAngle = 180f, useCenter = false, topLeft = ringFarTopLeft, size = ringFarSize, style = hairStroke)
             }
             drawArc(
                 color = orbitNearColor,
@@ -355,8 +455,8 @@ internal fun Modifier.cosmicBackdrop(): Modifier = this.drawWithCache {
                 size = Size(orbitFar * 2f, orbitFar * 2f),
                 style = hairStroke
             )
-            drawCircle(color = StarGold.copy(alpha = 0.55f), radius = moonRadius, center = moonNear)
-            drawCircle(color = StarWarmWhite.copy(alpha = 0.45f), radius = moonRadius, center = moonFar)
+            drawCircle(brush = moonNearBrush, radius = moonNearRadius, center = moonNear)
+            drawCircle(brush = moonFarBrush, radius = moonFarRadius, center = moonFar)
             drawPoints(points = tinyStars, pointMode = PointMode.Points, color = tinyColor, strokeWidth = tinyWidth, cap = StrokeCap.Round)
             drawPoints(points = mediumStars, pointMode = PointMode.Points, color = mediumColor, strokeWidth = mediumWidth, cap = StrokeCap.Round)
             drawPoints(points = brightStars, pointMode = PointMode.Points, color = brightColor, strokeWidth = brightWidth, cap = StrokeCap.Round)
@@ -368,7 +468,8 @@ internal fun Modifier.cosmicBackdrop(): Modifier = this.drawWithCache {
 /**
  * [Batch 1.0.37] Ornamen kartu Cosmic Orange, digambar DI BELAKANG lapisan sumur (`insetWell`) supaya bayangan
  * dalam tepi atas/kiri tetap meredam ornamen (kesan "dasar sumur dihiasi nebula", kedalaman tidak hilang).
- * Kanan-atas: kilau oranye + rasi bintang bergaris tipis; kiri-bawah: kilau ungu halus; kanan-bawah: busur orbit.
+ * Kanan-atas: kilau oranye + rasi bintang bergaris tipis + planet mini bercincin (bola berbayang, cahaya kiri-atas);
+ * kiri-bawah: kilau ungu halus; kanan-bawah: busur orbit. Bevel kartu = `CosmicRimBrush` (border).
  * Teks umumnya rata kiri dan kontrol di kanan-tengah, jadi garis tipis ditaruh di pojok kosong. Level ornamen
  * mengikuti ukuran ([CosmicTokens.cardOrnamentLevel]); kartu sangat pendek tidak diberi apa pun.
  */
@@ -406,7 +507,18 @@ internal fun Modifier.cosmicCardOrnament(): Modifier = this.drawWithCache {
         val sparkle = Path()
         val orbits = Path()
         val brightDots = listOf(p0, p3)
-        val softDots = listOf(p1, p2, p4)
+        val softDots = listOf(p2, p4)
+        val orbRadius = 6.dp.toPx()
+        val orbBrush = sphereBrush(
+            p1,
+            orbRadius,
+            SpecWhite.copy(alpha = 0.95f),
+            PlanetBody.copy(alpha = 0.90f),
+            PlanetShade.copy(alpha = 0.90f)
+        )
+        val orbRingColor = CosmicOrange.copy(alpha = 0.55f)
+        val orbRingTopLeft = Offset(p1.x - orbRadius * 2.1f, p1.y - orbRadius * 0.55f)
+        val orbRingSize = Size(orbRadius * 4.2f, orbRadius * 1.1f)
         if (full) {
             lines.moveTo(p3.x, p3.y)
             lines.lineTo(p1.x, p1.y)
@@ -436,6 +548,10 @@ internal fun Modifier.cosmicCardOrnament(): Modifier = this.drawWithCache {
                 drawPoints(points = softDots, pointMode = PointMode.Points, color = softColor, strokeWidth = softWidth, cap = StrokeCap.Round)
                 drawPoints(points = brightDots, pointMode = PointMode.Points, color = brightColor, strokeWidth = brightWidth, cap = StrokeCap.Round)
                 drawPath(path = sparkle, color = sparkleColor)
+                drawCircle(brush = orbBrush, radius = orbRadius, center = p1)
+                rotate(degrees = RING_TILT_DEGREES, pivot = p1) {
+                    drawOval(color = orbRingColor, topLeft = orbRingTopLeft, size = orbRingSize, style = hair)
+                }
             }
         }
     }

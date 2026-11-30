@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TEMA] Cosmic Orange: efek 3D statis, tetap ringan di GPU -- Batch 1.0.38 (2026-11-30)
+
+Permintaan eksplisit user: efek 3D terasa, tetap ringan di GPU. Hanya `ui/theme/CosmicTokens.kt` + `CosmicTokensTest.kt` + docs yang berubah; tidak ada file lain, tidak ada enum/kontrak baru.
+
+- Prinsip: kedalaman lewat isyarat statis dengan SATU arah cahaya (kiri-atas) di semua objek. Tanpa sensor, animasi, parallax runtime, blur, RenderEffect, layer offscreen, atau bitmap runtime.
+- Latar: planet kanan atas jadi bola berbayang (badan + terminator gelap kanan-bawah + kilap spekular + atmosfer bercahaya), cincin terbelah depan/belakang dengan cakram penutup sehingga cincin lewat di belakang dan di depan bola, bulan berbentuk bola, dan cakrawala planet raksasa di dasar layar (isi gelap + tepi bercahaya) sebagai lapisan terdekat di depan planet kecil di depan bintang.
+- Kartu: border jadi bevel (kilap putih-hangat di sudut kiri-atas -> oranye -> ungu redup -> transparan), planet mini bercincin (bola berbayang) di rasi kanan atas.
+- GPU: latar 23 op (dari 14), kartu maks 9 op (dari 7), semua statis di `drawWithCache`; tiap op hanya menyentuh areanya sendiri (cakrawala ~40-90dp terbawah).
+- Kontras dihitung ulang: kilap planet dibatasi alpha 0,09 (teks sekunder 4,61:1, ikon primary 3,63:1 di titik terburuk); cakrawala: teks sekunder 6,23:1, FAB oranye 4,91:1; isi cakrawala menggelapkan (11,16:1).
+
+Tes +1 (total 154). Terverifikasi: bagian murni + 25 tes JVM lulus dengan kotlinc 2.1.20 nyata (stub JUnit); `CosmicTokens.kt` lolos cek sintaks (hanya error referensi pustaka); preflight. NOT VERIFIED: build penuh (CI), tampilan 3D di device, performa scroll di device.
+
 ## [TEMA] Gaya baru Cosmic Orange (latar + kartu berornamen, hemat GPU) -- Batch 1.0.37 (2026-11-30)
 
 Permintaan eksplisit user: tema baru "Cosmic Orange", lengkap dengan ornamen khas di background maupun kartu, dilarang keras membebani GPU. Aturan pinned #4 (DISCONTINUED) tidak dicabut; batch ini sah karena diminta eksplisit.

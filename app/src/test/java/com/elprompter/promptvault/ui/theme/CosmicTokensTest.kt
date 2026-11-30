@@ -104,6 +104,16 @@ class CosmicTokensTest {
         assertTrue(CosmicTokens.PLANET_ALPHA in 0.01f..0.22f)
         assertTrue(CosmicTokens.CARD_GLOW_ALPHA in 0.01f..0.16f)
         assertTrue(CosmicTokens.CARD_GLOW_VIOLET_ALPHA in 0.01f..0.09f)
+        assertTrue(CosmicTokens.PLANET_SPECULAR_ALPHA in 0.01f..0.09f)
+        assertTrue(CosmicTokens.LIMB_RIM_ALPHA in 0.01f..0.26f)
+        assertTrue(CosmicTokens.LIMB_GLOW_ALPHA in 0.01f..0.07f)
+    }
+
+    @Test
+    fun `depth shading only darkens and never exceeds its safe ceilings`() {
+        // Terminator = hitam (hanya menggelapkan), isi cakrawala = warna gelap: keduanya tidak boleh makin pekat tanpa disengaja.
+        assertTrue(CosmicTokens.PLANET_TERMINATOR_ALPHA in 0.01f..0.40f)
+        assertTrue(CosmicTokens.LIMB_FILL_ALPHA in 0.01f..0.60f)
     }
 
     @Test
