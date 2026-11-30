@@ -15,7 +15,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.data.ThemeStyleOption
+import com.elprompter.promptvault.ui.theme.CosmicRimBrush
+import com.elprompter.promptvault.ui.theme.CosmicTokens
 import com.elprompter.promptvault.ui.theme.CupertinoTokens
+import com.elprompter.promptvault.ui.theme.cosmicCardOrnament
 import com.elprompter.promptvault.ui.theme.GlassTokens
 import com.elprompter.promptvault.ui.theme.InsetWellTokens
 import com.elprompter.promptvault.ui.theme.Material3Tokens
@@ -116,6 +119,12 @@ fun TactileSurface(
     // `propagateMinConstraints = true` WAJIB (pola sama dgn neumorphContent/glassContent di bawah).
     val recessedContent: @Composable () -> Unit = {
         Box(propagateMinConstraints = true) {
+            // [Batch 1.0.37] Cosmic Orange: ornamen KARTU (kilau nebula, rasi bintang, busur orbit) digambar DI
+            // BAWAH sumur supaya bayangan dalam tepi atas/kiri tetap meredamnya. Hanya `well && !recessed`
+            // (VaultCard); kontrol kecil `recessed` TIDAK diberi ornamen. Statis dan di-cache, lihat `CosmicTokens`.
+            if (style == ThemeStyleOption.COSMIC_ORANGE && well && !recessed) {
+                Box(modifier = Modifier.matchParentSize().cosmicCardOrnament())
+            }
             Box(
                 modifier = Modifier.matchParentSize().insetWell(
                     if (well && !recessed) InsetWellTokens.cardProfile(style) else InsetWellTokens.profile(style)
@@ -228,7 +237,10 @@ fun TactileSurface(
         return
     }
 
-    if (style == ThemeStyleOption.MATERIAL3) {
+    // [Batch 1.0.37] COSMIC_ORANGE memakai kerangka Surface M3 yang SAMA dengan MATERIAL3 (warna caller apa adanya,
+    // tonal+shadow elevation M3, `recessed`/`well` lewat `recessedContent`); bedanya hanya border default
+    // ("rim orbit", `CosmicRimBrush`) dan ornamen kartu di `recessedContent` di atas.
+    if (style == ThemeStyleOption.MATERIAL3 || style == ThemeStyleOption.COSMIC_ORANGE) {
         // [v8.23.4] Gaya ke-3: "Material 3 Murni" -- PERSIS perilaku
         // `TactileSurface` v8.0.0 SEBELUM Glassmorphism dihidupkan lagi
         // (v8.23.1): `Surface` M3 baku, `color` caller APA ADANYA (0 alpha).
@@ -251,7 +263,11 @@ fun TactileSurface(
         // recessed=true) tampil berkilau sama persis kartu mengambang --
         // kontradiktif scr semantik dgn tujuan `recessed` itu sendiri.
         val material3Border = if (recessed) border else
-            border ?: BorderStroke(Material3Tokens.GlintWidth, Material3Tokens.glintBorderBrush())
+            border ?: if (style == ThemeStyleOption.COSMIC_ORANGE) {
+                BorderStroke(CosmicTokens.RIM_WIDTH_DP.dp, CosmicRimBrush)
+            } else {
+                BorderStroke(Material3Tokens.GlintWidth, Material3Tokens.glintBorderBrush())
+            }
         if (onClick != null) {
             Surface(
                 onClick = onClick,

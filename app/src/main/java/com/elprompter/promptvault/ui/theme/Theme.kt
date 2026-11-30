@@ -224,10 +224,55 @@ data class VaultExtraColors(
     val slateContainer: Color
 )
 
+/**
+ * [Batch 1.0.37] Skema Cosmic Orange. `background` TRANSPARAN dengan sengaja: latar nyata (ruang angkasa + ornamen)
+ * digambar sekali oleh `cosmicBackdrop` di root `MainActivity`, dan semua `Scaffold`/`Surface` yang memakai
+ * `colorScheme.background` (default Compose) jadi tembus pandang tanpa menyentuh satu layar pun. Konsekuensi yang
+ * diketahui: saat transisi NavHost (fade 180-220 ms) isi dua layar sempat bertumpuk. `inverseOnSurface` memakai
+ * [CosmicBase] (warna solid) karena Transparent tidak bisa dipakai sebagai warna isi. Neutral/aksen/kontras:
+ * lihat `CosmicTokens.kt`; error memakai palet bersama.
+ */
+private val CosmicOrangeColors: ColorScheme = darkColorScheme(
+    primary = CosmicOrange,
+    onPrimary = CosmicOnOrange,
+    primaryContainer = CosmicOrangeContainer,
+    onPrimaryContainer = CosmicOnOrangeContainer,
+    secondary = CosmicNebula,
+    onSecondary = CosmicOnNebula,
+    secondaryContainer = CosmicNebulaContainer,
+    onSecondaryContainer = CosmicOnNebulaContainer,
+    tertiary = CosmicSolar,
+    onTertiary = CosmicOnSolar,
+    tertiaryContainer = CosmicSolarContainer,
+    onTertiaryContainer = CosmicOnSolarContainer,
+    background = Color.Transparent,
+    onBackground = CosmicTextPrimary,
+    surface = CosmicSurface,
+    onSurface = CosmicTextPrimary,
+    surfaceVariant = CosmicSurfaceHigh,
+    onSurfaceVariant = CosmicTextSecondary,
+    surfaceContainer = CosmicSurfaceContainer,
+    surfaceContainerHigh = CosmicSurfaceHigh,
+    surfaceContainerHighest = CosmicSurfaceHighest,
+    surfaceContainerLow = CosmicSurfaceLow,
+    surfaceContainerLowest = CosmicSurfaceLowest,
+    inverseSurface = CosmicTextPrimary,
+    inverseOnSurface = CosmicBase,
+    inversePrimary = CosmicOrange,
+    error = ErrorRed,
+    onError = OnErrorRed,
+    errorContainer = ErrorContainer,
+    onErrorContainer = OnErrorContainer,
+    outline = CosmicOutline,
+    outlineVariant = CosmicOutlineVariant,
+    scrim = Color.Black
+)
+
 private val VaultExtra = VaultExtraColors(slate = SettingsAccent, slateContainer = SettingsAccentContainer)
 private val CupertinoExtra = VaultExtraColors(slate = CupertinoIndigo, slateContainer = CupertinoIndigoContainer)
 private val NeumorphismExtra = VaultExtraColors(slate = NeoMagenta, slateContainer = NeoMagentaContainer)
 private val GlassExtra = VaultExtraColors(slate = GlassGlacier, slateContainer = GlassGlacierContainer)
+private val CosmicExtra = VaultExtraColors(slate = CosmicPulsar, slateContainer = CosmicPulsarContainer)
 
 val LocalVaultExtraColors = staticCompositionLocalOf { VaultExtra }
 
@@ -341,6 +386,10 @@ object VaultTheme {
  * (warna, shape, tipografi, aksen ke-4) sudah lengkap kondisional per
  * `themeStyle`, menutup permintaan bertahap Glassmorphism sepanjang sesi
  * ini -- lihat javadoc lengkap hue & kontras di `Color.kt`.
+ *
+ * (Batch 1.0.37) COSMIC_ORANGE: `colorScheme` dan `extraColors` bercabang sendiri ([CosmicOrangeColors],
+ * `CosmicExtra`); `typography` dan `shapes` SENGAJA tetap jatuh ke `else` (skala M3 baku, sama dengan MATERIAL3)
+ * supaya cakupan tetap sempit: yang diminta warna + ornamen, bukan rombak tipografi/bentuk.
  */
 @Composable
 fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHISM, content: @Composable () -> Unit) {
@@ -348,6 +397,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.CUPERTINO -> CupertinoColors
         ThemeStyleOption.NEUMORPHISM -> NeumorphismColors
         ThemeStyleOption.GLASSMORPHISM -> GlassColors
+        ThemeStyleOption.COSMIC_ORANGE -> CosmicOrangeColors
         else -> PromptVaultColors
     }
     val typography = when (themeStyle) {
@@ -366,6 +416,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.CUPERTINO -> CupertinoExtra
         ThemeStyleOption.NEUMORPHISM -> NeumorphismExtra
         ThemeStyleOption.GLASSMORPHISM -> GlassExtra
+        ThemeStyleOption.COSMIC_ORANGE -> CosmicExtra
         else -> VaultExtra
     }
     CompositionLocalProvider(

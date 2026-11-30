@@ -3,6 +3,21 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TEMA] Gaya baru Cosmic Orange (latar + kartu berornamen, hemat GPU) -- Batch 1.0.37 (2026-11-30)
+
+Permintaan eksplisit user: tema baru "Cosmic Orange", lengkap dengan ornamen khas di background maupun kartu, dilarang keras membebani GPU. Aturan pinned #4 (DISCONTINUED) tidak dicabut; batch ini sah karena diminta eksplisit.
+
+- `data/SettingsRepository.kt`: `ThemeStyleOption.COSMIC_ORANGE` (gaya ke-5, kompatibel mundur; `valueOf` fallback tidak berubah). `res/values/strings.xml` + `ui/components/ThemeStyleToggle.kt`: baris saklar ke-5.
+- `ui/theme/CosmicTokens.kt` (BARU): token murni (medan bintang LCG deterministik, tingkat ornamen kartu, batas alpha), palet (ungu-hitam hangat; oranye `0xFFFF8F40`, ungu nebula, emas surya, pink pulsar), `Modifier.cosmicBackdrop()` dan `Modifier.cosmicCardOrnament()`.
+- `ui/theme/Theme.kt`: `CosmicOrangeColors` + `CosmicExtra`; `background` TRANSPARAN sehingga semua Scaffold/Surface tembus ke latar yang digambar sekali di root; typography/shapes tetap M3. `MainActivity.kt`: pasang `cosmicBackdrop()` di Surface root hanya saat gaya aktif.
+- `ui/components/TactileSurface.kt`: cabang MATERIAL3 dipakai ulang untuk Cosmic (border default `CosmicRimBrush`); ornamen kartu hanya `well && !recessed`, digambar DI BAWAH sumur. `ui/theme/InsetWellTokens.kt`: profil sumur Cosmic (kontrol 7dp, kartu 11dp).
+- Latar: nebula oranye + ungu, planet bercincin redup kanan atas, 2 busur orbit + 2 bulan, 86 bintang (3 tingkat), 6 kilau. Kartu: rasi bintang bergaris tipis kanan atas, kilau nebula 2 pojok, busur orbit kanan bawah.
+- GPU: statis, di-cache per ukuran (`drawWithCache`); latar 14 op, kartu maks 7 op, tiap op hanya menyentuh area sendiri. Tanpa blur/RenderEffect/offscreen layer/animasi/bitmap runtime.
+- Kontras WCAG dihitung (rumus W3C): teks utama >= 12,5:1, sekunder >= 7,96:1 di semua permukaan; worst-case ornamen kartu 5,54:1, latar (planet di atas nebula) 5,80:1; ikon primary di atas planet 4,58:1; on-color >= 6,68:1.
+
+Tes +13 (`CosmicTokensTest`, total 153); `InsetWellTokensTest` otomatis mencakup gaya baru. Terverifikasi: bagian murni `CosmicTokens` + `InsetWellTokens` + 24 tes (13 baru + 11 lama) dikompilasi dan lulus dengan kotlinc 2.1.20 nyata (stub JUnit); 7 file Compose lolos cek sintaks kotlinc (hanya error referensi pustaka); preflight 14/14. NOT VERIFIED: kompilasi penuh (CI), tampilan di device, kontras ornamen di device, kosmetik transisi NavHost (isi dua layar bertumpuk 180-220 ms karena latar transparan).
+Rollback: 8 file ke Batch 1.0.36 (lihat PROJECT_STATE > Risiko terbuka #10) + hapus `CosmicTokens.kt` dan `CosmicTokensTest.kt`.
+
 ## [DOCS] Restrukturisasi PROJECT_STATE (live state only) -- Batch 1.0.36 (2026-11-30)
 
 Permintaan eksplisit user: "restrukturisasi terhadap project_state". Batch ini HANYA dokumen: kode aplikasi, build, dan workflow = Batch 1.0.35 (section di bawah), tidak ada yang berubah. Aturan pinned #3 (tanpa ZIP docs-only) tidak dicabut; batch ini sah karena diminta eksplisit.

@@ -50,6 +50,9 @@ object InsetWellTokens {
     private val Material3 = Profile(depthDp = 6f, shadowAlpha = 0.60f, rimAlpha = 0.14f, floorLiftAlpha = 0.035f)
     private val Cupertino = Profile(depthDp = 4f, shadowAlpha = 0.42f, rimAlpha = 0.12f, floorLiftAlpha = 0.03f)
 
+    /** [Batch 1.0.37] Cosmic Orange: setara Material3 (sumur sedang); ornamen kartu memberi kesan ruang, bukan kedalaman ekstra. */
+    private val CosmicWell = Profile(depthDp = 7f, shadowAlpha = 0.66f, rimAlpha = 0.16f, floorLiftAlpha = 0.04f)
+
     /**
      * [Batch 1.0.35] Profil KHUSUS kartu (`VaultCard`, `well = true`). Penyebab kartu terlihat datar di 1.0.34:
      * bayangan hitam di atas fill gelap (0xFF181A20) hanya turun ~10-25 level dan tepi atas/kiri jadi LEBIH
@@ -62,12 +65,16 @@ object InsetWellTokens {
     private val CardMaterial3 = Profile(depthDp = 11f, shadowAlpha = 0.90f, rimAlpha = 0.30f, floorLiftAlpha = 0.10f)
     private val CardCupertino = Profile(depthDp = 8f, shadowAlpha = 0.80f, rimAlpha = 0.24f, floorLiftAlpha = 0.08f)
 
+    /** [Batch 1.0.37] Kartu Cosmic Orange. Alas 0.10 di fill 0xFF1B1526: teks sekunder 0xFFC9BFC4 tetap >= 7:1. */
+    private val CardCosmicWell = Profile(depthDp = 11f, shadowAlpha = 0.90f, rimAlpha = 0.30f, floorLiftAlpha = 0.10f)
+
     /** Pure. Neumorphism paling dalam; Cupertino paling halus (flat iOS). */
     fun profile(style: ThemeStyleOption): Profile = when (style) {
         ThemeStyleOption.NEUMORPHISM -> Neumorphism
         ThemeStyleOption.GLASSMORPHISM -> Glass
         ThemeStyleOption.MATERIAL3 -> Material3
         ThemeStyleOption.CUPERTINO -> Cupertino
+        ThemeStyleOption.COSMIC_ORANGE -> CosmicWell
     }
 
     /** Pure. Profil sumur untuk kartu besar; urutan kekuatan antar gaya sama dgn [profile]. */
@@ -76,6 +83,7 @@ object InsetWellTokens {
         ThemeStyleOption.GLASSMORPHISM -> CardGlass
         ThemeStyleOption.MATERIAL3 -> CardMaterial3
         ThemeStyleOption.CUPERTINO -> CardCupertino
+        ThemeStyleOption.COSMIC_ORANGE -> CardCosmicWell
     }
 
     /**

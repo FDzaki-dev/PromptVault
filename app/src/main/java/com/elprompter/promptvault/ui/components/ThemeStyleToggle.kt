@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.dp
  * di v8.31.4): Glassmorphism, Neumorphism, Material 3 Murni, Cupertino
  * (menuju identitas Cupertino penuh, dikerjakan bertahap, lihat
  * `CupertinoTokens.kt`).
+ *
+ * (Batch 1.0.37) Opsi ke-5: Cosmic Orange (`CosmicTokens.kt`). Aturan satu-gaya-aktif dan
+ * "menekan switch yang sedang ON tidak berbuat apa-apa" TIDAK berubah.
  */
 @Composable
 fun ThemeStyleToggle(
@@ -69,6 +72,11 @@ fun ThemeStyleToggle(
             label = stringResource(R.string.theme_toggle_cupertino),
             checked = selected == ThemeStyleOption.CUPERTINO,
             onCheckedChange = { if (it) onSelect(ThemeStyleOption.CUPERTINO) }
+        )
+        ThemeStyleSwitchRow(
+            label = stringResource(R.string.theme_toggle_cosmic_orange),
+            checked = selected == ThemeStyleOption.COSMIC_ORANGE,
+            onCheckedChange = { if (it) onSelect(ThemeStyleOption.COSMIC_ORANGE) }
         )
     }
 }

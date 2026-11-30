@@ -47,8 +47,12 @@ enum class ConflictStrategy {
  * [DEFAULT_THEME_STYLE] tanpa crash, TAPI pilihannya akan ke-reset diam-diam
  * -- WAJIB pilih ulang "Cupertino" manual di Pengaturan -> Tampilan setelah
  * update ini.
+ *
+ * (Batch 1.0.37) `COSMIC_ORANGE` ditambah -- gaya ke-5, permintaan eksplisit user ("Cosmic Orange" lengkap
+ * dengan ornamen khas di background dan kartu, tanpa membebani GPU). Nilai baru ini kompatibel mundur:
+ * `valueOf()` di bawah tidak berubah, instalasi lama yang menyimpan 4 nilai lama tetap terbaca.
  */
-enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO }
+enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE }
 
 /**
  * Menyimpan interval auto-scan dan strategi konflik nama file.

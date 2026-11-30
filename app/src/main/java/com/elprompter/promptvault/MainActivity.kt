@@ -71,6 +71,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.elprompter.promptvault.data.promptVaultDataStore
+import com.elprompter.promptvault.data.ThemeStyleOption
 import com.elprompter.promptvault.ui.MainViewModel
 import com.elprompter.promptvault.ui.Routes
 import com.elprompter.promptvault.ui.screens.ActivityLogScreen
@@ -84,6 +85,7 @@ import com.elprompter.promptvault.ui.screens.SettingsScreen
 import com.elprompter.promptvault.ui.screens.SkippedFilesScreen
 import com.elprompter.promptvault.ui.theme.AppBackground
 import com.elprompter.promptvault.ui.theme.PromptVaultTheme
+import com.elprompter.promptvault.ui.theme.cosmicBackdrop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
@@ -165,7 +167,10 @@ class MainActivity : ComponentActivity() {
             // Theme.kt) tersedia utk seluruh subtree, termasuk TactileSurface.
             val themeStyle by viewModel.themeStyle.collectAsStateWithLifecycle()
             PromptVaultTheme(themeStyle = themeStyle) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                // [Batch 1.0.37] Cosmic Orange: `colorScheme.background` transparan, latar ruang angkasa + ornamen
+                // digambar SEKALI di sini (statis, di-cache; lihat `CosmicTokens.kt`). Gaya lain: modifier kosong.
+                val backdrop = if (themeStyle == ThemeStyleOption.COSMIC_ORANGE) Modifier.cosmicBackdrop() else Modifier
+                Surface(modifier = Modifier.fillMaxSize().then(backdrop), color = MaterialTheme.colorScheme.background) {
                     PromptVaultRoot(
                         viewModel = viewModel,
                         legacyPermissionRecheckTrigger = legacyPermissionRecheckTrigger,
