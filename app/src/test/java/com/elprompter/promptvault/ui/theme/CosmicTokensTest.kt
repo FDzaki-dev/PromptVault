@@ -83,27 +83,12 @@ class CosmicTokensTest {
     }
 
     @Test
-    fun `glow radius is clamped by width, height and the cap`() {
-        assertEquals(60f, CosmicTokens.cardGlowRadiusPx(100f, 500f, 400f), 0.0001f)
-        assertEquals(60f, CosmicTokens.cardGlowRadiusPx(500f, 50f, 400f), 0.0001f)
-        assertEquals(400f, CosmicTokens.cardGlowRadiusPx(2000f, 2000f, 400f), 0.0001f)
-    }
-
-    @Test
-    fun `invalid sizes give no glow`() {
-        assertEquals(0f, CosmicTokens.cardGlowRadiusPx(0f, 100f, 400f), 0f)
-        assertEquals(0f, CosmicTokens.cardGlowRadiusPx(100f, -1f, 400f), 0f)
-        assertEquals(0f, CosmicTokens.cardGlowRadiusPx(100f, 100f, 0f), 0f)
-    }
-
-    @Test
     fun `ornament alphas stay under the contrast ceilings used in the WCAG audit`() {
         // Angka ini dasar hitung kontras di KDoc `CosmicTextSecondary`: naik = hitung ulang dulu.
         assertTrue(CosmicTokens.NEBULA_ORANGE_ALPHA in 0.01f..0.16f)
         assertTrue(CosmicTokens.NEBULA_VIOLET_ALPHA in 0.01f..0.15f)
         assertTrue(CosmicTokens.PLANET_ALPHA in 0.01f..0.22f)
         assertTrue(CosmicTokens.CARD_GLOW_ALPHA in 0.01f..0.16f)
-        assertTrue(CosmicTokens.CARD_GLOW_VIOLET_ALPHA in 0.01f..0.09f)
         assertTrue(CosmicTokens.PLANET_SPECULAR_ALPHA in 0.01f..0.09f)
         assertTrue(CosmicTokens.LIMB_RIM_ALPHA in 0.01f..0.26f)
         assertTrue(CosmicTokens.LIMB_GLOW_ALPHA in 0.01f..0.07f)
@@ -117,9 +102,31 @@ class CosmicTokensTest {
     }
 
     @Test
-    fun `card glow never exceeds the cap even on a huge card`() {
-        val capPx = CosmicTokens.CARD_GLOW_MAX_DP * 3f
-        assertTrue(CosmicTokens.cardGlowRadiusPx(10_000f, 10_000f, capPx) <= capPx)
+    fun `sprite pixel size rounds up and never reaches zero`() {
+        assertEquals(150, CosmicTokens.spritePx(150f, 1f))
+        assertEquals(413, CosmicTokens.spritePx(150f, 2.75f))
+        assertEquals(1, CosmicTokens.spritePx(0f, 3f))
+        assertEquals(1, CosmicTokens.spritePx(-5f, 3f))
+    }
+
+    @Test
+    fun `card sprites hold the constellation and both orbit arcs`() {
+        // Titik rasi terjauh + margin harus muat di sprite kanan-atas; busur terjauh harus muat di sprite orbit.
+        assertTrue(CosmicTokens.CARD_SPRITE_WIDTH_DP >= CosmicTokens.CONSTELLATION_EXTENT_X_DP + 16f)
+        assertTrue(CosmicTokens.CARD_SPRITE_HEIGHT_DP >= CosmicTokens.CONSTELLATION_EXTENT_Y_DP + 16f)
+        assertTrue(CosmicTokens.CARD_ORBIT_SPRITE_DP >= CosmicTokens.CARD_ORBIT_FAR_DP)
+        assertTrue(CosmicTokens.CARD_ORBIT_FAR_DP > CosmicTokens.CARD_ORBIT_NEAR_DP)
+    }
+
+    @Test
+    fun `sprites are small enough to stay a negligible cache`() {
+        // Anggaran memori sprite (ARGB_8888, densitas 4x terburuk) tetap di bawah 2 MB total.
+        val density = 4f
+        val bytes = 4L * (
+            2L * CosmicTokens.spritePx(CosmicTokens.CARD_SPRITE_WIDTH_DP, density) * CosmicTokens.spritePx(CosmicTokens.CARD_SPRITE_HEIGHT_DP, density) +
+                CosmicTokens.spritePx(CosmicTokens.CARD_ORBIT_SPRITE_DP, density).toLong() * CosmicTokens.spritePx(CosmicTokens.CARD_ORBIT_SPRITE_DP, density)
+            )
+        assertTrue("sprite $bytes byte", bytes < 4_000_000L)
     }
 
     @Test

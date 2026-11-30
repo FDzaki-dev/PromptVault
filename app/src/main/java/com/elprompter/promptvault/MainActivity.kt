@@ -167,10 +167,15 @@ class MainActivity : ComponentActivity() {
             // Theme.kt) tersedia utk seluruh subtree, termasuk TactileSurface.
             val themeStyle by viewModel.themeStyle.collectAsStateWithLifecycle()
             PromptVaultTheme(themeStyle = themeStyle) {
-                // [Batch 1.0.37] Cosmic Orange: `colorScheme.background` transparan, latar ruang angkasa + ornamen
-                // digambar SEKALI di sini (statis, di-cache; lihat `CosmicTokens.kt`). Gaya lain: modifier kosong.
-                val backdrop = if (themeStyle == ThemeStyleOption.COSMIC_ORANGE) Modifier.cosmicBackdrop() else Modifier
-                Surface(modifier = Modifier.fillMaxSize().then(backdrop), color = MaterialTheme.colorScheme.background) {
+                // [Batch 1.0.37] Cosmic Orange: `colorScheme.background` transparan, latar ruang angkasa + ornamen.
+                // [Batch 1.0.39] Latar = layer offscreen statis yang dirender SEKALI (tiap frame cuma 1 blit), maka ia
+                // WAJIB saudara (sibling) Surface, BUKAN modifier-nya: kalau menempel di Surface, seluruh isi layar ikut
+                // masuk layer dan dirender ulang tiap frame scroll (lebih parah). Gaya lain: tidak ada node tambahan.
+                Box(modifier = Modifier.fillMaxSize()) {
+                if (themeStyle == ThemeStyleOption.COSMIC_ORANGE) {
+                    Box(modifier = Modifier.fillMaxSize().cosmicBackdrop())
+                }
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     PromptVaultRoot(
                         viewModel = viewModel,
                         legacyPermissionRecheckTrigger = legacyPermissionRecheckTrigger,
@@ -189,6 +194,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
+                }
                 }
             }
         }

@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [PERF] Cosmic Orange: perbaikan stutter saat scroll -- Batch 1.0.39 (2026-11-30)
+
+Laporan user: scroll stutter di gaya Cosmic Orange. Penyebab (analisis, BELUM diprofil di device): "statis di `drawWithCache`" hanya membuat objek dibangun sekali, tetapi display list tetap DIEKSEKUSI ULANG tiap frame scroll. Tiap frame latar menjalankan 23 op (dua gradien radial hampir layar penuh + beberapa goresan path ber-shader) dan tiap kartu menjalankan sampai 9 op (2 gradien, 3 path berstroke, bola, cincin). Jumlah op kecil menyesatkan; yang mahal adalah isi piksel dan tessellation yang berulang.
+
+- Prinsip baru: kerja mahal SEKALI, tiap frame hanya menempel hasilnya.
+- Latar: `cosmicBackdrop()` sekarang layer offscreen (`graphicsLayer` Offscreen) yang dirender sekali oleh GPU; tiap frame 1 blit tekstur. Dipasang sebagai sibling `Surface` di `MainActivity` (Box + node tersendiri), BUKAN modifier Surface: bila menempel di Surface, seluruh isi layar ikut masuk layer dan terrender ulang tiap frame. Gaya lain tidak mendapat node tambahan.
+- Kartu: `cosmicCardOrnament()` sekarang `drawImage` sprite `ImageBitmap` prarender sekali per densitas (kanan-atas: kilau + rasi + planet mini bercincin; kanan-bawah: busur orbit + bulan). FULL = 2 gambar, GLOW = 1, kartu pendek = 0. Tanpa shader/path/goresan langsung per kartu per frame. Kilau ungu kiri-bawah dibuang (nilai visual kecil). Sprite total sekitar 1 MB, dibangun saat kartu pertama digambar.
+- Tampilan 3D (bola berbayang, cincin depan/belakang, cakrawala, bevel border, planet mini) dipertahankan.
+- Hanya `MainActivity.kt`, `ui/theme/CosmicTokens.kt`, `CosmicTokensTest.kt`, dan docs yang berubah.
+
+Tes 154 total (hapus 3 tes glow-radius yang kodenya dibuang; +3 tes sprite: ukuran piksel, muat rasi/busur, anggaran memori). Terverifikasi: bagian murni + 25 tes JVM lulus dengan kotlinc 2.1.20 nyata (stub JUnit); `CosmicTokens.kt` dan `MainActivity.kt` lolos cek sintaks (hanya error referensi pustaka); preflight. NOT VERIFIED: build penuh (CI), kelancaran scroll dan tampilan di device.
+
 ## [TEMA] Cosmic Orange: efek 3D statis, tetap ringan di GPU -- Batch 1.0.38 (2026-11-30)
 
 Permintaan eksplisit user: efek 3D terasa, tetap ringan di GPU. Hanya `ui/theme/CosmicTokens.kt` + `CosmicTokensTest.kt` + docs yang berubah; tidak ada file lain, tidak ada enum/kontrak baru.

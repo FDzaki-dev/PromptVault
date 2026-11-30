@@ -3,15 +3,22 @@ package com.elprompter.promptvault.ui.theme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -27,18 +34,20 @@ import kotlin.math.sin
  * `insetWell` biasa + ornamen "rasi bintang" (garis bintang) kanan-atas, kilau nebula di dua pojok,
  * dan busur orbit kanan-bawah.
  *
- * Anggaran GPU (SYARAT KERAS user, jangan dilanggar): semua ornamen = op `draw*` statis di `drawWithCache`
- * (brush/path/titik dibangun SEKALI per ukuran, digambar ulang hanya saat ukuran berubah). DILARANG:
- * blur, RenderEffect, `graphicsLayer` offscreen, shadow native, animasi/infinite transition, bitmap runtime.
- * Latar (23 op): 1 `drawRect` solid + 2 nebula (gradien radial, hanya persegi pembatasnya) + cakrawala planet raksasa
- * (1 path isi + 2 goresan, hanya ~40-90dp terbawah) + planet bola (cincin belakang 2, cakram penutup 1, badan 1,
- * terminator 1, kilap 1, atmosfer 1, cincin depan 2) + 2 busur + 2 bulan bola + 3 `drawPoints` + 1 `drawPath` (kilau).
- * Kartu (maks 9 op): 2 kilau pojok, busur orbit, rasi + bintang, kilau, dan planet mini bercincin; tiap op hanya
- * menyentuh pojoknya sendiri.
- *
- * Efek 3D = isyarat kedalaman STATIS dengan satu arah cahaya konsisten (kiri-atas): bola berbayang (kilap + terminator
- * + atmosfer), cincin depan/belakang dengan cakram penutup (oklusi), cakrawala planet raksasa di depan planet kecil
- * di depan bintang (3 lapis jarak), bevel border kartu terang di kiri-atas. Tanpa sensor/animasi/parallax runtime.
+ * ANGGARAN GPU (SYARAT KERAS user, jangan dilanggar). Pelajaran Batch 1.0.39: "statis di `drawWithCache`" BELUM
+ * berarti murah, karena display list tetap DIEKSEKUSI ULANG tiap frame scroll: gradien layar penuh + goresan path
+ * per kartu = isi piksel dan tessellation berulang -> stutter. Aturannya sekarang: pekerjaan mahal dikerjakan SEKALI,
+ * tiap frame hanya menempel hasilnya.
+ * - Latar: SATU layer offscreen (`graphicsLayer` Offscreen) yang dirender sekali oleh GPU (23 op gambar: nebula,
+ *   cakrawala, planet bola, cincin, orbit, bulan, bintang); tiap frame = 1 blit tekstur. Layer ini SATU-SATUNYA
+ *   yang boleh offscreen, dan WAJIB saudara (sibling) Surface di root, bukan modifier-nya (lihat `MainActivity`).
+ * - Kartu: ornamen di-prarender SEKALI per densitas ke `ImageBitmap` kecil (sprite kanan-atas + sprite orbit kanan-bawah);
+ *   tiap kartu hanya 1-2 `drawImage` 1:1 tanpa shader. Cache sprite global (+-1 MB), dibangun saat kartu pertama digambar.
+ * - DILARANG: blur, RenderEffect, shadow native, animasi/infinite transition, sensor, layer offscreen per kartu, dan
+ *   gradien/path/goresan yang digambar langsung per kartu per frame.
+ * Efek 3D = isyarat kedalaman statis dengan satu arah cahaya (kiri-atas): bola berbayang (kilap + terminator + atmosfer),
+ * cincin depan/belakang dengan cakram penutup (oklusi), cakrawala planet raksasa di depan planet kecil di depan bintang
+ * (3 lapis jarak), bevel border kartu terang di kiri-atas.
  *
  * Batas alpha di bawah dihitung WCAG terhadap TextSecondary (lihat KDoc `CosmicTextSecondary`): menaikkannya
  * tanpa menghitung ulang kontras = regresi keterbacaan.
@@ -67,9 +76,6 @@ object CosmicTokens {
     /** Alpha puncak kilau nebula oranye di pojok kanan-atas kartu. */
     const val CARD_GLOW_ALPHA = 0.16f
 
-    /** Alpha puncak kilau ungu di pojok kiri-bawah kartu. */
-    const val CARD_GLOW_VIOLET_ALPHA = 0.09f
-
     /** Tebal border kartu ("rim orbit"), dp. */
     const val RIM_WIDTH_DP = 1f
 
@@ -77,8 +83,18 @@ object CosmicTokens {
     const val BACKDROP_STAR_COUNT = 86
     const val BACKDROP_STAR_SEED = 7461
 
-    /** Radius maksimum kilau pojok kartu, dp (kartu lebar tidak boleh menyebar jadi kabut penuh). */
-    const val CARD_GLOW_MAX_DP = 160f
+    /** Sprite kartu kanan-atas (kilau + rasi + planet mini), dp. Radius kilau = tinggi sprite. */
+    const val CARD_SPRITE_WIDTH_DP = 150f
+    const val CARD_SPRITE_HEIGHT_DP = 100f
+
+    /** Sprite orbit kanan-bawah (persegi) dan radius dua busurnya, dp; busur terjauh harus muat di sprite. */
+    const val CARD_ORBIT_SPRITE_DP = 100f
+    const val CARD_ORBIT_NEAR_DP = 64f
+    const val CARD_ORBIT_FAR_DP = 99f
+
+    /** Jangkauan rasi bintang dari pojok kanan-atas kartu, dp (titik terjauh); harus muat di sprite kanan-atas. */
+    const val CONSTELLATION_EXTENT_X_DP = 62f
+    const val CONSTELLATION_EXTENT_Y_DP = 40f
 
     /** Di bawah tinggi ini kartu TANPA ornamen sama sekali. */
     const val CARD_ORNAMENT_MIN_HEIGHT_DP = 28f
@@ -94,8 +110,6 @@ object CosmicTokens {
     private const val LCG_RANGE = 16777216f
     private const val BRIGHT_FRACTION = 0.09f
     private const val MEDIUM_FRACTION = 0.26f
-    private const val GLOW_WIDTH_FRACTION = 0.6f
-    private const val GLOW_HEIGHT_FACTOR = 1.2f
 
     /** Seberapa banyak ornamen yang digambar untuk kartu berukuran tertentu. */
     enum class CardOrnamentLevel { NONE, GLOW, FULL }
@@ -110,11 +124,8 @@ object CosmicTokens {
         else -> CardOrnamentLevel.FULL
     }
 
-    /** Pure. Radius kilau pojok kartu (px): tidak melebihi 60% lebar, 120% tinggi, maupun [maxPx]; 0 bila ukuran tidak valid. */
-    fun cardGlowRadiusPx(widthPx: Float, heightPx: Float, maxPx: Float): Float {
-        if (widthPx <= 0f || heightPx <= 0f || maxPx <= 0f) return 0f
-        return minOf(widthPx * GLOW_WIDTH_FRACTION, heightPx * GLOW_HEIGHT_FACTOR, maxPx)
-    }
+    /** Pure. Ukuran sprite dalam piksel: dp x densitas dibulatkan ke atas, minimal 1 px. */
+    fun spritePx(dp: Float, density: Float): Int = kotlin.math.ceil(dp * density).toInt().coerceAtLeast(1)
 
     /**
      * Pure. Medan bintang deterministik (LCG 32-bit): `[x0, y0, x1, y1, ...]` ternormalisasi, tiap nilai >= 0 dan < 1.
@@ -226,6 +237,7 @@ private const val HAIRLINE_DP = 1f
 private const val SPARKLE_INNER_RATIO = 0.22f
 private const val MOON_NEAR_DEGREES = 150.0
 private const val MOON_FAR_DEGREES = 125.0
+private const val ORBIT_MOON_DEGREES = 225.0
 private const val HALF_TURN_DEGREES = 180.0
 
 private val SparkleSpots = listOf(
@@ -267,9 +279,15 @@ private fun Path.sparkle(cx: Float, cy: Float, outer: Float) {
  * [Batch 1.0.37] Latar Cosmic Orange, dipasang SEKALI di root (`MainActivity`) hanya saat gaya aktif. Layar-layar
  * transparan (`CosmicOrangeColors.background` = Transparent) sehingga tidak perlu menyentuh satu pun `Scaffold`.
  * Ornamen paling terlihat di status bar, top bar, margin, dan celah antar kartu (kartu opak menutup sisanya).
- * Statis, di-cache per ukuran; 23 op gambar total (lihat [CosmicTokens]).
+ *
+ * [Batch 1.0.39] Perbaikan stutter scroll: 23 op gambar (gradien layar penuh, goresan path) dulu dieksekusi ULANG tiap
+ * frame. Sekarang node ini layer offscreen: dirender sekali, tiap frame cuma 1 blit tekstur. SYARAT: dipasang sebagai
+ * node SENDIRI (saudara Surface) -- bila menempel di node yang membungkus isi layar, seluruh isi ikut terrender ulang
+ * tiap frame. Tidak ada state yang dibaca di sini, jadi layer tidak pernah di-invalidasi kecuali ukuran berubah.
  */
-internal fun Modifier.cosmicBackdrop(): Modifier = this.drawWithCache {
+internal fun Modifier.cosmicBackdrop(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithCache {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) {
@@ -465,13 +483,124 @@ internal fun Modifier.cosmicBackdrop(): Modifier = this.drawWithCache {
     }
 }
 
+/** Sprite ornamen kartu hasil prarender: sekali per densitas, dipakai semua kartu. */
+private class CardSprites(
+    val density: Float,
+    val glow: ImageBitmap,
+    val full: ImageBitmap,
+    val orbit: ImageBitmap
+)
+
+/** Hanya diakses dari thread UI (fase draw Compose); sengaja tanpa kunci. */
+private var cardSpriteCache: CardSprites? = null
+
+private fun cardSprites(density: Density): CardSprites {
+    val cached = cardSpriteCache
+    if (cached != null && cached.density == density.density) return cached
+    val built = CardSprites(
+        density = density.density,
+        glow = renderSprite(density, CosmicTokens.CARD_SPRITE_WIDTH_DP, CosmicTokens.CARD_SPRITE_HEIGHT_DP) { spriteGlow() },
+        full = renderSprite(density, CosmicTokens.CARD_SPRITE_WIDTH_DP, CosmicTokens.CARD_SPRITE_HEIGHT_DP) {
+            spriteGlow()
+            spriteConstellation()
+        },
+        orbit = renderSprite(density, CosmicTokens.CARD_ORBIT_SPRITE_DP, CosmicTokens.CARD_ORBIT_SPRITE_DP) { spriteOrbits() }
+    )
+    cardSpriteCache = built
+    return built
+}
+
+private fun renderSprite(density: Density, widthDp: Float, heightDp: Float, block: DrawScope.() -> Unit): ImageBitmap {
+    val wPx = CosmicTokens.spritePx(widthDp, density.density)
+    val hPx = CosmicTokens.spritePx(heightDp, density.density)
+    val image = ImageBitmap(wPx, hPx)
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(wPx.toFloat(), hPx.toFloat()), block)
+    return image
+}
+
+/** Kilau nebula oranye di pojok kanan-atas sprite (seperempat lingkaran berjari-jari = tinggi sprite). */
+private fun DrawScope.spriteGlow() {
+    val r = size.height
+    val brush = Brush.radialGradient(
+        0f to CosmicOrange.copy(alpha = CosmicTokens.CARD_GLOW_ALPHA),
+        0.5f to CosmicOrange.copy(alpha = CosmicTokens.CARD_GLOW_ALPHA * 0.31f),
+        1f to Color.Transparent,
+        center = Offset(size.width, 0f),
+        radius = r
+    )
+    drawRect(brush = brush, topLeft = Offset(size.width - r, 0f), size = Size(r, r))
+}
+
+/** Rasi bintang bergaris tipis + bintang + kilau + planet mini bercincin (bola berbayang), diukur dari pojok kanan-atas. */
+private fun DrawScope.spriteConstellation() {
+    val w = size.width
+    val hair = Stroke(width = 0.8.dp.toPx())
+    val p0 = Offset(w - 16.dp.toPx(), 14.dp.toPx())
+    val p1 = Offset(w - 38.dp.toPx(), 22.dp.toPx())
+    val p2 = Offset(w - 30.dp.toPx(), 40.dp.toPx())
+    val p3 = Offset(w - CosmicTokens.CONSTELLATION_EXTENT_X_DP.dp.toPx(), 12.dp.toPx())
+    val p4 = Offset(w - 52.dp.toPx(), 36.dp.toPx())
+    val lines = Path().apply {
+        moveTo(p3.x, p3.y)
+        lineTo(p1.x, p1.y)
+        lineTo(p0.x, p0.y)
+        moveTo(p1.x, p1.y)
+        lineTo(p2.x, p2.y)
+    }
+    drawPath(path = lines, color = ConstellationLine.copy(alpha = 0.22f), style = hair)
+    drawPoints(listOf(p2, p4), PointMode.Points, StarWarmWhite.copy(alpha = 0.60f), 1.8.dp.toPx(), StrokeCap.Round)
+    drawPoints(listOf(p0, p3), PointMode.Points, StarGold.copy(alpha = 0.80f), 2.6.dp.toPx(), StrokeCap.Round)
+    drawPath(path = Path().apply { sparkle(p0.x, p0.y, 6.dp.toPx()) }, color = StarWarmWhite.copy(alpha = 0.85f))
+    val orbRadius = 6.dp.toPx()
+    drawCircle(
+        brush = sphereBrush(
+            p1,
+            orbRadius,
+            SpecWhite.copy(alpha = 0.95f),
+            PlanetBody.copy(alpha = 0.90f),
+            PlanetShade.copy(alpha = 0.90f)
+        ),
+        radius = orbRadius,
+        center = p1
+    )
+    rotate(degrees = RING_TILT_DEGREES, pivot = p1) {
+        drawOval(
+            color = CosmicOrange.copy(alpha = 0.55f),
+            topLeft = Offset(p1.x - orbRadius * 2.1f, p1.y - orbRadius * 0.55f),
+            size = Size(orbRadius * 4.2f, orbRadius * 1.1f),
+            style = hair
+        )
+    }
+}
+
+/** Dua busur orbit berpusat di pojok kanan-bawah sprite + bulan mini bola di busur dalam. */
+private fun DrawScope.spriteOrbits() {
+    val s = size.width
+    val hair = Stroke(width = 0.8.dp.toPx())
+    val near = CosmicTokens.CARD_ORBIT_NEAR_DP.dp.toPx()
+    val far = CosmicTokens.CARD_ORBIT_FAR_DP.dp.toPx()
+    val color = OrbitViolet.copy(alpha = 0.20f)
+    drawArc(color, 180f, 90f, false, Offset(s - near, s - near), Size(near * 2f, near * 2f), style = hair)
+    drawArc(color, 180f, 90f, false, Offset(s - far, s - far), Size(far * 2f, far * 2f), style = hair)
+    val angle = ORBIT_MOON_DEGREES * PI / HALF_TURN_DEGREES
+    val moon = Offset(s + near * cos(angle).toFloat(), s + near * sin(angle).toFloat())
+    val moonRadius = 2.5.dp.toPx()
+    drawCircle(
+        brush = sphereBrush(moon, moonRadius, SpecWhite.copy(alpha = 0.95f), OrbitViolet.copy(alpha = 0.80f), PlanetShade.copy(alpha = 0.90f)),
+        radius = moonRadius,
+        center = moon
+    )
+}
+
 /**
  * [Batch 1.0.37] Ornamen kartu Cosmic Orange, digambar DI BELAKANG lapisan sumur (`insetWell`) supaya bayangan
  * dalam tepi atas/kiri tetap meredam ornamen (kesan "dasar sumur dihiasi nebula", kedalaman tidak hilang).
- * Kanan-atas: kilau oranye + rasi bintang bergaris tipis + planet mini bercincin (bola berbayang, cahaya kiri-atas);
- * kiri-bawah: kilau ungu halus; kanan-bawah: busur orbit. Bevel kartu = `CosmicRimBrush` (border).
- * Teks umumnya rata kiri dan kontrol di kanan-tengah, jadi garis tipis ditaruh di pojok kosong. Level ornamen
- * mengikuti ukuran ([CosmicTokens.cardOrnamentLevel]); kartu sangat pendek tidak diberi apa pun.
+ *
+ * [Batch 1.0.39] Perbaikan stutter scroll: dulu tiap kartu menggambar 2 gradien + 3 path berstroke + bola + cincin
+ * langsung tiap frame. Sekarang semuanya dirender SEKALI ke sprite `ImageBitmap` (kanan-atas: kilau + rasi + planet
+ * mini bercincin; kanan-bawah: busur orbit + bulan; kilau ungu kiri-bawah dibuang, nilainya kecil) dan tiap kartu
+ * hanya `drawImage` 1:1 (FULL = 2 gambar, GLOW = 1 gambar, kartu pendek = 0). Sprite lebih besar dari kartu kecil
+ * dipotong oleh bentuk Surface. Bevel kartu = `CosmicRimBrush` (border).
  */
 internal fun Modifier.cosmicCardOrnament(): Modifier = this.drawWithCache {
     val w = size.width
@@ -480,78 +609,14 @@ internal fun Modifier.cosmicCardOrnament(): Modifier = this.drawWithCache {
     if (level == CosmicTokens.CardOrnamentLevel.NONE) {
         onDrawBehind { }
     } else {
-        val glowR = CosmicTokens.cardGlowRadiusPx(w, h, CosmicTokens.CARD_GLOW_MAX_DP.dp.toPx())
-        val glowOrange = Brush.radialGradient(
-            0f to CosmicOrange.copy(alpha = CosmicTokens.CARD_GLOW_ALPHA),
-            0.5f to CosmicOrange.copy(alpha = CosmicTokens.CARD_GLOW_ALPHA * 0.31f),
-            1f to Color.Transparent,
-            center = Offset(w, 0f),
-            radius = glowR
-        )
-        val glowVioletR = glowR * 0.8f
-        val glowViolet = Brush.radialGradient(
-            0f to OrbitViolet.copy(alpha = CosmicTokens.CARD_GLOW_VIOLET_ALPHA),
-            1f to Color.Transparent,
-            center = Offset(0f, h),
-            radius = glowVioletR
-        )
-
-        val full = level == CosmicTokens.CardOrnamentLevel.FULL
-        val hair = Stroke(width = 0.8.dp.toPx())
-        val p0 = Offset(w - 16.dp.toPx(), 14.dp.toPx())
-        val p1 = Offset(w - 38.dp.toPx(), 22.dp.toPx())
-        val p2 = Offset(w - 30.dp.toPx(), 40.dp.toPx())
-        val p3 = Offset(w - 62.dp.toPx(), 12.dp.toPx())
-        val p4 = Offset(w - 52.dp.toPx(), 36.dp.toPx())
-        val lines = Path()
-        val sparkle = Path()
-        val orbits = Path()
-        val brightDots = listOf(p0, p3)
-        val softDots = listOf(p2, p4)
-        val orbRadius = 6.dp.toPx()
-        val orbBrush = sphereBrush(
-            p1,
-            orbRadius,
-            SpecWhite.copy(alpha = 0.95f),
-            PlanetBody.copy(alpha = 0.90f),
-            PlanetShade.copy(alpha = 0.90f)
-        )
-        val orbRingColor = CosmicOrange.copy(alpha = 0.55f)
-        val orbRingTopLeft = Offset(p1.x - orbRadius * 2.1f, p1.y - orbRadius * 0.55f)
-        val orbRingSize = Size(orbRadius * 4.2f, orbRadius * 1.1f)
-        if (full) {
-            lines.moveTo(p3.x, p3.y)
-            lines.lineTo(p1.x, p1.y)
-            lines.lineTo(p0.x, p0.y)
-            lines.moveTo(p1.x, p1.y)
-            lines.lineTo(p2.x, p2.y)
-            sparkle.sparkle(p0.x, p0.y, 6.dp.toPx())
-            val near = minOf(h * 0.85f, 64.dp.toPx())
-            val far = near * 1.55f
-            orbits.arcTo(Rect(center = Offset(w, h), radius = near), 180f, 90f, true)
-            orbits.arcTo(Rect(center = Offset(w, h), radius = far), 180f, 90f, true)
-        }
-        val lineColor = ConstellationLine.copy(alpha = 0.22f)
-        val orbitColor = OrbitViolet.copy(alpha = 0.20f)
-        val brightColor = StarGold.copy(alpha = 0.80f)
-        val softColor = StarWarmWhite.copy(alpha = 0.60f)
-        val sparkleColor = StarWarmWhite.copy(alpha = 0.85f)
-        val brightWidth = 2.6.dp.toPx()
-        val softWidth = 1.8.dp.toPx()
-
+        val sprites = cardSprites(this)
+        val glowOnly = level == CosmicTokens.CardOrnamentLevel.GLOW
         onDrawBehind {
-            drawRect(brush = glowOrange, topLeft = Offset(w - glowR, 0f), size = Size(glowR, glowR))
-            drawRect(brush = glowViolet, topLeft = Offset(0f, h - glowVioletR), size = Size(glowVioletR, glowVioletR))
-            if (full) {
-                drawPath(path = orbits, color = orbitColor, style = hair)
-                drawPath(path = lines, color = lineColor, style = hair)
-                drawPoints(points = softDots, pointMode = PointMode.Points, color = softColor, strokeWidth = softWidth, cap = StrokeCap.Round)
-                drawPoints(points = brightDots, pointMode = PointMode.Points, color = brightColor, strokeWidth = brightWidth, cap = StrokeCap.Round)
-                drawPath(path = sparkle, color = sparkleColor)
-                drawCircle(brush = orbBrush, radius = orbRadius, center = p1)
-                rotate(degrees = RING_TILT_DEGREES, pivot = p1) {
-                    drawOval(color = orbRingColor, topLeft = orbRingTopLeft, size = orbRingSize, style = hair)
-                }
+            if (glowOnly) {
+                drawImage(sprites.glow, Offset(w - sprites.glow.width, 0f))
+            } else {
+                drawImage(sprites.full, Offset(w - sprites.full.width, 0f))
+                drawImage(sprites.orbit, Offset(w - sprites.orbit.width, h - sprites.orbit.height))
             }
         }
     }
