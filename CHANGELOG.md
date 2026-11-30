@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TEMA] Sumur kartu dipertegas + efek tekan baris menu -- Batch 1.0.35 (2026-11-30)
+
+Laporan user: "kartu masih aja datar, saat di-press cuma ripple". Penyebab (terbukti dari simulasi piksel dengan warna asli, `0xFF181A20` di atas latar `0xFF0D0E12`): sumur 1.0.34 memakai profil kontrol kecil x1.5, jadi bayangan hitam hanya turun ~10-25 level dari isi kartu dan tepi atas/kiri justru LEBIH GELAP dari latar (kartu menyatu dgn latar); shadow native + gradien fill Neumorphism dibuang untuk kartu, jadi tak ada isyarat kedalaman lain. Tekan: baris menu Home (`GroupedListRow`) hanya ripple `LocalIndication`.
+
+- `ui/theme/InsetWellTokens.kt`: `cardProfile(style)` (profil khusus kartu: bayangan 8-14dp pekat 0.80-0.95, rim 0.24-0.38, alas menerang 0.08-0.12 ke kanan-bawah, urutan Neumorphism > Glass > Material3 > Cupertino) dan `pressProfile(style)` (turunan kartu, kedalaman x0.7, tanpa angkat alas). `CARD_DEPTH_SCALE` dihapus. Profil kontrol kecil (`profile`) TIDAK berubah. Simulasi: selisih bayangan ~10-25 -> ~25-36 level, rim ~13-41 -> ~35-69 level; kontras teks sekunder di alas terterang tetap ~7:1.
+- `ui/components/TactileSurface.kt`: `well` kini memakai `cardProfile` (bukan profil kontrol x1.5). `ui/components/InsetWell.kt`: hanya KDoc.
+- `ui/components/GroupedListRow.kt`: tekan = baris "tenggelam": alas digelapkan 16% + `insetWell(pressProfile)` + isi turun 1dp, area tekan diinset 8dp dan di-clip ke bentuk tema; ripple dilepas (`indication = null`). Padding total isi tetap (16 horizontal, 13 vertikal), indent garis pemisah 58dp tidak bergeser.
+- GPU: tetap 5 `drawRect` bergradien di-cache per kartu; saat tekan 1 sumur kecil + 1 `background`. Tanpa blur/RenderEffect/shadow native/layer offscreen.
+
+Tes: `InsetWellTokensTest` 7 -> 11 (harapan seluruh proyek 140). Terverifikasi: token + 11 tes dikompilasi dan lulus dengan kotlinc 2.1.20 nyata; 3 file Compose lolos cek sintaks kotlinc (hanya error "referensi tidak ditemukan"); preflight 14/14. NOT VERIFIED: kompilasi penuh (CI), tampilan dan rasa tekan di device, kontras teks di tepi kiri/atas kartu.
+Rollback: 4 file ke Batch 1.0.34 (`InsetWellTokens.kt`, `TactileSurface.kt`, `InsetWell.kt`, `GroupedListRow.kt`) + tes.
+
 ## [TEMA] Sumur realistis juga untuk KARTU (VaultCard) -- Batch 1.0.34 (2026-11-30)
 
 Laporan user: "kartu tetap datar, di mana efeknya?". Penyebab (terbukti dari kode): Batch 1.0.33 hanya memasang sumur di permukaan `recessed` (track SegmentedControl, track switch OFF, grabber pill, tombol Scan saat ditekan). `VaultCard`, yang dipakai di semua layar, adalah permukaan TIMBUL (`recessed=false`) sehingga tidak tersentuh. Salah cakupan, bukan bug render.

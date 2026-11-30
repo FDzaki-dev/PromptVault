@@ -21,11 +21,11 @@ object InsetWellTokens {
     /** Pita bayangan dalam tidak boleh menutup lebih dari porsi ini dari sisi terpendek (kontrol kecil, mis. grabber pill). */
     const val MAX_DEPTH_FRACTION = 0.42f
 
-    /**
-     * [Batch 1.0.34] Kartu (`VaultCard`, `well = true`) jauh lebih besar dari track/switch, jadi kedalaman
-     * profil dikali skala ini supaya sumur terlihat di kartu; tetap dibatasi [MAX_DEPTH_FRACTION].
-     */
-    const val CARD_DEPTH_SCALE = 1.5f
+    /** [Batch 1.0.35] Saat baris ditekan, kedalaman sumur = porsi dari kedalaman profil kartu (baris jauh lebih kecil dari kartu). */
+    const val PRESS_DEPTH_FRACTION = 0.7f
+
+    /** [Batch 1.0.35] Alas baris yang ditekan digelapkan (hitam) sebesar ini supaya terbaca "tenggelam", bukan sekadar bergaris tepi. */
+    const val PRESS_FLOOR_DARKEN_ALPHA = 0.16f
 
     /** Lebar pita rim terang (bawah/kanan) = porsi dari kedalaman bayangan; rim sengaja lebih tipis. */
     const val RIM_DEPTH_FRACTION = 0.45f
@@ -50,12 +50,42 @@ object InsetWellTokens {
     private val Material3 = Profile(depthDp = 6f, shadowAlpha = 0.60f, rimAlpha = 0.14f, floorLiftAlpha = 0.035f)
     private val Cupertino = Profile(depthDp = 4f, shadowAlpha = 0.42f, rimAlpha = 0.12f, floorLiftAlpha = 0.03f)
 
+    /**
+     * [Batch 1.0.35] Profil KHUSUS kartu (`VaultCard`, `well = true`). Penyebab kartu terlihat datar di 1.0.34:
+     * bayangan hitam di atas fill gelap (0xFF181A20) hanya turun ~10-25 level dan tepi atas/kiri jadi LEBIH
+     * GELAP dari latar (0xFF0D0E12), jadi kartu menyatu dgn latar. Perbaikan: bayangan lebih lebar dan pekat,
+     * rim bibir sumur jauh lebih terang, dan alas menerang jelas ke kanan-bawah (sumber kontras = alas terang
+     * vs tepi gelap, bukan hitam vs hampir-hitam). Profil kontrol kecil ([profile]) TIDAK berubah.
+     */
+    private val CardNeumorphism = Profile(depthDp = 14f, shadowAlpha = 0.95f, rimAlpha = 0.38f, floorLiftAlpha = 0.12f)
+    private val CardGlass = Profile(depthDp = 12f, shadowAlpha = 0.92f, rimAlpha = 0.34f, floorLiftAlpha = 0.11f)
+    private val CardMaterial3 = Profile(depthDp = 11f, shadowAlpha = 0.90f, rimAlpha = 0.30f, floorLiftAlpha = 0.10f)
+    private val CardCupertino = Profile(depthDp = 8f, shadowAlpha = 0.80f, rimAlpha = 0.24f, floorLiftAlpha = 0.08f)
+
     /** Pure. Neumorphism paling dalam; Cupertino paling halus (flat iOS). */
     fun profile(style: ThemeStyleOption): Profile = when (style) {
         ThemeStyleOption.NEUMORPHISM -> Neumorphism
         ThemeStyleOption.GLASSMORPHISM -> Glass
         ThemeStyleOption.MATERIAL3 -> Material3
         ThemeStyleOption.CUPERTINO -> Cupertino
+    }
+
+    /** Pure. Profil sumur untuk kartu besar; urutan kekuatan antar gaya sama dgn [profile]. */
+    fun cardProfile(style: ThemeStyleOption): Profile = when (style) {
+        ThemeStyleOption.NEUMORPHISM -> CardNeumorphism
+        ThemeStyleOption.GLASSMORPHISM -> CardGlass
+        ThemeStyleOption.MATERIAL3 -> CardMaterial3
+        ThemeStyleOption.CUPERTINO -> CardCupertino
+    }
+
+    /**
+     * Pure. Profil sumur untuk baris yang sedang ditekan (mis. `GroupedListRow`): turunan [cardProfile],
+     * lebih dangkal ([PRESS_DEPTH_FRACTION]) dan tanpa pengangkatan alas (alas justru digelapkan, lihat
+     * [PRESS_FLOOR_DARKEN_ALPHA]).
+     */
+    fun pressProfile(style: ThemeStyleOption): Profile {
+        val card = cardProfile(style)
+        return card.copy(depthDp = card.depthDp * PRESS_DEPTH_FRACTION, floorLiftAlpha = 0f)
     }
 
     /** Pure. Kedalaman efektif (px) setelah dibatasi ukuran elemen; 0 bila ukuran tidak valid. */

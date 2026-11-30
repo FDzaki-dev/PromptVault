@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** [Batch 1.0.33] Pure JVM: kontrak token sumur (kekuatan per gaya, pembatasan ukuran). */
+/** [Batch 1.0.33, +1.0.35] Pure JVM: kontrak token sumur (kekuatan per gaya, profil kartu/tekan, pembatasan ukuran). */
 class InsetWellTokensTest {
 
     @Test
@@ -59,14 +59,60 @@ class InsetWellTokensTest {
     }
 
     @Test
-    fun `card well is deeper than a control well but stays clamped`() {
-        assertTrue(InsetWellTokens.CARD_DEPTH_SCALE > 1f && InsetWellTokens.CARD_DEPTH_SCALE <= 2f)
+    fun `card profile is stronger than control profile in every style`() {
         for (style in ThemeStyleOption.values()) {
-            val base = InsetWellTokens.profile(style).depthDp
-            val card = InsetWellTokens.effectiveDepthPx(base * InsetWellTokens.CARD_DEPTH_SCALE, 400f, 300f)
-            assertTrue("$style kartu harus lebih dalam", card > base)
+            val control = InsetWellTokens.profile(style)
+            val card = InsetWellTokens.cardProfile(style)
+            assertTrue("$style kartu harus lebih dalam", card.depthDp > control.depthDp)
+            assertTrue("$style bayangan kartu harus lebih pekat", card.shadowAlpha > control.shadowAlpha && card.shadowAlpha <= 1f)
+            assertTrue("$style rim kartu harus lebih terang", card.rimAlpha > control.rimAlpha && card.rimAlpha <= 1f)
+            assertTrue("$style alas kartu harus lebih terang dari kontrol", card.floorLiftAlpha > control.floorLiftAlpha)
         }
+    }
+
+    @Test
+    fun `card floor lift stays under the text contrast ceiling`() {
+        // 0.12 di fill 0xFF181A20 -> alas ~0xFF34353B: teks sekunder 0xFFC1C5CD tetap ~7:1 (WCAG AAA).
+        for (style in ThemeStyleOption.values()) {
+            val card = InsetWellTokens.cardProfile(style)
+            assertTrue("$style alas terlalu terang", card.floorLiftAlpha <= 0.12f)
+            assertTrue("$style alas harus lebih redup dari rim", card.floorLiftAlpha < card.rimAlpha)
+        }
+    }
+
+    @Test
+    fun `card profile keeps the style ordering`() {
+        val order = listOf(
+            ThemeStyleOption.NEUMORPHISM,
+            ThemeStyleOption.GLASSMORPHISM,
+            ThemeStyleOption.MATERIAL3,
+            ThemeStyleOption.CUPERTINO
+        ).map { InsetWellTokens.cardProfile(it) }
+        for (i in 0 until order.size - 1) {
+            assertTrue(order[i].depthDp > order[i + 1].depthDp)
+            assertTrue(order[i].shadowAlpha > order[i + 1].shadowAlpha)
+            assertTrue(order[i].rimAlpha > order[i + 1].rimAlpha)
+            assertTrue(order[i].floorLiftAlpha > order[i + 1].floorLiftAlpha)
+        }
+    }
+
+    @Test
+    fun `card depth is clamped on a short card`() {
         assertEquals(8.4f, InsetWellTokens.effectiveDepthPx(15f, 100f, 20f), 0.0001f)
+    }
+
+    @Test
+    fun `press profile is shallower than card and has no floor lift`() {
+        for (style in ThemeStyleOption.values()) {
+            val card = InsetWellTokens.cardProfile(style)
+            val press = InsetWellTokens.pressProfile(style)
+            assertEquals("$style kedalaman tekan", card.depthDp * InsetWellTokens.PRESS_DEPTH_FRACTION, press.depthDp, 0.0001f)
+            assertTrue("$style tekan lebih dangkal", press.depthDp < card.depthDp)
+            assertEquals("$style alas tidak diangkat saat tekan", 0f, press.floorLiftAlpha, 0f)
+            assertEquals("$style bayangan sama", card.shadowAlpha, press.shadowAlpha, 0f)
+            assertEquals("$style rim sama", card.rimAlpha, press.rimAlpha, 0f)
+        }
+        assertTrue(InsetWellTokens.PRESS_FLOOR_DARKEN_ALPHA > 0f && InsetWellTokens.PRESS_FLOOR_DARKEN_ALPHA < 0.4f)
     }
 
     @Test

@@ -102,7 +102,7 @@ fun TactileSurface(
     stackedCardsTopLeft: Boolean = false,
     // [Batch 1.0.34] Opt-in: permukaan TIMBUL tetap diperlakukan sbg SUMUR (kartu). Sumur realistis
     // ([insetWell]) digambar di SEMUA gaya, tanpa shadow luar/tonal elevation (kartu "terukir" ke
-    // latar), kedalaman x [InsetWellTokens.CARD_DEPTH_SCALE]. Default `false` = 0 dampak ke caller
+    // latar), profil kartu [InsetWellTokens.cardProfile] (lebih dalam/terang dari kontrol kecil). Default `false` = 0 dampak ke caller
     // lain; HANYA `VaultCard` yang mengaktifkan. Beda dgn `recessed` (kontrol tenggelam kecil): warna,
     // alpha glass, border default M3/Cupertino/Glass, dan efek tumpukan Neumorphism TETAP seperti kartu.
     well: Boolean = false,
@@ -118,8 +118,7 @@ fun TactileSurface(
         Box(propagateMinConstraints = true) {
             Box(
                 modifier = Modifier.matchParentSize().insetWell(
-                    InsetWellTokens.profile(style),
-                    if (well && !recessed) InsetWellTokens.CARD_DEPTH_SCALE else 1f
+                    if (well && !recessed) InsetWellTokens.cardProfile(style) else InsetWellTokens.profile(style)
                 )
             )
             content()
