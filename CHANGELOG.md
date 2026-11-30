@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FITUR] Diagnostik: pengumpulan logcat app + dumpsys perizinan via Shizuku -- Batch 1.0.40 (2026-12-01)
+
+Permintaan eksplisit user: menu pengumpulan logcat app dan monitoring perizinan dumpsys via Shizuku di tab Diagnostik, untuk melihat apa yang memberatkan performa. Murni PENGUMPULAN: snapshot sekali jalan per ketukan tombol, bukan streaming, tanpa jadwal/pemantauan latar belakang. Aturan pinned #4 (DISCONTINUED) tidak dicabut; batch ini sah karena diminta eksplisit.
+
+- Kartu baru "Pengumpulan Performa (n/50)" di `DiagnosticsScreen`: tombol "Kumpulkan Logcat App" dan "Kumpulkan Perizinan (dumpsys)" (aktif hanya saat Shizuku READY), status hasil, daftar hasil (ketuk = pratinjau 12.000 karakter pertama; file lengkap utuh).
+- Logcat: `logcat -d -v threadtime --pid=<pid app>` (hanya proses app ini; baris TERBARU dipertahankan, maks 5.000 baris / 190.000 karakter). Perizinan: `dumpsys package <paket>` lalu `cmd appops get <paket>` (baca-saja; baris PERTAMA dipertahankan).
+- Hasil tersimpan di `Documents/PromptVault/diagnostics/diag_<jenis>_<waktu>_<id>.txt` via MediaStore (pola `CrashLogger`). Retensi FIFO maksimal 50 file: yang tertua dihapus saat file baru tersimpan (hanya penghapusan yang berhasil dihitung).
+- Kontrak IPC: `IFileOpsService.aidl` + `collectLogcat(pid, maxLines)` dan `collectPermissionDump(packageName)` (ditaruh paling akhir, nomor transaksi lama tidak bergeser); `ShizukuManager` versi user-service 1 -> 2. Perintah di-hardcode di service (whitelist), nama paket divalidasi regex, tiap perintah timeout 10 detik, keluaran dibatasi karena batas Binder ~1 MB. Kegagalan service dikembalikan sebagai stacktrace mentah.
+- File baru: `shizuku/DiagnosticCommands.kt` (logika murni + eksekusi proses), `util/DiagnosticCaptureStore.kt` (penyimpanan, FIFO, orkestrasi). Berubah: AIDL, `FileOpsUserService.kt`, `ShizukuManager.kt`, `DiagnosticsScreen.kt`, `strings.xml`. Total 8 file kode/tes karena kontrak IPC berubah.
+
+Tes +18 (total 172): `DiagnosticCommandsTest` (validasi paket, perintah satu-kali, batas buffer, eksekusi proses `/bin/sh`, timeout) dan `DiagnosticCaptureStoreTest` (nama file, FIFO, pratinjau). Terverifikasi: bagian murni + 18 tes JVM lulus dengan kotlinc 2.1.20 nyata (stub JUnit); service/store/layar lolos cek sintaks kotlinc (hanya error referensi pustaka); preflight 14/14. NOT VERIFIED: build penuh (CI), perilaku Shizuku/logcat/dumpsys di device, MediaStore di device.
+Rollback: AIDL, `FileOpsUserService.kt`, `ShizukuManager.kt`, `DiagnosticsScreen.kt`, `strings.xml` ke Batch 1.0.39; hapus `DiagnosticCommands.kt`, `DiagnosticCaptureStore.kt`, dan 2 tesnya.
+
 ## [PERF] Cosmic Orange: perbaikan stutter saat scroll -- Batch 1.0.39 (2026-11-30)
 
 Laporan user: scroll stutter di gaya Cosmic Orange. Penyebab (analisis, BELUM diprofil di device): "statis di `drawWithCache`" hanya membuat objek dibangun sekali, tetapi display list tetap DIEKSEKUSI ULANG tiap frame scroll. Tiap frame latar menjalankan 23 op (dua gradien radial hampir layar penuh + beberapa goresan path ber-shader) dan tiap kartu menjalankan sampai 9 op (2 gradien, 3 path berstroke, bola, cincin). Jumlah op kecil menyesatkan; yang mahal adalah isi piksel dan tessellation yang berulang.

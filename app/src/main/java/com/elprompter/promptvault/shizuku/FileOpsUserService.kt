@@ -93,6 +93,51 @@ class FileOpsUserService : IFileOpsService.Stub() {
         -1L
     }
 
+    /**
+     * Batch 1.0.40 (Diagnostik): `logcat -d` terbatas pada proses [pid] (pid app, dari sisi app),
+     * baris TERBARU yang dipertahankan. Snapshot sekali jalan, bukan streaming. `null` = pid tidak valid.
+     * Kegagalan tak terduga dikembalikan sebagai stacktrace mentah (bukan melempar lewat Binder).
+     */
+    override fun collectLogcat(pid: Int, maxLines: Int): String? {
+        val command = DiagnosticCommands.logcatCommand(pid) ?: return null
+        return try {
+            DiagnosticCommands.header("logcat") + DiagnosticCommands.runSection(
+                command = command,
+                maxLines = DiagnosticCommands.clampLogcatLines(maxLines),
+                maxChars = DiagnosticCommands.LOGCAT_MAX_CHARS,
+                keepTail = true
+            )
+        } catch (e: Exception) {
+            DiagnosticCommands.header("logcat") + "# EXCEPTION\n" + e.stackTraceToString()
+        }
+    }
+
+    /**
+     * Batch 1.0.40 (Diagnostik): `dumpsys package <paket>` (izin diminta/install/runtime) lalu
+     * `cmd appops get <paket>` (mode AppOps per izin), keduanya baca-saja. `null` = nama paket tidak valid.
+     */
+    override fun collectPermissionDump(packageName: String?): String? {
+        val dumpsys = DiagnosticCommands.dumpsysPackageCommand(packageName.orEmpty()) ?: return null
+        val appOps = DiagnosticCommands.appOpsCommand(packageName.orEmpty()) ?: return null
+        return try {
+            DiagnosticCommands.header("permissions") +
+                DiagnosticCommands.runSection(
+                    dumpsys,
+                    DiagnosticCommands.DUMPSYS_PACKAGE_MAX_LINES,
+                    DiagnosticCommands.DUMPSYS_PACKAGE_MAX_CHARS,
+                    keepTail = false
+                ) +
+                DiagnosticCommands.runSection(
+                    appOps,
+                    DiagnosticCommands.APPOPS_MAX_LINES,
+                    DiagnosticCommands.APPOPS_MAX_CHARS,
+                    keepTail = false
+                )
+        } catch (e: Exception) {
+            DiagnosticCommands.header("permissions") + "# EXCEPTION\n" + e.stackTraceToString()
+        }
+    }
+
     /** Dipanggil ShizukuManager saat unbind -- matikan proses ini sendiri, jangan jadi proses menggantung. */
     override fun destroy() {
         System.exit(0)

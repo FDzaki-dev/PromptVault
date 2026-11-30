@@ -19,14 +19,17 @@ import com.elprompter.promptvault.ui.components.VaultAlertDialog
 import com.elprompter.promptvault.ui.components.VaultCard
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,12 +37,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.elprompter.promptvault.shizuku.ShizukuManager
 import com.elprompter.promptvault.util.CrashLogger
+import com.elprompter.promptvault.util.DiagnosticCaptureStore
 import com.elprompter.promptvault.data.SettingsRepository
 import com.elprompter.promptvault.worker.AutoSortWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,6 +68,37 @@ fun DiagnosticsScreen(
     var crashLogs by remember { mutableStateOf<List<CrashLogger.CrashLogEntry>>(emptyList()) }
     var selectedLog by remember { mutableStateOf<CrashLogger.CrashLogEntry?>(null) }
     var openedLogContent by remember { mutableStateOf<String?>(null) }
+
+    // Batch 1.0.40: pengumpulan logcat app + dumpsys perizinan via Shizuku (snapshot sekali jalan).
+    val shizukuStatus by ShizukuManager.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var captures by remember { mutableStateOf<List<DiagnosticCaptureStore.Entry>>(emptyList()) }
+    var captureBusy by remember { mutableStateOf(false) }
+    var captureStatus by remember { mutableStateOf("") }
+    var selectedCapture by remember { mutableStateOf<DiagnosticCaptureStore.Entry?>(null) }
+    var openedCapture by remember { mutableStateOf<DiagnosticCaptureStore.Preview?>(null) }
+    val captureRunningText = stringResource(id = R.string.diag_capture_running)
+    val captureSavedFmt = stringResource(id = R.string.diag_capture_saved_fmt)
+    val captureNotReadyText = stringResource(id = R.string.diag_capture_err_not_ready)
+    val captureRejectedText = stringResource(id = R.string.diag_capture_err_rejected)
+    val captureServiceFmt = stringResource(id = R.string.diag_capture_err_service_fmt)
+    val captureStorageText = stringResource(id = R.string.diag_capture_err_storage)
+    val onCapture: (DiagnosticCaptureStore.Kind) -> Unit = { kind ->
+        scope.launch {
+            captureBusy = true
+            captureStatus = captureRunningText
+            val result = withContext(Dispatchers.IO) { DiagnosticCaptureStore.capture(context, kind) }
+            captureStatus = when (result.outcome) {
+                DiagnosticCaptureStore.Outcome.SAVED -> String.format(captureSavedFmt, result.fileName.orEmpty())
+                DiagnosticCaptureStore.Outcome.SHIZUKU_NOT_READY -> captureNotReadyText
+                DiagnosticCaptureStore.Outcome.REJECTED -> captureRejectedText
+                DiagnosticCaptureStore.Outcome.SERVICE_ERROR -> String.format(captureServiceFmt, result.detail.orEmpty())
+                DiagnosticCaptureStore.Outcome.STORAGE_FAILED -> captureStorageText
+            }
+            captures = withContext(Dispatchers.IO) { DiagnosticCaptureStore.list(context) }
+            captureBusy = false
+        }
+    }
 
     val loadingStatusText = stringResource(id = R.string.diag_loading_status)
     val loadingLogText = stringResource(id = R.string.diag_loading_log)
@@ -87,6 +125,7 @@ fun DiagnosticsScreen(
             errorFmt = statusErrorFmt
         )
         crashLogs = withContext(Dispatchers.IO) { CrashLogger.listLogs(context) }
+        captures = withContext(Dispatchers.IO) { DiagnosticCaptureStore.list(context) }
     }
 
     LaunchedEffect(selectedLog) {
@@ -94,6 +133,32 @@ fun DiagnosticsScreen(
         if (entry != null) {
             openedLogContent = loadingLogText
             openedLogContent = withContext(Dispatchers.IO) { CrashLogger.readLog(context, entry.uri) }
+        }
+    }
+
+    LaunchedEffect(selectedCapture) {
+        val entry = selectedCapture
+        if (entry != null) {
+            openedCapture = DiagnosticCaptureStore.Preview(loadingLogText, false)
+            openedCapture = withContext(Dispatchers.IO) { DiagnosticCaptureStore.readPreview(context, entry.uri) }
+        }
+    }
+
+    if (selectedCapture != null) {
+        VaultAlertDialog(
+            title = selectedCapture?.displayName ?: "",
+            dismissLabel = stringResource(id = R.string.diag_dialog_close),
+            onDismissRequest = { selectedCapture = null; openedCapture = null }
+        ) {
+            Column(modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                Text(openedCapture?.text.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                if (openedCapture?.truncated == true) {
+                    Text(
+                        stringResource(id = R.string.diag_capture_preview_truncated),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
         }
     }
 
@@ -206,6 +271,79 @@ fun DiagnosticsScreen(
                     }
                     if (crashLogs.size > 10) {
                         Text(stringResource(id = R.string.diag_crashlog_more_fmt, crashLogs.size - 10), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+
+        VaultCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(
+                    title = stringResource(
+                        id = R.string.diag_capture_title_fmt,
+                        captures.size,
+                        DiagnosticCaptureStore.MAX_CAPTURES
+                    ),
+                    description = stringResource(id = R.string.diag_capture_desc)
+                )
+                val shizukuReady = shizukuStatus == ShizukuManager.Status.READY
+                if (!shizukuReady) {
+                    Text(
+                        stringResource(id = R.string.diag_capture_shizuku_required),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onCapture(DiagnosticCaptureStore.Kind.LOGCAT) },
+                    enabled = shizukuReady && !captureBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                ) { Text(stringResource(id = R.string.diag_capture_logcat_button)) }
+                OutlinedButton(
+                    onClick = { onCapture(DiagnosticCaptureStore.Kind.PERMISSIONS) },
+                    enabled = shizukuReady && !captureBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                ) { Text(stringResource(id = R.string.diag_capture_perm_button)) }
+                if (captureStatus.isNotEmpty()) {
+                    Text(captureStatus, style = MaterialTheme.typography.bodySmall)
+                }
+                if (captures.isEmpty()) {
+                    Text(stringResource(id = R.string.diag_capture_empty), style = MaterialTheme.typography.bodySmall)
+                } else {
+                    val captureDateFmt = remember { SimpleDateFormat("dd MMM yyyy HH:mm", Locale.forLanguageTag("id-ID")) }
+                    captures.take(10).forEach { entry ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .sizeIn(minHeight = 48.dp)
+                                .clickable(indication = LocalIndication.current, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { selectedCapture = entry }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(
+                                    id = R.string.diag_capture_item_fmt,
+                                    entry.displayName,
+                                    captureDateFmt.format(Date(entry.dateAddedEpochSeconds * 1000)),
+                                    entry.sizeBytes
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                Icons.Filled.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.sizeIn(minWidth = 20.dp, minHeight = 20.dp)
+                            )
+                        }
+                    }
+                    if (captures.size > 10) {
+                        Text(stringResource(id = R.string.diag_capture_more_fmt, captures.size - 10), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

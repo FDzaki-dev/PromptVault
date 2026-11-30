@@ -53,7 +53,9 @@ object ShizukuManager {
             .daemon(false)
             .processNameSuffix("fileops")
             .debuggable(false)
-            .version(1)
+            // Batch 1.0.40: naik 1 -> 2 karena IFileOpsService menambah collectLogcat/collectPermissionDump;
+            // proses user-service lama (tanpa method itu) tidak boleh dipakai ulang.
+            .version(2)
     }
 
     private val serviceConnection = object : ServiceConnection {

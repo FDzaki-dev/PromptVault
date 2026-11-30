@@ -22,4 +22,14 @@ interface IFileOpsService {
     boolean deleteFile(String path);
     long fileLength(String path);
     void destroy();
+
+    // Batch 1.0.40, tab Diagnostik: pengumpulan SEKALI JALAN (snapshot, BUKAN
+    // streaming). Method BARU sengaja ditaruh PALING AKHIR supaya nomor
+    // transaksi method lama tidak bergeser. Perintah di sisi service di-hardcode
+    // (whitelist: logcat -d dan dumpsys/cmd appops baca-saja), tidak ada
+    // eksekusi perintah bebas dari app. Hasil = teks mentah berheader, dibatasi
+    // ukurannya (batas transaksi Binder ~1 MB). null = argumen ditolak
+    // (pid <= 0 atau nama paket tidak valid).
+    String collectLogcat(int pid, int maxLines);
+    String collectPermissionDump(String packageName);
 }
