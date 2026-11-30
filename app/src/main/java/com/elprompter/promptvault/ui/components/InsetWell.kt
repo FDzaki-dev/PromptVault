@@ -18,11 +18,12 @@ import com.elprompter.promptvault.ui.theme.InsetWellTokens
  * Murah: 5 `drawRect` bergradien kecil, tanpa blur/RenderEffect/offscreen layer. Brush dan ukuran
  * dihitung di `drawWithCache` (hanya saat ukuran berubah); gambarnya masuk display list sekali.
  * Parameter dari [InsetWellTokens.profile] sehingga kekuatan efek berbeda per gaya tema.
+ * [depthScale] (default 1) memperdalam sumur untuk elemen besar (kartu, [InsetWellTokens.CARD_DEPTH_SCALE]).
  */
-internal fun Modifier.insetWell(profile: InsetWellTokens.Profile): Modifier = this.drawWithCache {
+internal fun Modifier.insetWell(profile: InsetWellTokens.Profile, depthScale: Float = 1f): Modifier = this.drawWithCache {
     val w = size.width
     val h = size.height
-    val depth = InsetWellTokens.effectiveDepthPx(profile.depthDp.dp.toPx(), w, h)
+    val depth = InsetWellTokens.effectiveDepthPx(profile.depthDp.dp.toPx() * depthScale, w, h)
     if (depth <= 0f) {
         onDrawBehind { }
     } else {

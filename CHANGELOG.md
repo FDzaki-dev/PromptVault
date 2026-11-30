@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TEMA] Sumur realistis juga untuk KARTU (VaultCard) -- Batch 1.0.34 (2026-11-30)
+
+Laporan user: "kartu tetap datar, di mana efeknya?". Penyebab (terbukti dari kode): Batch 1.0.33 hanya memasang sumur di permukaan `recessed` (track SegmentedControl, track switch OFF, grabber pill, tombol Scan saat ditekan). `VaultCard`, yang dipakai di semua layar, adalah permukaan TIMBUL (`recessed=false`) sehingga tidak tersentuh. Salah cakupan, bukan bug render.
+
+- `ui/components/TactileSurface.kt`: parameter opt-in baru `well` (default `false`, 0 dampak ke pemanggil lain). `well = true` = permukaan timbul diperlakukan sebagai sumur di SEMUA gaya: `insetWell` digambar di belakang konten, shadow luar dan tonal elevation 0 (kartu "terukir" ke latar), kedalaman x`InsetWellTokens.CARD_DEPTH_SCALE` (1.5, tetap dibatasi 42% sisi terpendek). Warna, alpha glass, border default M3 (glint)/Cupertino (hairline)/Glass, dan tumpukan kartu Neumorphism TETAP seperti kartu; Neumorphism tanpa border platinum (sama seperti `recessed`).
+- `ui/components/VaultCard.kt`: `well = true` -> semua kartu (Home, Settings, Statistik, Diagnostik, Log Aktivitas, RuleCard, Panduan, dst) mendapat sumur. TIDAK berubah: kotak ikon, banner, dialog, ThemeStyleToggle, kontrol kecil.
+- `ui/components/InsetWell.kt`: parameter `depthScale` (default 1). `ui/theme/InsetWellTokens.kt`: `CARD_DEPTH_SCALE`. Anggaran GPU sama dengan 1.0.33: 5 `drawRect` bergradien per kartu, di-cache, tanpa blur/RenderEffect/offscreen layer; shadow native 14dp kartu Neumorphism dan 2 layer gradien fill penuh justru dihapus untuk kartu.
+
+Tes +1 (`InsetWellTokensTest`, total 7; harapan seluruh proyek 136). Terverifikasi: token + 7 tes dikompilasi dan lulus dengan kotlinc nyata; 3 file Compose lolos pengecekan sintaks kotlinc (hanya error "referensi tidak ditemukan" karena pustaka Compose tidak ada di sandbox). NOT VERIFIED: kompilasi penuh (CI), tampilan di device, kontras teks kartu di dekat tepi kiri/atas.
+Rollback: 4 file ke Batch 1.0.33 (`TactileSurface.kt`, `VaultCard.kt`, `InsetWell.kt`, `InsetWellTokens.kt`).
+
 ## [TEMA] Efek sumur/cekung realistis di semua tema -- Batch 1.0.33 (2026-11-29)
 
 Permintaan user: kedalaman sumur/cekung realistis ala Neumorphism, berlaku di SEMUA tema, tidak membebani GPU, dan bukan pencahayaan murahan yang menyatu dengan latar. Sebelumnya `recessed` hanya gradien fill terbalik (Neumorphism) atau fill lebih gelap tanpa cahaya (3 tema lain); di fill sangat gelap (`SurfaceContainerLowest` 0xFF090A0C, AMOLED) itu nyaris tak terbaca.

@@ -59,6 +59,17 @@ class InsetWellTokensTest {
     }
 
     @Test
+    fun `card well is deeper than a control well but stays clamped`() {
+        assertTrue(InsetWellTokens.CARD_DEPTH_SCALE > 1f && InsetWellTokens.CARD_DEPTH_SCALE <= 2f)
+        for (style in ThemeStyleOption.values()) {
+            val base = InsetWellTokens.profile(style).depthDp
+            val card = InsetWellTokens.effectiveDepthPx(base * InsetWellTokens.CARD_DEPTH_SCALE, 400f, 300f)
+            assertTrue("$style kartu harus lebih dalam", card > base)
+        }
+        assertEquals(8.4f, InsetWellTokens.effectiveDepthPx(15f, 100f, 20f), 0.0001f)
+    }
+
+    @Test
     fun `rim band is thinner than the shadow band`() {
         assertEquals(4.5f, InsetWellTokens.rimDepthPx(10f), 0.0001f)
         assertTrue(InsetWellTokens.rimDepthPx(10f) < 10f)

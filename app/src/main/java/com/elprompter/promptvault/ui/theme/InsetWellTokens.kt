@@ -21,6 +21,12 @@ object InsetWellTokens {
     /** Pita bayangan dalam tidak boleh menutup lebih dari porsi ini dari sisi terpendek (kontrol kecil, mis. grabber pill). */
     const val MAX_DEPTH_FRACTION = 0.42f
 
+    /**
+     * [Batch 1.0.34] Kartu (`VaultCard`, `well = true`) jauh lebih besar dari track/switch, jadi kedalaman
+     * profil dikali skala ini supaya sumur terlihat di kartu; tetap dibatasi [MAX_DEPTH_FRACTION].
+     */
+    const val CARD_DEPTH_SCALE = 1.5f
+
     /** Lebar pita rim terang (bawah/kanan) = porsi dari kedalaman bayangan; rim sengaja lebih tipis. */
     const val RIM_DEPTH_FRACTION = 0.45f
 

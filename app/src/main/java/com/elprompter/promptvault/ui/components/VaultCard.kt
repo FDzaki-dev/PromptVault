@@ -49,6 +49,8 @@ fun VaultCard(
         color = MaterialTheme.colorScheme.surfaceContainer,
         elevation = TactileTokens.TactileElevationCard,
         stackedCardsTopLeft = true,
+        // [Batch 1.0.34] Kartu = sumur realistis di semua tema (lihat `TactileSurface.well`).
+        well = true,
         content = content
     )
 }

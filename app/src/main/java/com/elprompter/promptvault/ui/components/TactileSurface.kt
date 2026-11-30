@@ -100,16 +100,28 @@ fun TactileSurface(
     // StackedCardOffsetTopLeft` utk alasan kenapa opt-in terpisah &
     // dipasang HANYA di 1 titik (`HomeScreen.kt`, kartu manifest/statistik).
     stackedCardsTopLeft: Boolean = false,
+    // [Batch 1.0.34] Opt-in: permukaan TIMBUL tetap diperlakukan sbg SUMUR (kartu). Sumur realistis
+    // ([insetWell]) digambar di SEMUA gaya, tanpa shadow luar/tonal elevation (kartu "terukir" ke
+    // latar), kedalaman x [InsetWellTokens.CARD_DEPTH_SCALE]. Default `false` = 0 dampak ke caller
+    // lain; HANYA `VaultCard` yang mengaktifkan. Beda dgn `recessed` (kontrol tenggelam kecil): warna,
+    // alpha glass, border default M3/Cupertino/Glass, dan efek tumpukan Neumorphism TETAP seperti kartu.
+    well: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val style = VaultTheme.style
-    val effectiveElevation = if (recessed) 0.dp else elevation
+    val sunken = recessed || well
+    val effectiveElevation = if (sunken) 0.dp else elevation
 
     // [Batch 1.0.33] Konten saat `recessed=true` di SEMUA gaya: lapisan sumur di belakang `content()`.
     // `propagateMinConstraints = true` WAJIB (pola sama dgn neumorphContent/glassContent di bawah).
     val recessedContent: @Composable () -> Unit = {
         Box(propagateMinConstraints = true) {
-            Box(modifier = Modifier.matchParentSize().insetWell(InsetWellTokens.profile(style)))
+            Box(
+                modifier = Modifier.matchParentSize().insetWell(
+                    InsetWellTokens.profile(style),
+                    if (well && !recessed) InsetWellTokens.CARD_DEPTH_SCALE else 1f
+                )
+            )
             content()
         }
     }
@@ -144,7 +156,7 @@ fun TactileSurface(
         val shadeBrush = NeumorphTokens.fillShadeBrush()
 
         val neumorphContent: @Composable () -> Unit = {
-            if (recessed) {
+            if (sunken) {
                 recessedContent()
             } else {
                 // `propagateMinConstraints = true` WAJIB -- pola sama persis
@@ -158,9 +170,9 @@ fun TactileSurface(
             }
         }
 
-        val neumorphElevation = if (recessed) 0.dp else NeumorphTokens.ShadowElevation
+        val neumorphElevation = if (sunken) 0.dp else NeumorphTokens.ShadowElevation
         // [Batch 1.0.33] recessed: tanpa border platinum default (penanda timbul); bibir sumur digambar [insetWell].
-        val neumorphBorder = border ?: if (recessed) null else BorderStroke(NeumorphTokens.BorderWidth, NeumorphTokens.borderBrush())
+        val neumorphBorder = border ?: if (sunken) null else BorderStroke(NeumorphTokens.BorderWidth, NeumorphTokens.borderBrush())
         // [v8.30.0] Stacked Cards Effect -- `drawBehind` ditempel LANGSUNG
         // ke `modifier` yang SAMA dipakai `Surface` di bawah (BUKAN `Box`
         // pembungkus baru, lihat javadoc lengkap alasan di
@@ -252,7 +264,7 @@ fun TactileSurface(
                 tonalElevation = effectiveElevation,
                 shadowElevation = effectiveElevation,
                 interactionSource = interactionSource,
-                content = if (recessed) recessedContent else content
+                content = if (sunken) recessedContent else content
             )
         } else {
             Surface(
@@ -262,7 +274,7 @@ fun TactileSurface(
                 border = material3Border,
                 tonalElevation = effectiveElevation,
                 shadowElevation = effectiveElevation,
-                content = if (recessed) recessedContent else content
+                content = if (sunken) recessedContent else content
             )
         }
         return
@@ -296,7 +308,7 @@ fun TactileSurface(
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
                 interactionSource = interactionSource,
-                content = if (recessed) recessedContent else content
+                content = if (sunken) recessedContent else content
             )
         } else {
             Surface(
@@ -306,7 +318,7 @@ fun TactileSurface(
                 border = cupertinoBorder,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
-                content = if (recessed) recessedContent else content
+                content = if (sunken) recessedContent else content
             )
         }
         return
@@ -317,7 +329,7 @@ fun TactileSurface(
     val glassBorder = border ?: BorderStroke(GlassTokens.BorderWidthDefault, GlassTokens.borderColor(recessed))
 
     val glassContent: @Composable () -> Unit = {
-        if (recessed) {
+        if (sunken) {
             recessedContent()
         } else {
             // [Fix regresi centering, 2026-08-23] `propagateMinConstraints = true`
