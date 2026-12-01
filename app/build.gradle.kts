@@ -224,7 +224,10 @@ dependencies {
     // Catatan rilis resmi okio 3.10.0-3.17.0: tanpa perubahan pada API yang dipakai app (`Buffer`, `buffer()`, `sink()` di UpdateRepository.kt); perubahan breaking hanya di
     // artefak okio-fakefilesystem (tidak dipakai). 3.17.0 dibangun dengan Kotlin 2.2.21 (metadata 2.2.0, masih terbaca kompilator 2.1.20) tetapi bergantung pada kotlin-stdlib 2.1.21
     // (sengaja diturunkan agar Okio dan Kotlin bisa naik terpisah). Kotlin metadata dan dependensi transitif NOT VERIFIED: POM tak terjangkau sandbox. Rollback: kembalikan ke 3.9.0.
-    implementation("com.squareup.okio:okio:3.17.0")
+    // [Batch 1.0.55, tutup lint NewerVersionAvailable] okio 3.17.0 -> 3.18.2 (versi yang disebut lint di CI run 55-56). Catatan rilis resmi 3.18.0-3.18.2: hanya perbaikan dan fitur baru, tanpa perubahan pada
+    // API yang dipakai app (`Buffer`, `buffer()`, `sink()`); dependensi kotlin-stdlib tidak berubah. Bug base64 tanpa padding di 3.18.1 (kode yang dikompilasi terhadap okio < 3.18, mis. OkHttp 4.12.0, dijalankan
+    // di okio >= 3.18) diperbaiki di 3.18.2; app tidak memakai base64/Basic auth/WebSocket. Kompilasi dan unduh APK in-app NOT VERIFIED. Rollback: 3.17.0.
+    implementation("com.squareup.okio:okio:3.18.2")
 
     // [Fitur baru 2026-08-17, integrasi Shizuku -- permintaan eksplisit user]
     // "api" = kelas Shizuku/ShizukuBinderWrapper/UserServiceArgs dkk, dipakai

@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] NewerVersionAvailable: okio 3.17.0 -> 3.18.2 -- Batch 1.0.55 (2026-12-01)
+
+Permintaan user: cicil temuan lint yang tidak butuh toolchain (pilihan 1): `okio` 3.18.2 di batch ini, `archunit` 1.5.1 di batch berikutnya. Laporan CI Batch 1.0.54 (rollback core-ktx) BELUM ada; selisih dependensi terhadap baseline hijau terakhir (run 56, Batch 1.0.52) HANYA `okio` (1.0.54 identik dengan run 56), jadi bila CI merah penyebabnya `okio`.
+
+- Dikerjakan SATU temuan: `okio` 3.17.0 -> 3.18.2, tepat versi yang disebut lint (`NewerVersionAvailable`, `app/build.gradle.kts`). Catatan rilis resmi okio 3.18.0-3.18.2 (dibaca 2026-12-01): perbaikan dan fitur baru (base64 tanpa padding opsional, hex abaikan spasi, `readUInt()`/`writeUInt()`, `Source.limit()`, `ByteString.equals(other, constantTime)`, perbaikan WASI/Windows/Asset); tanpa perubahan pada API yang dipakai app (`Buffer`, `buffer()`, `sink()` di `UpdateRepository.kt`); dependensi kotlin-stdlib tidak berubah dari 3.17.0 (2.1.21).
+- Bug base64 3.18.1 (encode tanpa padding untuk kode yang dikompilasi terhadap okio < 3.18 dan dijalankan di okio >= 3.18, termasuk OkHttp 4.12.0 yang dikompilasi terhadap okio 3.6.0) diperbaiki di 3.18.2 (itulah alasan target 3.18.2, bukan 3.18.1). App tidak memakai base64, Basic auth, maupun WebSocket.
+- Berubah: hanya `app/build.gradle.kts` (1 angka versi + komentar) dan dokumen. Kode app, tes, workflow tidak berubah (209).
+
+NOT VERIFIED: kompilasi, tes, lint (hanya CI); metadata Kotlin dan dependensi transitif okio 3.18.2 (POM tak terjangkau sandbox); unduh APK in-app (`UpdateRepository`) di device. Harapan laporan CI: semua exit 0, 209 tes, kompilator 0 peringatan, `lintDebug` 11 isu (okio tutup).
+Rollback: `okio` kembali ke 3.17.0.
+
 ## [ROLLBACK] core-ktx 1.19.1 -> 1.15.0 -- Batch 1.0.54 (2026-12-01)
 
 `build.yml` run 291 (commit f154506 = Batch 1.0.53, core-ktx 1.19.1) GAGAL di `:app:checkDebugAarMetadata` (4 isu AAR metadata, semuanya dari `androidx.core:core` dan `core-ktx` 1.19.1): (1) wajib compileSdk >= 37 (proyek: 36.1; AGP 8.13.2 merekomendasikan maks 36), (2) wajib AGP >= 9.1.0 (proyek: 8.13.2). Tidak ada kegagalan lain di log (kompilasi belum sampai).
