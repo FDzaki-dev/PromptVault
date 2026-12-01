@@ -16,10 +16,18 @@ object DiagnosticCommands {
     const val LOGCAT_BIN = "/system/bin/logcat"
 
     const val MIN_LOGCAT_LINES = 100
-    const val MAX_LOGCAT_LINES = 5000
 
-    /** Batas karakter hasil logcat; String dikirim lewat Binder sebagai UTF-16 (2 byte/karakter). */
-    const val LOGCAT_MAX_CHARS = 190_000
+    /** Batas atas baris yang boleh diminta app (Batch 1.0.42: 5000 -> 10_000). */
+    const val MAX_LOGCAT_LINES = 10_000
+
+    /**
+     * Batas karakter hasil logcat (Batch 1.0.42: 190_000 -> 300_000). String dikirim lewat Binder sebagai
+     * UTF-16 (2 byte/karakter): 300_000 karakter = ~600 KB, di bawah buffer transaksi Binder (~1 MB, ~1015 KB
+     * di perangkat halaman 16 KB). Jangan dinaikkan mendekati 500_000: balasan yang melewati buffer gagal total
+     * (hasil hilang), lebih buruk daripada terpotong. Bila perangkat menolak, app mengulang dengan baris lebih
+     * sedikit (`DiagnosticCaptureStore.LOGCAT_FALLBACK_LINES`).
+     */
+    const val LOGCAT_MAX_CHARS = 300_000
     const val MAX_LINE_CHARS = 2000
 
     const val COMMAND_TIMEOUT_MS = 10_000L

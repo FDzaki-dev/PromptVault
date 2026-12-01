@@ -118,6 +118,28 @@ class DiagnosticCommandsTest {
     }
 
     @Test
+    fun `logcat caps stay inside the binder budget`() {
+        // Batch 1.0.42: String dikirim UTF-16 (2 byte/karakter); buffer transaksi Binder ~1 MB (~1015 KB di halaman 16 KB).
+        assertEquals(10_000, DiagnosticCommands.MAX_LOGCAT_LINES)
+        assertEquals(300_000, DiagnosticCommands.LOGCAT_MAX_CHARS)
+        assertTrue(DiagnosticCommands.LOGCAT_MAX_CHARS * 2 <= 650_000)
+        assertEquals(10_000, DiagnosticCommands.clampLogcatLines(10_000))
+    }
+
+    @Test
+    fun `tail buffer keeps all lines up to the raised caps`() {
+        val b = DiagnosticCommands.BoundedLines(
+            DiagnosticCommands.MAX_LOGCAT_LINES,
+            DiagnosticCommands.LOGCAT_MAX_CHARS,
+            keepTail = true
+        )
+        // ~49 karakter/baris: 5500 baris = ~270k karakter, di atas batas lama (190k) tetapi di bawah batas baru (300k).
+        (1..5_500).forEach { b.add("12-01 08:10:14.601 25963 25990 W tag: baris-$it") }
+        assertEquals(5_500, b.size())
+        assertEquals(0, b.dropped)
+    }
+
+    @Test
     fun `tail buffer keeps newest lines and counts dropped`() {
         val b = DiagnosticCommands.BoundedLines(maxLines = 3, maxChars = 1000, keepTail = true)
         (1..5).forEach { b.add(it.toString()) }

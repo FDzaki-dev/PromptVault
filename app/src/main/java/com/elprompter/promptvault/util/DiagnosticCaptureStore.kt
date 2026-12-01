@@ -29,8 +29,14 @@ object DiagnosticCaptureStore {
     const val RELATIVE_DIR = "Documents/PromptVault/diagnostics/"
     const val MAX_CAPTURES = 50
 
-    /** Jumlah baris logcat yang diminta ke service (service membatasi lagi lewat karakter). */
-    const val LOGCAT_REQUEST_LINES = 2000
+    /** Jumlah baris logcat yang diminta ke service (service membatasi lagi lewat karakter). Batch 1.0.42: 2000 -> 10_000. */
+    const val LOGCAT_REQUEST_LINES = 10_000
+
+    /**
+     * Permintaan ulang bila panggilan pertama melempar exception (mis. balasan melewati buffer Binder): baris lebih
+     * sedikit supaya capture tidak hilang total. Hanya dipakai setelah [LOGCAT_REQUEST_LINES] gagal.
+     */
+    const val LOGCAT_FALLBACK_LINES = 1500
 
     /** Batas karakter yang ditampilkan di dialog pratinjau; file lengkap tetap utuh di Documents. */
     const val PREVIEW_MAX_CHARS = 12_000
@@ -64,17 +70,25 @@ object DiagnosticCaptureStore {
 
     /**
      * Kumpulkan SATU snapshot logcat tersaring lewat Shizuku lalu simpan. BLOCKING (menunggu service
-     * sampai ~10 detik): WAJIB dipanggil dari Dispatchers.IO.
+     * sampai ~10 detik per percobaan; percobaan kedua dengan [LOGCAT_FALLBACK_LINES] hanya bila yang pertama
+     * melempar exception): WAJIB dipanggil dari Dispatchers.IO.
      */
     fun capture(context: Context): CaptureResult {
         val service = ShizukuManager.service ?: return CaptureResult(Outcome.SHIZUKU_NOT_READY)
         val appContext = context.applicationContext
         val pid = Process.myPid()
-        val raw: String? = try {
-            service.collectLogcat(pid, LOGCAT_REQUEST_LINES, appContext.packageName)
-        } catch (e: Exception) {
-            return CaptureResult(Outcome.SERVICE_ERROR, detail = e.message ?: e.javaClass.simpleName)
+        var raw: String? = null
+        var failure: Exception? = null
+        for (lines in intArrayOf(LOGCAT_REQUEST_LINES, LOGCAT_FALLBACK_LINES)) {
+            try {
+                raw = service.collectLogcat(pid, lines, appContext.packageName)
+                failure = null
+                break
+            } catch (e: Exception) {
+                failure = e
+            }
         }
+        failure?.let { return CaptureResult(Outcome.SERVICE_ERROR, detail = it.message ?: it.javaClass.simpleName) }
         if (raw == null) return CaptureResult(Outcome.REJECTED)
 
         val fileName = buildFileName(

@@ -171,10 +171,17 @@
          AddEditRuleScreen.kt:523, RuleListScreen.kt:222, SettingsScreen.kt:783, FileSorter.kt:2089, ScanExecution.kt:167) melebihi
          panjang berkas = kode inline Compose/stdlib. Sumber 100% Kotlin tanpa `!!`: tipe non-null Kotlin tidak bisa null, dan tipe
          `T?` (pendingUndo, pendingDelete, ...) selalu diperiksa `?.let`/`!= null` (kompilator menolak selain itu).
-         Berlaku hanya selama itu benar: pemakaian API platform di kelas-kelas ini tetap harus ditinjau manual. -->
+         Berlaku hanya selama itu benar: pemakaian API platform di kelas-kelas ini tetap harus ditinjau manual.
+         Tambahan Batch 1.0.42: ui.components.GroupedListRow (laporan CI run 44 dan 45, 2x di GroupedListRow.kt:51). Baris itu
+         `val pressed by interactionSource.collectIsPressedAsState()` tepat di bawah `val interactionSource = remember { MutableInteractionSource() }`,
+         pola yang sama dengan TactileSwitch:64 dan HomeScreen:208 di atas (artefak (1)). Bukti: GroupedListRow.kt tidak memanggil API platform
+         Java yang bisa null (hanya tipe non-null Kotlin, `tint ?: colors.primary`, modifier Compose); proyek 0 berkas .java dan 0 `!!`;
+         setelah blok ini berlaku, kelas-kelas di atas tidak lagi muncul di laporan (run 44 hanya menyisakan GroupedListRow, yang baru
+         memakai state tekan sejak Batch 1.0.35). Hanya baris itu yang temuannya hilang bila blok ini cocok; bila laporan berikutnya masih
+         menampilkannya, regex Class tidak cocok. -->
     <Match>
         <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
-        <Class name="~com\.elprompter\.promptvault\.(MainActivity|data\.(BackupManager|LegacyDataMigration|MoveHistoryRepository|RuleRepository)|ui\.(MainViewModel|components\.TactileSwitch|screens\.(ActivityLog|AddEditRule|Diagnostics|Home|Onboarding|RuleList|Settings)Screen)|util\.FileSorter|worker\.(AutoSortWorker|ScanExecution|WorkScheduler))(Kt)?(\$.*)?"/>
+        <Class name="~com\.elprompter\.promptvault\.(MainActivity|data\.(BackupManager|LegacyDataMigration|MoveHistoryRepository|RuleRepository)|ui\.(MainViewModel|components\.(GroupedListRow|TactileSwitch)|screens\.(ActivityLog|AddEditRule|Diagnostics|Home|Onboarding|RuleList|Settings)Screen)|util\.FileSorter|worker\.(AutoSortWorker|ScanExecution|WorkScheduler))(Kt)?(\$.*)?"/>
     </Match>
 
     <!-- H. FileSorter dan UpdateRepository, dibaca satu per satu:

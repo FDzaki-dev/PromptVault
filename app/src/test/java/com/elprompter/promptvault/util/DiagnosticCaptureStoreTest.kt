@@ -1,5 +1,6 @@
 package com.elprompter.promptvault.util
 
+import com.elprompter.promptvault.shizuku.DiagnosticCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +28,15 @@ class DiagnosticCaptureStoreTest {
         assertEquals(1, DiagnosticCaptureStore.excessCount(51))
         assertEquals(10, DiagnosticCaptureStore.excessCount(60))
         assertEquals(0, DiagnosticCaptureStore.excessCount(3, max = 5))
+    }
+
+    @Test
+    fun `logcat request lines are raised and the fallback is smaller but inside the service clamp`() {
+        // Batch 1.0.42: permintaan 2000 -> 10_000 baris; ulang dengan 1500 bila panggilan pertama gagal.
+        assertEquals(10_000, DiagnosticCaptureStore.LOGCAT_REQUEST_LINES)
+        assertTrue(DiagnosticCaptureStore.LOGCAT_REQUEST_LINES <= DiagnosticCommands.MAX_LOGCAT_LINES)
+        assertTrue(DiagnosticCaptureStore.LOGCAT_FALLBACK_LINES >= DiagnosticCommands.MIN_LOGCAT_LINES)
+        assertTrue(DiagnosticCaptureStore.LOGCAT_FALLBACK_LINES < DiagnosticCaptureStore.LOGCAT_REQUEST_LINES)
     }
 
     @Test

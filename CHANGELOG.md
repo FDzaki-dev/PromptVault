@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] SpotBugs GroupedListRow + batas capture logcat naik -- Batch 1.0.42 (2026-12-01)
+
+Permintaan user: beresin temuan SpotBugs dan naikkan max capture logcat app. Laporan CI run 45 (Batch 1.0.41) hijau: semua exit Gradle 0, ArchUnit 8 aturan LULUS, detekt 0, detekt typed 0, tes unit 181 LULUS, lintDebug 0 error / 9 `GradleDependency`, peringatan kompilator 0; SpotBugs 2 temuan.
+
+- SpotBugs: 2x `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `GroupedListRow.kt:51` (`val pressed by interactionSource.collectIsPressedAsState()`) = artefak Compose `remember { MutableInteractionSource() }` (`Composer.rememberedValue()` bertanda nullable), pola yang sama dengan `TactileSwitch:64` dan `HomeScreen:208` yang sudah disaring blok G. `GroupedListRow` baru memakai state tekan sejak Batch 1.0.35 sehingga belum ada di daftar kelas blok G. `config/spotbugs/exclude.xml`: `GroupedListRow` ditambahkan ke regex blok G (hanya pola itu, hanya kelas itu); bukti per titik di komentar file. Tidak ada kode app yang berubah untuk ini.
+- Logcat Diagnostik: batas karakter hasil 190.000 -> 300.000 (UTF-16 = ~600 KB, di bawah buffer Binder ~1 MB), batas baris service 5.000 -> 10.000, permintaan baris app 2.000 -> 10.000. Penyaring `isAppStatusLine`, retensi 50 file, kontrak AIDL tidak berubah.
+- Pengaman: bila panggilan pertama melempar exception (mis. balasan melewati buffer Binder), `DiagnosticCaptureStore.capture` mengulang SEKALI dengan 1.500 baris (`LOGCAT_FALLBACK_LINES`) supaya capture tidak hilang total.
+- Service Shizuku versi 3 -> 4 supaya proses lama dengan batas lama tidak dipakai ulang.
+- Berubah (5 file kode/tes + config): `DiagnosticCommands.kt`, `DiagnosticCaptureStore.kt`, `ShizukuManager.kt`, `DiagnosticCommandsTest.kt`, `DiagnosticCaptureStoreTest.kt`, `config/spotbugs/exclude.xml`.
+
+Tes 184 (+3). Terverifikasi lokal: `DiagnosticCommands` + 25 tes diagnostik lulus dengan kotlinc 2.1.20 nyata (stub JUnit); `DiagnosticCaptureStore.kt` dan `ShizukuManager.kt` 0 error sintaks (hanya referensi pustaka Android/Shizuku); `exclude.xml` well-formed dan regex diuji terhadap nama kelas; `scripts/preflight_check.sh` exit 0. Kompilasi Gradle penuh, SpotBugs, dan uji device = NOT VERIFIED (hanya CI/user).
+Rollback: 5 file kode/tes di atas ke Batch 1.0.41; exclude.xml: kembalikan regex blok G ke `components\.TactileSwitch`.
+
 ## [UX] Diagnostik: satu tombol, logcat disaring ke status app sendiri -- Batch 1.0.41 (2026-12-01)
 
 Laporan user (uji device Batch 1.0.40): "Saya gak suruh bikin dua tombol. Cukup 1 saja logcat yang disaring khusus informasi, status app Sortify itu sendiri". Bukti dari file hasil uji: `diag_logcat` (18 baris) seluruhnya kebisingan sistem/OEM pada pid app (BLASTBufferQueue, ViewRootImpl, InsetsController, ImeTracker, event sentuh, tag Transsion), tanpa satu pun baris milik app; `diag_perm` (405+56 baris dumpsys/appops) tidak diminta.
