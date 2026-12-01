@@ -64,7 +64,7 @@ fun GroupedListRow(icon: ImageVector, label: String, tint: Color? = null, onClic
                 if (pressed) {
                     Modifier
                         .background(Color.Black.copy(alpha = InsetWellTokens.PRESS_FLOOR_DARKEN_ALPHA))
-                        .insetWell(InsetWellTokens.pressProfile(VaultTheme.style))
+                        .insetWell(InsetWellTokens.pressProfile(VaultTheme.style), MaterialTheme.shapes.small)
                 } else {
                     Modifier
                 }

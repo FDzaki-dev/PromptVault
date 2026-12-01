@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TEMA] Sumur/cekung: blur nyata mengikuti bentuk (API 31+), batasan GPU lama dicabut -- Batch 1.0.44 (2026-12-01)
+
+Permintaan eksplisit user: kembalikan teknik yang membuat kedalaman sumur/cekung realistis; beban GPU dipantau lewat logcat app (Diagnostik > Kumpulkan Logcat App), bukan dibatasi di kode. Profil sumur Batch 1.0.33-1.0.35 (`InsetWellTokens.profile`/`cardProfile`/`pressProfile`) sudah utuh di source dan TIDAK diubah; yang dikembalikan = teknik blur nyata yang sebelumnya dilarang demi anggaran GPU. Penyebab tampilan kurang realistis di jalur lama (terbukti dari kode): bayangan/rim berupa pita persegi yang di-clip ke bentuk, jadi pita atas+kiri bertumpuk di sudut kiri-atas (terlalu gelap), pita bawah+kanan bertumpuk di sudut kanan-bawah (terlalu terang), pita bertemu tegas (bukan mengikuti lengkung) di dua sudut lain, dan penumbra hanya 3 titik gradien.
+
+- `ui/components/InsetWell.kt`: `Modifier.insetWell(profile, shape, depthScale)` (parameter `shape` baru, default `RectangleShape`). API 31+: bayangan dalam gelap (kiri-atas) dan rim terang (kanan-bawah) = bingkai even-odd (persegi luar dikurangi shape yang digeser) diburamkan `BlurMaskFilter`, jadi penumbra halus dan mengikuti sudut shape apa pun (Rectangle/Rounded/Generic). Di bawah API 31: 5 `drawRect` bergradien persis jalur Batch 1.0.35 (fungsi `bandedWell`). Path/paint/brush dihitung di `drawWithCache`; alas menerang tetap gradien.
+- `ui/theme/InsetWellTokens.kt`: fungsi murni baru untuk jalur blur (`shadowOffsetPx`, `shadowBlurPx`, `rimOffsetPx`, `rimBlurPx`, `blurShadowAlpha`, `blurRimAlpha`, `frameMarginPx`) + konstanta `BLUR_MIN_SDK = 31`. Angka profil per tema tidak berubah; alpha jalur blur = profil x gain kecil (dibatasi 1) supaya tepi buram setara kekuatan profil.
+- `ui/components/TactileSurface.kt` dan `ui/components/GroupedListRow.kt`: hanya meneruskan `shape` ke `insetWell` (kartu/kontrol memakai shape Surface; baris tekan memakai `MaterialTheme.shapes.small`).
+- GPU: API 31+ tiap sumur = 1 `drawRect` alas + 2 path buram (tanpa `RenderEffect`, tanpa layer offscreen). Biaya nyata NOT VERIFIED: ukur lewat Diagnostik > Kumpulkan Logcat App (baris `Choreographer`/`HWUI`) dan `adb shell dumpsys gfxinfo`.
+
+Tes 209 (+6 di `InsetWellTokensTest`, total 17 kelas ini). Terverifikasi lokal: token murni + 17 tes lulus dengan kotlinc 2.1.20 nyata (stub JUnit); `InsetWell.kt`, `TactileSurface.kt`, `GroupedListRow.kt` tanpa error sintaks selain referensi pustaka Compose; `scripts/preflight_check.sh` exit 0 (14/14). NOT VERIFIED: kompilasi Gradle penuh (CI), tampilan dan jank di device, kebenaran API Compose `asFrameworkPaint`/`Path.addPath`/`Outline` (hanya dibaca dari pustaka, belum dikompilasi).
+Rollback cepat tanpa mengembalikan file: naikkan `InsetWellTokens.BLUR_MIN_SDK` (mis. 99) supaya semua perangkat memakai jalur gradien (tes `blur path starts at API 31` ikut disesuaikan). Rollback penuh: 4 file ke Batch 1.0.43 (`InsetWell.kt`, `InsetWellTokens.kt`, `TactileSurface.kt`, `GroupedListRow.kt`) + `InsetWellTokensTest.kt`.
+
 ## [FITUR] Tema Midnight Forest (gaya ke-6, ornamen khas, hemat GPU) -- Batch 1.0.43 (2026-12-01)
 
 Permintaan eksplisit user: tema baru "Midnight Forest" dengan ornamen khas dan tidak membebani GPU. Pola dan anggaran GPU sama dengan Cosmic Orange (Batch 1.0.37-1.0.39): pekerjaan mahal dikerjakan SEKALI, tiap frame hanya menempel hasilnya.

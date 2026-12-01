@@ -6,16 +6,16 @@ import com.elprompter.promptvault.data.ThemeStyleOption
  * [Batch 1.0.33] Token efek "sumur"/cekung realistis untuk semua permukaan `recessed`
  * ([com.elprompter.promptvault.ui.components.TactileSurface]) di SEMUA gaya tema.
  *
- * Cahaya datang dari KIRI-ATAS (konsisten dgn gradien fill Neumorphism lama): tepi atas & kiri
- * sumur gelap (bayangan dalam, meluruh ke dalam), tepi bawah & kanan membentuk bibir sumur yang
- * TERANG (rim light), alas menerang pelan ke kanan-bawah. Sumber kontras = bayangan arah + rim
- * terang, BUKAN sekadar fill yang digelapkan/digradasi, jadi sumur tetap terbaca walau fill dasarnya
- * nyaris hitam (AMOLED, `SurfaceContainerLowest` = 0xFF090A0C) dan tidak menyatu dgn latar.
+ * Cahaya datang dari KIRI-ATAS: tepi atas & kiri sumur gelap (bayangan dalam), tepi bawah & kanan
+ * membentuk bibir sumur TERANG (rim light), alas menerang pelan ke kanan-bawah. Sumber kontras =
+ * bayangan arah + rim terang, BUKAN sekadar fill yang digelapkan, jadi sumur tetap terbaca walau fill
+ * dasarnya nyaris hitam (AMOLED, `SurfaceContainerLowest` = 0xFF090A0C).
  *
- * Anggaran GPU: digambar [com.elprompter.promptvault.ui.components.insetWell] = 5 `drawRect`
- * bergradien kecil (alas + 4 pita tepi), TANPA blur/RenderEffect/shadow layer/offscreen layer/animasi,
- * di-cache (`drawWithCache`) dan hanya digambar ulang saat ukuran berubah. Angka di bawah murni
- * kekuatan visual; semuanya dp atau alpha 0..1.
+ * [Batch 1.0.44] Jalur render ([com.elprompter.promptvault.ui.components.insetWell]): API 31+ = bayangan
+ * dalam + rim dengan BLUR NYATA yang mengikuti bentuk (sudut membulat) lewat `BlurMaskFilter`; di bawah
+ * API 31 = 5 `drawRect` bergradien (jalur 1.0.33-1.0.35). Batasan GPU lama (tanpa blur) dicabut atas
+ * permintaan user; beban GPU dipantau lewat Diagnostik > Kumpulkan Logcat App. Angka profil di bawah murni
+ * kekuatan visual (dp atau alpha 0..1) dan dipakai kedua jalur.
  */
 object InsetWellTokens {
     /** Pita bayangan dalam tidak boleh menutup lebih dari porsi ini dari sisi terpendek (kontrol kecil, mis. grabber pill). */
@@ -29,6 +29,24 @@ object InsetWellTokens {
 
     /** Lebar pita rim terang (bawah/kanan) = porsi dari kedalaman bayangan; rim sengaja lebih tipis. */
     const val RIM_DEPTH_FRACTION = 0.45f
+
+    /** [Batch 1.0.44] API minimum jalur blur nyata (`BlurMaskFilter` di kanvas hardware); di bawahnya jalur gradien dipakai. */
+    const val BLUR_MIN_SDK = 31
+
+    /** [Batch 1.0.44] Bayangan dalam: lubang digeser sebesar porsi ini dari kedalaman, diburamkan sebesar [SHADOW_BLUR_FRACTION]. Jangkauan terlihat = geser + ~2 sigma = ~kedalaman. */
+    const val SHADOW_OFFSET_FRACTION = 0.30f
+    const val SHADOW_BLUR_FRACTION = 0.60f
+
+    /** [Batch 1.0.44] Rim terang lebih tipis dari bayangan (selaras [RIM_DEPTH_FRACTION]). */
+    const val RIM_OFFSET_FRACTION = 0.16f
+    const val RIM_BLUR_FRACTION = 0.25f
+
+    /** [Batch 1.0.44] Tepi buram tepat di tepi bentuk hanya ~80-86% pekat; pengali ini menjaga kegelapan/terang tepi setara profil (dibatasi 1). */
+    const val SHADOW_ALPHA_GAIN = 1.15f
+    const val RIM_ALPHA_GAIN = 1.10f
+
+    /** [Batch 1.0.44] Radius blur minimum (px); `BlurMaskFilter` menolak radius <= 0 (kontrol sangat kecil, mis. grabber 4dp). */
+    const val MIN_BLUR_PX = 1f
 
     /**
      * Satu profil per gaya.
@@ -112,4 +130,25 @@ object InsetWellTokens {
 
     /** Pure. Lebar pita rim terang (px) untuk kedalaman bayangan [depthPx]. */
     fun rimDepthPx(depthPx: Float): Float = depthPx * RIM_DEPTH_FRACTION
+
+    /** [Batch 1.0.44] Pure. Geser lubang bayangan dalam (px, ke kanan-bawah) untuk kedalaman efektif [depthPx]. */
+    fun shadowOffsetPx(depthPx: Float): Float = depthPx * SHADOW_OFFSET_FRACTION
+
+    /** [Batch 1.0.44] Pure. Radius blur bayangan dalam (px), minimal [MIN_BLUR_PX]. */
+    fun shadowBlurPx(depthPx: Float): Float = maxOf(MIN_BLUR_PX, depthPx * SHADOW_BLUR_FRACTION)
+
+    /** [Batch 1.0.44] Pure. Geser lubang rim terang (px, ke kiri-atas) sehingga rim muncul di tepi bawah/kanan. */
+    fun rimOffsetPx(depthPx: Float): Float = depthPx * RIM_OFFSET_FRACTION
+
+    /** [Batch 1.0.44] Pure. Radius blur rim terang (px), minimal [MIN_BLUR_PX]. */
+    fun rimBlurPx(depthPx: Float): Float = maxOf(MIN_BLUR_PX, depthPx * RIM_BLUR_FRACTION)
+
+    /** [Batch 1.0.44] Pure. Alpha cat bayangan dalam jalur blur (profil x [SHADOW_ALPHA_GAIN], maks 1). */
+    fun blurShadowAlpha(shadowAlpha: Float): Float = minOf(1f, shadowAlpha * SHADOW_ALPHA_GAIN)
+
+    /** [Batch 1.0.44] Pure. Alpha cat rim jalur blur (profil x [RIM_ALPHA_GAIN], maks 1). */
+    fun blurRimAlpha(rimAlpha: Float): Float = minOf(1f, rimAlpha * RIM_ALPHA_GAIN)
+
+    /** [Batch 1.0.44] Pure. Margin persegi luar bingkai (px): cukup besar agar tepi buram bingkai jatuh di luar bentuk. */
+    fun frameMarginPx(depthPx: Float): Float = shadowOffsetPx(depthPx) + 3f * shadowBlurPx(depthPx)
 }

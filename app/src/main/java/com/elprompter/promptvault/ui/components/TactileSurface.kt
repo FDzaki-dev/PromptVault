@@ -134,7 +134,8 @@ fun TactileSurface(
             }
             Box(
                 modifier = Modifier.matchParentSize().insetWell(
-                    if (well && !recessed) InsetWellTokens.cardProfile(style) else InsetWellTokens.profile(style)
+                    profile = if (well && !recessed) InsetWellTokens.cardProfile(style) else InsetWellTokens.profile(style),
+                    shape = shape
                 )
             )
             content()

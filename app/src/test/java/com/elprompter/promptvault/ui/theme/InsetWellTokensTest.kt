@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** [Batch 1.0.33, +1.0.35] Pure JVM: kontrak token sumur (kekuatan per gaya, profil kartu/tekan, pembatasan ukuran). */
+/** [Batch 1.0.33, +1.0.35, +1.0.44] Pure JVM: kontrak token sumur (kekuatan per gaya, profil kartu/tekan, pembatasan ukuran, parameter blur). */
 class InsetWellTokensTest {
 
     @Test
@@ -119,5 +119,56 @@ class InsetWellTokensTest {
     fun `rim band is thinner than the shadow band`() {
         assertEquals(4.5f, InsetWellTokens.rimDepthPx(10f), 0.0001f)
         assertTrue(InsetWellTokens.rimDepthPx(10f) < 10f)
+    }
+
+    @Test
+    fun `blur path offsets and radii follow the depth`() {
+        assertEquals(3f, InsetWellTokens.shadowOffsetPx(10f), 0.0001f)
+        assertEquals(6f, InsetWellTokens.shadowBlurPx(10f), 0.0001f)
+        assertEquals(1.6f, InsetWellTokens.rimOffsetPx(10f), 0.0001f)
+        assertEquals(2.5f, InsetWellTokens.rimBlurPx(10f), 0.0001f)
+    }
+
+    @Test
+    fun `blur radius never drops below one pixel`() {
+        assertEquals(InsetWellTokens.MIN_BLUR_PX, InsetWellTokens.shadowBlurPx(0.5f), 0f)
+        assertEquals(InsetWellTokens.MIN_BLUR_PX, InsetWellTokens.rimBlurPx(0.5f), 0f)
+        assertTrue(InsetWellTokens.MIN_BLUR_PX > 0f)
+    }
+
+    @Test
+    fun `blur rim is shallower than the blur shadow in every style`() {
+        for (style in ThemeStyleOption.values()) {
+            val depth = InsetWellTokens.cardProfile(style).depthDp
+            val shadowReach = InsetWellTokens.shadowOffsetPx(depth) + InsetWellTokens.shadowBlurPx(depth)
+            val rimReach = InsetWellTokens.rimOffsetPx(depth) + InsetWellTokens.rimBlurPx(depth)
+            assertTrue("$style rim harus lebih tipis dari bayangan", rimReach < shadowReach)
+        }
+    }
+
+    @Test
+    fun `blur alpha gain keeps edge strength and is capped at one`() {
+        assertEquals(0.575f, InsetWellTokens.blurShadowAlpha(0.5f), 0.0001f)
+        assertEquals(0.418f, InsetWellTokens.blurRimAlpha(0.38f), 0.0001f)
+        for (style in ThemeStyleOption.values()) {
+            val p = InsetWellTokens.cardProfile(style)
+            assertTrue("$style bayangan blur >= profil", InsetWellTokens.blurShadowAlpha(p.shadowAlpha) >= p.shadowAlpha)
+            assertTrue("$style bayangan blur <= 1", InsetWellTokens.blurShadowAlpha(p.shadowAlpha) <= 1f)
+            assertTrue("$style rim blur >= profil", InsetWellTokens.blurRimAlpha(p.rimAlpha) >= p.rimAlpha)
+            assertTrue("$style rim blur <= 1", InsetWellTokens.blurRimAlpha(p.rimAlpha) <= 1f)
+        }
+    }
+
+    @Test
+    fun `frame margin keeps the blurred frame edge outside the shape`() {
+        val depth = 12f
+        val margin = InsetWellTokens.frameMarginPx(depth)
+        assertTrue(margin >= InsetWellTokens.shadowOffsetPx(depth) + 3f * InsetWellTokens.shadowBlurPx(depth))
+        assertTrue(margin > InsetWellTokens.rimOffsetPx(depth) + 3f * InsetWellTokens.rimBlurPx(depth))
+    }
+
+    @Test
+    fun `blur path starts at API 31`() {
+        assertEquals(31, InsetWellTokens.BLUR_MIN_SDK)
     }
 }
