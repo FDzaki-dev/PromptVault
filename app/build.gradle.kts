@@ -153,11 +153,10 @@ ksp {
 dependencies {
     // [Batch 1.0.18, toolchain tahap 2b cluster 4] core-ktx 1.13.1 -> 1.15.0 (30 Okt 2024; butuh compileSdk 35 = sudah, Batch 1.0.12). 1.16+ ditunda:
     // 1.16 beralih ke anotasi nullness JSpecify (strict hanya default di Kotlin 2.1+), 1.17+ butuh Kotlin 2.0 language level. Rollback: 1.13.1.
-    // [Batch 1.0.53, tutup lint GradleDependency] core-ktx 1.15.0 -> 1.19.1 (versi yang disebut lint di CI run 56). Syarat terpenuhi: compileSdk 36.1 (1.18.0+, Batch 1.0.52, CI hijau run 56),
-    // Kotlin 2.1.20 (JSpecify strict + language level 2.0). 1.19.0: API Kotlin digabung ke artefak `core` (`core-ktx` kini artefak kosong untuk kompatibilitas; import `androidx.core.*` tidak berubah).
-    // 1.19.1 menarik `lifecycle-runtime` 2.10.0 secara transitif (deklarasi lifecycle 2.8.7 di bawah tetap; Gradle memilih versi tertinggi). Perubahan per API (toUri, FileProvider, NotificationCompat, dst.) belum diperiksa
-    // satu-satu; compile/tes/device NOT VERIFIED. Rollback: 1.15.0.
-    implementation("androidx.core:core-ktx:1.19.1")
+    // [Batch 1.0.54] ROLLBACK core-ktx 1.19.1 -> 1.15.0. Batch 1.0.53 (core-ktx 1.19.1) GAGAL di CI run 291 pada `checkDebugAarMetadata`: AAR `core` dan `core-ktx` 1.19.1 mewajibkan
+    // compileSdk >= 37 DAN AGP >= 9.1.0 (proyek: compileSdk 36.1, AGP 8.13.2). Persyaratan ini tidak tertulis di catatan rilis AndroidX; satu-satunya bukti = log CI. Dikerjakan di Tahap 9d
+    // (AGP 9.2 + compileSdk 37). Lint `GradleDependency` core-ktx tetap terbuka sampai itu.
+    implementation("androidx.core:core-ktx:1.15.0")
     // [Batch 1.0.13, toolchain tahap 2b cluster 1] lifecycle 2.8.4 -> 2.8.7 (rilis 2.8.x terakhir; 2.9+ ditunda ke tahap Kotlin 2.0.x).
     // Rollback: kembalikan ketiganya ke 2.8.4.
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

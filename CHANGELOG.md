@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [ROLLBACK] core-ktx 1.19.1 -> 1.15.0 -- Batch 1.0.54 (2026-12-01)
+
+`build.yml` run 291 (commit f154506 = Batch 1.0.53, core-ktx 1.19.1) GAGAL di `:app:checkDebugAarMetadata` (4 isu AAR metadata, semuanya dari `androidx.core:core` dan `core-ktx` 1.19.1): (1) wajib compileSdk >= 37 (proyek: 36.1; AGP 8.13.2 merekomendasikan maks 36), (2) wajib AGP >= 9.1.0 (proyek: 8.13.2). Tidak ada kegagalan lain di log (kompilasi belum sampai).
+
+- Penyebab di sisi saya: Batch 1.0.53 mengasumsikan syarat core 1.19.1 = compileSdk 36.1 (dari catatan rilis 1.18.0) dan menyatakan "syarat terpenuhi". Syarat AAR sebenarnya (compileSdk 37 + AGP 9.1.0) TIDAK tertulis di catatan rilis yang dibaca, dan POM/AAR tak terjangkau sandbox, jadi hanya CI yang bisa membuktikannya. Untuk kandidat AndroidX berikutnya, syarat AAR dianggap NOT VERIFIED sampai CI.
+- Dikerjakan: rollback `core-ktx` 1.19.1 -> 1.15.0 (versi baseline hijau run 56) di `app/build.gradle.kts`. Tidak ada perubahan lain. core-ktx 1.19.1 dipindah ke Tahap 9d (AGP 9.2 + compileSdk 37; syarat AGP >= 9.1.0 terpenuhi di sana).
+- Berubah: hanya `app/build.gradle.kts` (1 angka versi + komentar) dan dokumen. Kode app, tes, workflow tidak berubah (209).
+
+NOT VERIFIED: kompilasi, tes, lint (hanya CI). Harapan laporan CI: sama dengan run 56 (semua exit 0, 209 tes, kompilator 0 peringatan, `lintDebug` 12 isu).
+Rollback: tidak ada (Batch ini sendiri adalah rollback ke baseline run 56).
+
 ## [LINT] GradleDependency: core-ktx 1.15.0 -> 1.19.1 -- Batch 1.0.53 (2026-12-01)
 
 Laporan CI run 56 (commit d252cbb = Batch 1.0.52, compileSdk 36.1) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 12 warning (sama dengan run 55, tidak bertambah). Tahap 9b VERIFIED: platform `android-36.1` tersedia dan build/tes/SpotBugs lulus dengan compileSdk 36.1. Langkah sdkmanager tidak terbukti perlu (log langkahnya tidak ada di laporan); dibiarkan.
