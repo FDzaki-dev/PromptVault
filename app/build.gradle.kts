@@ -221,7 +221,8 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    // [Batch 1.0.48, tutup lint GradleDependency kotlinx-coroutines-test] `testImplementation(kotlinx-coroutines-test:1.8.1)` dihapus: tidak ada satu pun tes di
+    // app/src/test yang memakainya (0 referensi `coroutines`). Tambahkan lagi bila tes memakai runTest/TestDispatcher, dengan versi sama dengan kotlinx-coroutines-core yang ter-resolve.
     // [Batch 1.0.0] ArchUnit core (JUnit4 polos, report-only) -- dipakai ArchitectureTest.kt; lihat android-artifact.yml.
     testImplementation("com.tngtech.archunit:archunit:1.3.0")
     // [v8.22.21 ROLLBACK] testImplementation Robolectric/androidx.test/

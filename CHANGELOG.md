@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] Hapus kotlinx-coroutines-test yang tidak dipakai (temuan GradleDependency baru) -- Batch 1.0.48 (2026-12-01)
+
+Laporan CI run 51 (commit 5867938 = Batch 1.0.47) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS (0 dilewati), peringatan kompilator 0. Temuan `work-runtime-ktx` TUTUP (terbukti: baris itu tidak lagi ada di laporan; build dan 209 tes lulus dengan 2.12.0). Total lint tetap 9 isu karena 1 temuan BARU muncul: `GradleDependency` `kotlinx-coroutines-test` 1.8.1 -> 1.9.0 (`app/build.gradle.kts:224`, test-only; tidak ada di run 50).
+
+- Penyebab temuan dihapus, bukan dinaikkan: `kotlinx-coroutines-test` dideklarasikan tetapi TIDAK dipakai (0 referensi `coroutines` di 20 file `app/src/test`; tidak ada rujukan di file build/CI/config lain). Menghapus menutup temuan dengan pasti dan tanpa risiko ke APK (preseden: Batch 1.0.10 menghapus `androidTestImplementation` tak terpakai karena lint yang sama).
+- Mengapa baru muncul di run 51: penyebab pasti NOT VERIFIED. Dugaan (belum terbukti): `work-runtime` 2.12.0 membawa `kotlinx-coroutines` transitif yang ter-resolve ke 1.9.0, dan 1.9.0 = versi yang disarankan lint (lebih rendah dari rilis terbaru kotlinx-coroutines, jadi bukan hasil pencarian versi terbaru). Dengan dependensi dihapus, dugaan ini tidak lagi menentukan.
+- Berubah: hanya `app/build.gradle.kts` (hapus 1 baris + komentar) dan dokumen. Kode app dan tes tidak berubah (209).
+
+NOT VERIFIED: kompilasi/tes/lint (hanya CI). Harapan laporan CI berikutnya: `lintDebug` 8 isu, semuanya library cluster yang tersisa (core-ktx, lifecycle x3, activity-compose, Compose BOM, navigation-compose, datastore-preferences). Bila tes gagal resolve `kotlinx.coroutines.test`, ada tes yang memakainya lewat jalur tak terdeteksi grep: kembalikan baris dan naikkan ke 1.9.0.
+Rollback: tambahkan `testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")` di bawah `junit`.
+
 ## [LINT] GradleDependency 1/9: work-runtime-ktx 2.10.0 -> 2.12.0 -- Batch 1.0.47 (2026-12-01)
 
 Permintaan user: cicil temuan `lintDebug` satu per satu. Laporan CI run 50 (commit 8fd95f9 = Batch 1.0.46) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS (0 dilewati), peringatan kompilator 0; `lintDebug` 0 error / 9 warning, semuanya `GradleDependency`. Lint membandingkan dengan versi TERBARU, jadi tiap temuan hanya tertutup bila library dinaikkan tepat ke versi yang disebut lint (versi antara tidak menutup, terbukti di run 35).
