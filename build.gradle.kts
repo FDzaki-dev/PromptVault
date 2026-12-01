@@ -5,7 +5,11 @@ plugins {
     // [Batch 1.0.51, toolchain tahap 9a] AGP 8.10.1 -> 8.13.2 (rilis 8.13.x terakhir yang tercatat di catatan rilis resmi; satu variabel: HANYA AGP). Syarat 8.13: Gradle >= 8.13 (CI 8.14.8 = terpenuhi),
     // JDK 17, Build Tools 35.0.0 (sama dengan 8.10), maks API 36.1 (compileSdk TETAP 36). Langkah 1 menuju AGP 9.2 (butuh Gradle 9.4.1, KGP >= 2.2.10, maks API 37.0; lihat PROJECT_STATE > Rencana toolchain).
     // Kotlin/KSP/Compose/detekt/Gradle/compileSdk TIDAK disentuh. Rollback: AGP 8.10.1.
-    id("com.android.application") version "8.13.2" apply false
+    // [Batch 1.0.59, toolchain tahap 9d-1] AGP 8.13.2 -> 9.2.0 bersama Gradle 8.14.8 -> 9.4.1 (CI: build.yml + android-artifact.yml). Dipasang TEPAT 9.2.0, bukan 9.2.1: catatan rilis resmi memuat
+    // "Update Kotlin Gradle plugin dependency to 2.3.10" di 9.2.1, sedangkan 9.2.0 bergantung KGP 2.2.10 (proyek 2.2.21 tidak ditarik naik). Syarat 9.2: Gradle >= 9.4.1, JDK 17, Build Tools 36.0.0, maks API 37.0.
+    // Mode AGP 9 yang DIMATIKAN lewat gradle.properties (`android.builtInKotlin=false`, `android.newDsl=false`): plugin `org.jetbrains.kotlin.android` + KSP 2.2.21-2.0.5 tetap dipakai apa adanya; migrasi built-in Kotlin
+    // = batch terpisah (opt-out dilepas di AGP 10). compileSdk TETAP 36.1, core-ktx TETAP 1.15.0 (9d-2). Rollback: AGP 8.13.2, Gradle 8.14.8 di kedua workflow, hapus 2 baris opt-out + build-tools di gradle.properties/workflow.
+    id("com.android.application") version "9.2.0" apply false
     // [Batch 1.0.15, toolchain tahap 3] Kotlin 1.9.24 -> 2.0.21 (rilis 2.0.x terakhir) bersama: plugin Compose compiler baru (versi = Kotlin),
     // serialization 2.0.21, KSP 2.0.21-1.0.28 (KSP1). Rollback: Kotlin dan serialization 1.9.24, KSP 1.9.24-1.0.20, hapus plugin compose dan blok
     // `composeCompiler`, pulihkan `composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }` di app/build.gradle.kts, detekt 1.23.6.

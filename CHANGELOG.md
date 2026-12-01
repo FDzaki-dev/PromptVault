@@ -3,6 +3,22 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN 9d-1] AGP 8.13.2 -> 9.2.0 + Gradle 8.14.8 -> 9.4.1 -- Batch 1.0.59 (2026-12-01)
+
+Laporan CI run 62 (commit 08e833c = Batch 1.0.58) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, `lintDebug` 0 error / 10 warning (sama dengan run 61). Peringatan kompilator 0 (perkiraan 1: peringatan deprecated `StrongSkipping` tidak tercatat di laporan; sebab NOT VERIFIED). Batch 1.0.58 VERIFIED CI.
+
+Tahap 9d dipecah per variabel risiko; ini langkah 9d-1 (hanya AGP + Gradle):
+
+- `build.gradle.kts` (root): AGP 9.2.0. Dipasang TEPAT 9.2.0, bukan 9.2.1: catatan rilis resmi memuat "Update Kotlin Gradle plugin dependency to 2.3.10" di 9.2.1, sedangkan 9.2.0 bergantung KGP 2.2.10 (Kotlin proyek 2.2.21 tidak ditarik naik).
+- `gradle.properties`: `android.builtInKotlin=false` + `android.newDsl=false` (AGP 9 menyalakan keduanya secara bawaan). Plugin `org.jetbrains.kotlin.android` 2.2.21 dan KSP 2.2.21-2.0.5 tetap dipakai apa adanya. Opt-out ini dihapus di AGP 10: migrasi built-in Kotlin + DSL baru = batch terpisah.
+- `build.yml` + `android-artifact.yml`: wrapper Gradle 9.4.1 (syarat minimum AGP 9.2) dan `build-tools;36.0.0` (syarat minimum AGP 9.2) ditambahkan ke langkah sdkmanager.
+- TIDAK berubah: kode aplikasi, compileSdk 36.1, targetSdk 36, core-ktx 1.15.0, Kotlin, KSP, detekt 1.23.8, library, tes (209).
+- Default AGP 9 lain yang ikut berubah dan dibiarkan: R non-final saat kompilasi aplikasi (tidak ada konstanta `R.*` di `when`/`const` di sumber), `android.dependency.useConstraints`, unit test hanya untuk build type teruji (workflow hanya memanggil `testDebugUnitTest`).
+
+NOT VERIFIED (hanya CI): plugin detekt 1.23.8 di Gradle 9.4.1; KSP + Room di AGP 9.2 dengan opt-out; `spotbugs.gradle.kts` (JavaExec) di Gradle 9; jumlah isu `lintDebug` (lint AGP 9 bisa menambah/mengurangi isu); perilaku APK di device. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, `lintDebug` 0 error.
+Rollback: AGP 8.13.2, Gradle 8.14.8 di kedua workflow, hapus 2 baris opt-out di `gradle.properties` dan `build-tools;36.0.0` dari sdkmanager.
+Berikutnya: 9d-2 (compileSdk 37 + core-ktx 1.19.1), lalu 9d-3 (Compose BOM + navigation-compose + lifecycle), masing-masing setelah CI hijau.
+
 ## [WARNING] Kotlin 2.2: anotasi StringRes eksplisit `@param:` -- Batch 1.0.58 (2026-12-01)
 
 Laporan CI run 61 (commit 19a1fe3 = Batch 1.0.57, Kotlin 2.2.21 + KSP2) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0 (tidak ada false positive di Kotlin 2.2), tes unit 209 LULUS, `lintDebug` 0 error / 10 warning (sama dengan run 60). Tahap 9c VERIFIED CI (kompilasi, KSP2 + Room, tes, SpotBugs). Peringatan kompilator Kotlin naik 0 -> 2, keduanya dari Kotlin 2.2:

@@ -18,7 +18,7 @@ name: Android CI Artifact for Claude
 #    properti SpotBugs = `-Psortify.spotbugs=true` (bukan `boomly.spotbugs`); prefiks artifact = `SRT` (bukan `AEP`).
 #  - Detail isu lint dibaca dari `lint-results-debug.xml` (parser awk per blok <issue>), BUKAN `lint-results-debug.txt`:
 #    Sortify tidak menyalakan `lint { textReport }`, jadi tak ada berkas .txt dan konfigurasi lint tak perlu disentuh.
-#  - Gradle Wrapper di-bootstrap dgn langkah yang SAMA seperti `build.yml` (`gradle wrapper --gradle-version 8.14.8`,
+#  - Gradle Wrapper di-bootstrap dgn langkah yang SAMA seperti `build.yml` (`gradle wrapper --gradle-version 9.4.1`,
 #    repo tak menyimpan `gradlew`).
 #  - Varian DEBUG semua (ArchUnit, SpotBugs, detekt, `detektDebug` typed, lintDebug, tes, kompilasi Kotlin) supaya TIDAK
 #    perlu keystore/secret dan kompilasi dipakai bersama.
@@ -75,7 +75,7 @@ jobs:
         run: |
           SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager")"
           echo "sdkmanager: $SDKM"
-          "$SDKM" --install "platforms;android-36.1" && ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || echo "::warning::Pemasangan platform android-36.1 gagal; AGP akan mencoba unduh otomatis."
+          "$SDKM" --install "platforms;android-36.1" "build-tools;36.0.0" && ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || echo "::warning::Pemasangan platform android-36.1 / build-tools 36.0.0 (syarat AGP 9.2) gagal; AGP akan mencoba unduh otomatis."
 
       # Salinan langkah `build.yml` (alasan wrapper di-generate di direktori scratch: lihat komentar di sana).
       # `continue-on-error`: gagal di sini -> laporan tetap terbentuk dan memuat `NOT VERIFIED` + kutipan log.
@@ -93,8 +93,8 @@ jobs:
               # supaya penyebab (timeout/429/5xx) terbaca di gradle-wrapper-bootstrap.log. Gagal 3x = tetap gagal.
               WRAPPER_OK=0
               for ATTEMPT in 1 2 3; do
-                if ( cd "$BOOTSTRAP_DIR" && gradle wrapper --gradle-version 8.14.8 ); then WRAPPER_OK=1; break; fi
-                echo "::warning::Bootstrap wrapper gagal (percobaan $ATTEMPT/3); cek URL: $(curl -sS -I -L -o /dev/null --max-time 20 -w 'HTTP %{http_code}' https://services.gradle.org/distributions/gradle-8.14.8-bin.zip 2>&1)"
+                if ( cd "$BOOTSTRAP_DIR" && gradle wrapper --gradle-version 9.4.1 ); then WRAPPER_OK=1; break; fi
+                echo "::warning::Bootstrap wrapper gagal (percobaan $ATTEMPT/3); cek URL: $(curl -sS -I -L -o /dev/null --max-time 20 -w 'HTTP %{http_code}' https://services.gradle.org/distributions/gradle-9.4.1-bin.zip 2>&1)"
                 [ "$ATTEMPT" -lt 3 ] && sleep $((ATTEMPT * 15))
               done
               [ "$WRAPPER_OK" = 1 ] || exit 1
