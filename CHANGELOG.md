@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] NewerVersionAvailable: archunit 1.3.0 -> 1.5.1 -- Batch 1.0.56 (2026-12-01)
+
+Laporan CI run 59 (commit 282333d = Batch 1.0.55, okio 3.18.2) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 11 warning (12 -> 11, `okio` tertutup). Batch 1.0.55 VERIFIED CI.
+
+- Dikerjakan SATU temuan: `archunit` 1.3.0 -> 1.5.1 (scope tes, `app/build.gradle.kts`), tepat versi yang disebut lint. Catatan rilis resmi ArchUnit 1.4.0-1.5.1 (dibaca 2026-12-01): dukungan class file Java 24-27, performa cek dependensi transitif, `JavaClass.isSealed()`/`getPermittedSubclasses()`, `ArchConditions.haveAnyDependenciesThat`; tanpa penghapusan API. API yang dipakai `ArchitectureTest` (`ClassFileImporter.importPath`, `JavaClasses.size()`, `ArchRule.evaluate`, `hasViolation()`, `failureReport.details`, `noClasses()`) tidak disebut berubah.
+- Satu perubahan perilaku yang relevan: 1.5.0/1.5.1 menghitung tipe exception pada `catch` sebagai dependensi tipe. Aturan ArchUnit proyek dapat menemukan pelanggaran BARU bila ada `catch` yang menarik tipe dari lapisan terlarang (data/util/worker -> ui, ui -> DAO). Tes tetap report-only (tidak pernah gagal karena pelanggaran), jadi risikonya hanya angka `VIOLATIONS` di laporan; bila naik, cek detailnya sebelum menganggapnya bug.
+- Berubah: hanya `app/build.gradle.kts` (1 angka versi + komentar) dan dokumen. Kode app, tes, workflow tidak berubah (209).
+
+NOT VERIFIED: kompilasi, tes, ArchUnit 1.5.1 terhadap bytecode Kotlin proyek, dependensi transitif ArchUnit 1.5.1 (POM tak terjangkau sandbox). Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 8 aturan 0 pelanggaran, kompilator 0 peringatan, `lintDebug` 10 isu (archunit tutup).
+Rollback: `archunit` kembali ke 1.3.0.
+
 ## [LINT] NewerVersionAvailable: okio 3.17.0 -> 3.18.2 -- Batch 1.0.55 (2026-12-01)
 
 Permintaan user: cicil temuan lint yang tidak butuh toolchain (pilihan 1): `okio` 3.18.2 di batch ini, `archunit` 1.5.1 di batch berikutnya. Laporan CI Batch 1.0.54 (rollback core-ktx) BELUM ada; selisih dependensi terhadap baseline hijau terakhir (run 56, Batch 1.0.52) HANYA `okio` (1.0.54 identik dengan run 56), jadi bila CI merah penyebabnya `okio`.
