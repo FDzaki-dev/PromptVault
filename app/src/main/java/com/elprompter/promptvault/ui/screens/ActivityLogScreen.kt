@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.elprompter.promptvault.ui.components.VaultCard
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -36,16 +37,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -82,11 +78,13 @@ import java.util.Locale
  * menjalankan [onUndoMultiple] sekali untuk semuanya -- user tidak perlu
  * menekan tombol Undo per baris berulang-ulang.
  *
- * Implementasi: posisi layar (window coordinates) tiap baris direkam lewat
- * [onGloballyPositioned] ke [itemBounds]; gestur sapuan ([detectDragGestures])
- * dipasang di [Box] pembungkus LazyColumn, HANYA aktif selagi mode seleksi
- * menyala (`selectionMode`) -- di luar itu, sentuhan diteruskan apa adanya
- * ke LazyColumn (scroll & tap normal, TIDAK terganggu).
+ * Implementasi: gestur sapuan ([detectDragGestures]) dipasang di [Box] pembungkus
+ * LazyColumn, HANYA aktif selagi mode seleksi menyala (`selectionMode`) -- di luar
+ * itu, sentuhan diteruskan apa adanya ke LazyColumn (scroll & tap normal, TIDAK
+ * terganggu). Baris yang disentuh dicari dari `LazyListState.layoutInfo` SAAT
+ * gestur berjalan ([Batch 1.0.69]; sebelumnya tiap baris merekam posisinya lewat
+ * `onGloballyPositioned` -> callback + alokasi `Rect` per baris per frame scroll,
+ * dan rekaman baris yang sudah keluar layar tidak pernah dibuang).
  *
  * **Batas jujur**: gestur sapuan lintas-elemen seperti ini belum pernah
  * lolos `./gradlew`/device asli di project ini (konsisten dengan seluruh
@@ -129,8 +127,6 @@ fun ActivityLogScreen(
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var sweepAdding by remember { mutableStateOf(true) }
-    val itemBounds = remember { mutableStateMapOf<String, Rect>() }
-    var containerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     fun exitSelectionMode() {
         selectionMode = false
@@ -312,16 +308,26 @@ fun ActivityLogScreen(
                                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                             )
                         }
+                        // [Batch 1.0.69] Jarak atas LazyColumn dipakai ganda: padding layout DAN koreksi koordinat
+                        // sentuhan (koordinat gestur relatif ke Box, `layoutInfo` relatif ke viewport LazyColumn).
+                        val undoListTopPadding = 4.dp
+                        val undoListState = rememberLazyListState()
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .onGloballyPositioned { containerCoords = it }
                                 .pointerInput(selectionMode) {
                                     if (!selectionMode) return@pointerInput
+                                    val listTopPx = undoListTopPadding.toPx()
+                                    // Id baris di bawah titik sentuh (null bila di celah antar-baris / di luar list).
+                                    fun idAt(touchY: Float): String? {
+                                        val yInList = touchY - listTopPx
+                                        return undoListState.layoutInfo.visibleItemsInfo
+                                            .firstOrNull { yInList >= it.offset && yInList < it.offset + it.size }
+                                            ?.key as? String
+                                    }
                                     detectDragGestures(
                                         onDragStart = { offset ->
-                                            val windowPos = containerCoords?.localToWindow(offset) ?: offset
-                                            val id = itemBounds.entries.firstOrNull { it.value.contains(windowPos) }?.key
+                                            val id = idAt(offset.y)
                                             if (id != null) {
                                                 sweepAdding = id !in selectedIds
                                                 selectedIds = if (sweepAdding) selectedIds + id else selectedIds - id
@@ -329,8 +335,7 @@ fun ActivityLogScreen(
                                             }
                                         },
                                         onDrag = { change, _ ->
-                                            val windowPos = containerCoords?.localToWindow(change.position) ?: change.position
-                                            val id = itemBounds.entries.firstOrNull { it.value.contains(windowPos) }?.key
+                                            val id = idAt(change.position.y)
                                             if (id != null) {
                                                 selectedIds = if (sweepAdding) selectedIds + id else selectedIds - id
                                             }
@@ -338,14 +343,17 @@ fun ActivityLogScreen(
                                     )
                                 }
                         ) {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                            LazyColumn(
+                                state = undoListState,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(top = undoListTopPadding)
+                            ) {
                                 items(filteredUndoable, key = { it.id }) { entry ->
                                     val isSelected = entry.id in selectedIds
                                     VaultCard(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .animateItem(fadeInSpec = null, fadeOutSpec = null)
-                                            .onGloballyPositioned { coords -> itemBounds[entry.id] = coords.boundsInWindow() }
                                             .combinedClickable(
                                                 onClick = {
                                                     if (selectionMode) {

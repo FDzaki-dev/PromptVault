@@ -205,6 +205,18 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Durasi fase "layar keluar memudar" pada transisi back (ms). */
+private const val NAV_POP_OUT_MS = 70
+
+/** Durasi fase "layar tujuan memudar masuk" pada transisi back (ms); mulai SETELAH fase keluar selesai. */
+private const val NAV_POP_IN_MS = 150
+
+/** Total timeline transisi back (ms) = keluar + masuk; dipakai juga untuk geser tipis layar keluar. */
+private const val NAV_POP_TOTAL_MS = NAV_POP_OUT_MS + NAV_POP_IN_MS
+
+/** Nilai `BackEventCompat.EDGE_RIGHT` (sapuan back dari tepi kanan); `EDGE_LEFT` = 0. */
+private const val NAV_SWIPE_EDGE_RIGHT = 1
+
 @Composable
 private fun PromptVaultRoot(
     viewModel: MainViewModel,
@@ -327,8 +339,26 @@ private fun PromptVaultRoot(
         // konvensi umum: masuk dari kanan, keluar (pop/back) ke kanan.
         enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 10 } },
         exitTransition = { fadeOut(tween(180)) },
-        popEnterTransition = { fadeIn(tween(220)) },
-        popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { it / 10 } }
+        // [Batch 1.0.69] Transisi BACK (tombol/gestur) dirombak jadi "fade through" berurutan, bukan cross-fade.
+        // Akar masalah (video user, Android 16): (1) `predictivePopExitTransition` TIDAK pernah diisi, jadi
+        // Navigation Compose memakai default `scaleOut(targetScale = 0.7f)` (DefaultNavTransitions.android.kt):
+        // layar yang keluar mengecil jadi kartu kecil saat gestur back. (2) Semua layar app TRANSPARAN
+        // (`colorScheme.background` = Transparent; latar kosmik digambar SEKALI di root, lihat `cosmicBackdrop`),
+        // jadi layar keluar + layar masuk yang sama-sama setengah transparan tampak menumpuk (teks dobel).
+        // Sekarang: layar keluar memudar dulu ([NAV_POP_OUT_MS]) sambil geser tipis, BARU layar tujuan memudar
+        // masuk ([NAV_POP_IN_MS], tertunda [NAV_POP_OUT_MS]); keduanya tidak pernah tampil bersamaan. Gestur
+        // predictive back memakai spesifikasi yang sama (progres jari menyapu timeline ini), tanpa scale.
+        // Navigasi MAJU tidak diubah. Perilaku di HP NOT VERIFIED (sandbox tanpa device).
+        popEnterTransition = { fadeIn(tween(NAV_POP_IN_MS, delayMillis = NAV_POP_OUT_MS)) },
+        popExitTransition = {
+            fadeOut(tween(NAV_POP_OUT_MS)) + slideOutHorizontally(tween(NAV_POP_TOTAL_MS)) { it / 10 }
+        },
+        predictivePopEnterTransition = { _ -> fadeIn(tween(NAV_POP_IN_MS, delayMillis = NAV_POP_OUT_MS)) },
+        predictivePopExitTransition = { swipeEdge ->
+            // Geser mengikuti sisi sapuan: dari tepi kanan layar bergeser ke kiri, selain itu ke kanan.
+            val direction = if (swipeEdge == NAV_SWIPE_EDGE_RIGHT) -1 else 1
+            fadeOut(tween(NAV_POP_OUT_MS)) + slideOutHorizontally(tween(NAV_POP_TOTAL_MS)) { it / 10 * direction }
+        }
     ) {
         composable(Routes.HOME) {
             val rules by viewModel.rules.collectAsStateWithLifecycle()

@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX UI] Transisi back tidak lazim + callback posisi per baris di tab Undo -- Batch 1.0.69 (2026-12-02)
+
+Laporan user (video layar): "menggulir terasa delay" dan "transisi pasca gesture back tidak lazim". Laporan CI run 72 (commit 48f5144 = Batch 1.0.68, workflow analisis) HIJAU: semua exit Gradle 0, ArchUnit 0 pelanggaran (8 aturan), SpotBugs 0, detekt 0, tes unit 209 LULUS, `lintDebug` 0 error / 3 warning (`AndroidGradlePluginVersion` tertutup).
+
+- `MainActivity.kt` (NavHost): akar masalah gestur back TERBUKTI dari video + sumber androidx: `predictivePopExitTransition` tidak pernah diisi, jadi Navigation Compose memakai default `scaleOut(targetScale = 0.7f)` (layar keluar mengecil jadi kartu kecil); ditambah semua layar app TRANSPARAN (latar kosmik digambar sekali di root) sehingga layar keluar dan layar tujuan yang sama-sama setengah transparan tampak menumpuk (teks dobel). Sekarang transisi back (tombol, gestur, predictive) = "fade through" berurutan tanpa scale: layar keluar memudar 70 ms sambil geser tipis, BARU layar tujuan memudar masuk 150 ms; keduanya tidak tampil bersamaan. Geser mengikuti sisi sapuan. Navigasi MAJU tidak diubah.
+- `ActivityLogScreen.kt` (tab Undo): `onGloballyPositioned` per baris dibuang (callback + alokasi `Rect` per baris tiap frame scroll; rekaman baris yang sudah keluar layar juga tidak pernah dibuang). Sapuan pilih-banyak kini mencari baris dari `LazyListState.layoutInfo` hanya saat gestur berjalan. Perilaku sapuan tidak berubah.
+- Tidak berubah: tab Log, Kelola Rule, kartu/tema, dependensi, build.
+
+Scroll delay: penyebab TIDAK terbukti dari sandbox (tanpa device/profil). Perubahan di atas hanya menutup satu sumber kerja per-frame yang terbukti ada di kode. Kandidat lain BELUM diubah (butuh bukti): R8/minify mati dan tidak ada baseline profile aplikasi (`isMinifyEnabled = false`, tanpa `baseline-prof.txt`); `StrongSkipping` dimatikan sengaja; teks log multi-baris sangat panjang per kartu di tab Log.
+
+NOT VERIFIED (hanya CI/device): kompilasi (sandbox tanpa Gradle/SDK; hanya `preflight_check.sh` statis yang lolos), tampilan transisi back di HP, sapuan pilih-banyak di tab Undo, perubahan rasa scroll. Default `scaleOut(0.7f)` dibaca dari cabang androidx-main, bukan tag 2.10.2. Harapan CI: semua exit 0, 209 tes, ArchUnit 0, `lintDebug` 0 error / 3 warning.
+Rollback: `MainActivity.kt` dan `ActivityLogScreen.kt` Batch 1.0.68.
+
 ## [Toolchain 9e-2] Gradle 9.4.1 -> 9.9.3 (tutup lint AndroidGradlePluginVersion) -- Batch 1.0.68 (2026-12-02)
 
 Laporan CI run 71 (commit f2901b6 = Batch 1.0.67) HIJAU: semua exit Gradle 0, ArchUnit 0 pelanggaran, SpotBugs 0, detekt 0, tes unit 209 LULUS, `lintDebug` 0 error / 4 warning (okhttp tertutup). Peringatan kompilator 2 = deprecation `StrongSkipping` dan `Project.android(...)` yang sudah diterima; muncul lagi hanya karena `app/build.gradle.kts` berubah sehingga skrip dikompilasi ulang. Batch 1.0.67 VERIFIED CI.
