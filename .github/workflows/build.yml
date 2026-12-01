@@ -82,13 +82,16 @@ jobs:
 
       # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
       # [Batch 1.0.60, tahap 9d-2] compileSdk 37 butuh platform `android-37.0` (id paket API 37 bernama minor-versioned); fallback `android-37`. `build-tools;36.0.0` = syarat AGP 9.2 (Batch 1.0.59).
+      # [Batch 1.0.64, tahap 9d-4] compileSdk 37.1 butuh platform `android-37.1` (pola id sama dengan `android-36.1`); id belum terbukti di sdkmanager = NOT VERIFIED. Platform 37.0 dipasang sebagai cadangan/fallback SpotBugs.
       # `continue-on-error`: bila id paket salah / jaringan gagal, langkah build di bawah tetap menentukan lulus/gagal (AGP mencoba unduh otomatis).
-      - name: Install Android SDK platform 37.0
+      - name: Install Android SDK platform 37.1
         continue-on-error: true
         run: |
           SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager")"
           echo "sdkmanager: $SDKM"
-          { "$SDKM" --install "platforms;android-37.0" "build-tools;36.0.0" || "$SDKM" --install "platforms;android-37" "build-tools;36.0.0"; } && ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || echo "::warning::Pemasangan platform android-37.0 (dan android-37) / build-tools 36.0.0 gagal; AGP akan mencoba unduh otomatis."
+          { "$SDKM" --install "platforms;android-37.1" "platforms;android-37.0" "build-tools;36.0.0" || "$SDKM" --install "platforms;android-37.0" "build-tools;36.0.0"; } || echo "::warning::Pemasangan platform android-37.x / build-tools 36.0.0 gagal; AGP akan mencoba unduh otomatis."
+          ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
+          [ -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms/android-37.1" ] || echo "::warning::Platform android-37.1 TIDAK terpasang (id sdkmanager belum terbukti); AGP akan mencoba unduh otomatis."
 
       # Gradle sistem runner (9.x) TIDAK kompatibel dengan AGP 8.5.2 (insiden Sortify v8.22.16-17: crash saat generate
       # wrapper). Wrapper di-generate di direktori scratch terpisah, sehingga Gradle sistem TIDAK PERNAH menyentuh

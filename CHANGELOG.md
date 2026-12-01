@@ -3,6 +3,21 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN 9d-4] compileSdk 37.1 + Compose BOM 2026.11.01 -- Batch 1.0.64 (2026-12-01)
+
+Laporan CI run 67 (commit 1f28772 = Batch 1.0.63) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, `lintDebug` 0 error / 6 warning (18 error `LocalContextGetResourceValueCall` tertutup), peringatan kompilator 1. Batch 1.0.63 VERIFIED CI.
+
+Langkah 9d-4 (satu paket: compileSdk 37.1 adalah syarat AAR Compose 1.13.0, terbukti gagal di Batch 1.0.61 / run 299):
+
+- `app/build.gradle.kts`: compileSdk 37 -> 37.1 (`release(37) { minorApiLevel = 1 }`); Compose BOM 2026.09.00 -> 2026.11.01 (Compose 1.13.0, material3 1.5.0; catatan rilis resmi: butuh Kotlin >= 2.2 dan compileSdk 37.1). targetSdk TETAP 36.
+- `gradle.properties`: `android.suppressUnsupportedCompileSdk=37.1`. AGP 9.2.0 tertulis maks API 37.0 (catatan rilis resmi); properti ini hanya menekan peringatan "belum diuji".
+- `build.yml` + `android-artifact.yml`: langkah sdkmanager memasang `platforms;android-37.1` + `android-37.0` + `build-tools;36.0.0`; bila 37.1 tidak terpasang, muncul peringatan dan AGP mencoba unduh otomatis.
+- `config/spotbugs/spotbugs.gradle.kts`: `android-37.1` didahulukan di daftar path `android.jar`.
+- Kode Kotlin TIDAK diubah. `VisualTransformation` (`SettingsScreen.kt`) deprecated di Compose 1.13: tambahan peringatan kompilator, diterima.
+
+NOT VERIFIED (hanya CI): AGP 9.2.0 menerima compileSdk 37.1, id paket `platforms;android-37.1`, kompilasi terhadap Compose 1.13.0 / material3 1.5.0, lint Compose 1.13, bunyi klik otomatis `Modifier.clickable` (perilaku baru) di device. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, `lintDebug` 0 error dan 5 warning, peringatan kompilator 2.
+Rollback: `release(37)` + BOM 2026.09.00 + hapus baris suppress (baseline hijau = run 67). Bila AGP menolak 37.1: riset AGP lebih baru sebagai batch terpisah (AGP 9.4 butuh Gradle 9.6.0).
+
 ## [LINT 9d-3] LocalContext.getString -> LocalResources.getString (18 error lint) -- Batch 1.0.63 (2026-12-01)
 
 Laporan CI run 66 (commit 0b4abb1 = Batch 1.0.62, Compose BOM 2026.09.00) : kompilasi, ArchUnit 8 aturan (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, dan tes unit 209 LULUS (Compose 1.12.1 terbaca Kotlin 2.2.21, compileSdk 37.0 cukup). `lintDebug` MERAH: 18 error + 6 warning. Warning turun 12 -> 6 (lifecycle, activity-compose, navigation-compose, `UseOfNonLambdaOffsetOverload` tertutup). Error baru = `LocalContextGetResourceValueCall` (lint compose-ui, ERROR sejak Compose 1.12): `LocalContext.current.getString(...)` tidak configuration-aware dan bisa mengembalikan string basi saat Configuration berubah.

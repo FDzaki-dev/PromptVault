@@ -34,8 +34,15 @@ android {
     // [Batch 1.0.60, toolchain tahap 9d-2] compileSdk 36.1 -> 37 (Android 17; maks API AGP 9.2 = 37.0, dipakai AGP 9.2.0). Syarat AAR core/core-ktx 1.19.1 (compileSdk >= 37 + AGP >= 9.1.0).
     // Platform Android 17 dipublikasikan bernama `android-37.0`: dipasang lewat sdkmanager di build.yml + android-artifact.yml (fallback `android-37`); path `android.jar` SpotBugs diperbarui.
     // targetSdk TETAP 36 (perilaku runtime tidak berubah; targetSdk 37 = batch terpisah + uji device). Rollback: `release(36) { minorApiLevel = 1 }`, platform `android-36.1` di workflow dan spotbugs.gradle.kts.
+    // [Batch 1.0.64, toolchain tahap 9d-4] compileSdk 37 -> 37.1 (Android 17 QPR1). Syarat AAR Compose 1.13.0 / BOM 2026.11.01 (terbukti CI run 299: minimal compileSdk 37.1).
+    // DSL resmi: `release(37) { minorApiLevel = 1 }` (pola sama dengan 36.1 di Batch 1.0.52). AGP 9.2.0 tertulis "maks API 37.0" (catatan rilis resmi): 37.1 DI LUAR yang diuji AGP;
+    // peringatan itu ditekan lewat `android.suppressUnsupportedCompileSdk=37.1` di gradle.properties. Penerimaan 37.1 oleh AGP 9.2.0 = NOT VERIFIED sampai CI.
+    // Platform `android-37.1` dipasang lewat sdkmanager di build.yml + android-artifact.yml; path `android.jar` SpotBugs diperbarui. targetSdk TETAP 36.
+    // Rollback: `release(37)`, BOM 2026.09.00, hapus baris suppress, platform `android-37.0` di workflow dan spotbugs.gradle.kts (baseline hijau = CI run 67).
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 1
+        }
     }
 
     // [GOVERNANCE 2026-08-27] Versi WAJIB 100% otomatis dari GitHub, TIDAK
@@ -192,7 +199,10 @@ dependencies {
     // Compose compileSdk 37 + syarat AGP >= 9.2.0 = terpenuhi). BOM 2026.11.01 (Compose 1.13.0) DITUNDA ke 9d-4: Batch 1.0.61 GAGAL di CI run 299 (`:app:checkDebugAarMetadata`): AAR Compose 1.13.0
     // mewajibkan compileSdk >= 37.1, proyek di android-37.0. Lint `GradleDependency` BOM tetap terbuka sampai 9d-4. Rollback: BOM 2025.02.00 DAN navigation-compose 2.8.9 DAN lifecycle 2.8.7 DAN
     // activity-compose 1.9.3 sekaligus; kode: `LocalClipboard` -> `LocalClipboardManager` (ActivityLogScreen) dan `offset` lambda -> `offset(y = ...)` (GroupedListRow) bila perlu.
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    // [Batch 1.0.64, toolchain tahap 9d-4] compose-bom 2026.09.00 -> 2026.11.01 (Compose 1.13.0, material3 1.5.0; catatan rilis resmi: butuh Kotlin >= 2.2 = 2.2.21 sudah, dan compileSdk 37.1 = Batch ini).
+    // Navigation/lifecycle/activity TIDAK disentuh. Dampak terbaca di kode: `VisualTransformation` deprecated (SettingsScreen, hanya peringatan kompilator, DITERIMA); `Slider`, `onFocusedBoundsChanged`, ConstraintLayout, Material 2 tidak dipakai.
+    // Perilaku baru 1.13 (bunyi klik otomatis di `Modifier.clickable`) = NOT VERIFIED di device. Rollback: BOM 2026.09.00 DAN compileSdk 37 (keduanya sekaligus).
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
