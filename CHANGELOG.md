@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [WARNING] Kotlin 2.2: anotasi StringRes eksplisit `@param:` -- Batch 1.0.58 (2026-12-01)
+
+Laporan CI run 61 (commit 19a1fe3 = Batch 1.0.57, Kotlin 2.2.21 + KSP2) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0 (tidak ada false positive di Kotlin 2.2), tes unit 209 LULUS, `lintDebug` 0 error / 10 warning (sama dengan run 60). Tahap 9c VERIFIED CI (kompilasi, KSP2 + Room, tes, SpotBugs). Peringatan kompilator Kotlin naik 0 -> 2, keduanya dari Kotlin 2.2:
+
+- `AddEditRuleScreen.kt:74` (`RulePreset`): anotasi `@StringRes` pada properti konstruktor kini diperingatkan akan ikut ke properti di masa depan. Dikerjakan: `@param:androidx.annotation.StringRes` (perilaku sekarang dipertahankan: hanya parameter). Satu baris kode + komentar; tidak ada perubahan perilaku.
+- `app/build.gradle.kts:150`: `ComposeFeatureFlag.StrongSkipping` deprecated (dokumentasi resmi: flag seharusnya aktif bawaan dan akan dihapus di versi mendatang; masih ada di dokumentasi KGP 2.3.0). TIDAK diubah: strong skipping dimatikan adalah keputusan terkunci (mengaktifkannya = batch terpisah + uji device), jadi peringatan ini DITERIMA (1 `deprecated`). Bila flag suatu saat dihapus oleh versi Kotlin yang dipakai, build gagal di konfigurasi: putuskan di batch terpisah (aktifkan strong skipping atau tetap di versi Kotlin terakhir yang punya flag).
+- Berubah: `AddEditRuleScreen.kt` (1 deklarasi + komentar) dan dokumen. Workflow, tes (209), build file tidak berubah.
+
+NOT VERIFIED: kompilasi, tes, lint (hanya CI); perilaku runtime Kotlin 2.2.21 di device. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, `lintDebug` 10 isu, peringatan kompilator 1 (1 `deprecated`: StrongSkipping, diterima, 0 lainnya).
+Rollback: kembalikan `@androidx.annotation.StringRes` tanpa `param:` (peringatan kembali muncul).
+
 ## [TOOLCHAIN 9c] Kotlin 2.1.20 -> 2.2.21 + KSP2 + kotlinOptions -> compilerOptions -- Batch 1.0.57 (2026-12-01)
 
 Laporan CI run 60 (commit 61e02c2 = Batch 1.0.56, archunit 1.5.1) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 10 warning (11 -> 10, `archunit` tertutup). Batch 1.0.56 VERIFIED CI.

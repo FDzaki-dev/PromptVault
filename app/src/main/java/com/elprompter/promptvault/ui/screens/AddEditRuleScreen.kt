@@ -70,8 +70,11 @@ import java.util.UUID
  * BUKAN cuma ekstensi) -- supaya user awam lihat 2 gaya pattern yang valid
  * (ekstensi generik vs prefix nama spesifik), bukan cuma satu pola yang
  * bisa disalahpahami sbg "cara satu-satunya".
+ *
+ * Batch 1.0.58: anotasi StringRes memakai use-site target eksplisit param (perilaku sekarang: hanya parameter);
+ * Kotlin 2.2 memperingatkan bahwa default-nya kelak ikut ke properti.
  */
-private data class RulePreset(@androidx.annotation.StringRes val labelRes: Int, val folder: String, val pattern: String)
+private data class RulePreset(@param:androidx.annotation.StringRes val labelRes: Int, val folder: String, val pattern: String)
 
 private val rulePresets = listOf(
     RulePreset(R.string.rule_edit_preset_gambar, "Gambar", "*.jpg, *.jpeg, *.png, *.webp, *.heic"),
