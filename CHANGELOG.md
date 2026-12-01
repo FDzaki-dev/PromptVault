@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] GradleDependency: core-ktx 1.15.0 -> 1.19.1 -- Batch 1.0.53 (2026-12-01)
+
+Laporan CI run 56 (commit d252cbb = Batch 1.0.52, compileSdk 36.1) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 12 warning (sama dengan run 55, tidak bertambah). Tahap 9b VERIFIED: platform `android-36.1` tersedia dan build/tes/SpotBugs lulus dengan compileSdk 36.1. Langkah sdkmanager tidak terbukti perlu (log langkahnya tidak ada di laporan); dibiarkan.
+
+- Dikerjakan SATU temuan: `core-ktx` 1.15.0 -> 1.19.1, tepat versi yang disebut lint. Catatan rilis resmi `androidx.core` (dibaca 2026-12-01): 1.18.0 menaikkan compileSdk 36 -> 36.1 (terpenuhi sejak Batch 1.0.52); 1.19.0-alpha01 menggabungkan API Kotlin ke artefak `core` (`core-ktx` jadi artefak kosong, import `androidx.core.*` tidak berubah); 1.19.1 memperbarui dependensi `lifecycle-runtime` ke 2.10.0. Alasan penundaan di Batch 1.0.18 kini terpenuhi: 1.16 memakai anotasi nullness JSpecify (strict default di Kotlin 2.1+; proyek Kotlin 2.1.20) dan 1.17+ butuh language level Kotlin 2.0.
+- Efek transitif: `lifecycle-runtime` ter-resolve 2.10.0 sementara deklarasi `lifecycle-*` 2.8.7 tetap (Gradle memilih versi tertinggi); lifecycle campuran 2.8.7/2.10.0, antarmuka kompatibel biner, perilaku di device NOT VERIFIED.
+- API `androidx.core` yang dipakai app: `toUri`, `PackageInfoCompat`, `installSplashScreen`, `FileProvider`, `ContextCompat`, `NotificationManagerCompat`, `NotificationCompat`. Perubahan per API 1.16-1.19 belum diperiksa satu-satu; JSpecify strict bisa memunculkan galat/peringatan nullness di kompilasi (terdeteksi CI).
+- Berubah: hanya `app/build.gradle.kts` (1 angka versi + komentar) dan dokumen. Kode app dan tes tidak berubah (209).
+
+NOT VERIFIED: kompilasi (JSpecify), tes, lint (hanya CI); dependensi transitif core 1.19.1 (POM tak terjangkau sandbox); notifikasi, FileProvider (unduh/instal APK), splash, dan Uri di device. Harapan laporan CI: semua exit 0, 209 tes, peringatan kompilator 0, `lintDebug` 11 isu (core-ktx tutup).
+Rollback: `core-ktx` kembali ke 1.15.0.
+
 ## [TOOLCHAIN] Tahap 9b: compileSdk 36 -> 36.1 -- Batch 1.0.52 (2026-12-01)
 
 Laporan CI run 55 (commit a3f612e = Batch 1.0.51, AGP 8.13.2) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0. AGP 8.13.2 ter-resolve dan terbangun. `lintDebug` 0 error / 12 warning: 7 `GradleDependency` lama (tidak berubah) + 5 BARU dari lint AGP 8.13 (bukan regresi kode): `OldTargetApi` (`app/build.gradle.kts:47`, targetSdk 36; sebab pasti NOT VERIFIED, DIDUGA lint 8.13 menganggap API lebih baru sebagai terbaru) dan `NewerVersionAvailable` x4: kotlinx-serialization-json 1.8.1 -> 1.13.0, okhttp 4.12.0 -> 5.5.1 (versi mayor), okio 3.17.0 -> 3.18.2 (sesuai caveat Batch 1.0.50: 3.18.x terbit 4 Sep 2026), archunit 1.3.0 -> 1.5.1 (tes saja). targetSdk TETAP 36; kandidat library baru di atas dikerjakan terpisah.
