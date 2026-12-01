@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.ui.theme.InsetWellTokens
 
@@ -145,9 +146,12 @@ private fun frameAround(base: Path, dx: Float, dy: Float, w: Float, h: Float, ma
     addPath(base, Offset(dx, dy))
 }
 
-/** Cat isi dengan `BlurMaskFilter` NORMAL; [blurPx] > 0 dijamin token ([InsetWellTokens.MIN_BLUR_PX]). */
+/**
+ * Cat isi dengan `BlurMaskFilter` NORMAL; [blurPx] > 0 dijamin token ([InsetWellTokens.MIN_BLUR_PX]).
+ * [Batch 1.0.65] `Paint.asFrameworkPaint()` deprecated sejak Compose 1.11 dan menjadi ERROR di 1.13 (CI run 302); pengganti resmi = `Paint.nativePaint`.
+ */
 private fun blurPaint(color: Color, blurPx: Float): Paint = Paint().apply {
     isAntiAlias = true
     this.color = color
-    asFrameworkPaint().maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+    nativePaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
 }

@@ -3,6 +3,20 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX 9d-4] asFrameworkPaint -> nativePaint (error kompilasi Compose 1.13) -- Batch 1.0.65 (2026-12-01)
+
+Log gagal `build.yml` run 302 (commit 32030e6 = Batch 1.0.64): `:app:compileDebugKotlin` 1 error, `InsetWell.kt:152:5 'fun asFrameworkPaint(): Paint' is deprecated. Use platform-specific extension to get platform reference`. API itu deprecated sejak Compose 1.11 (peringatan di 1.12.1, run 67) dan menjadi ERROR di Compose 1.13.0 (BOM 2026.11.01).
+
+Terbukti di log run 302: AGP 9.2.0 + Gradle 9.4.1 menerima compileSdk 37.1 (tanpa peringatan/galat), `:app:checkDebugAarMetadata` lolos (syarat compileSdk >= 37.1 AAR Compose 1.13.0 terpenuhi), KSP lolos. Satu-satunya kegagalan = error di atas.
+
+Perbaikan (1 file kode, perilaku sama):
+
+- `ui/components/InsetWell.kt` (`blurPaint`): `asFrameworkPaint().maskFilter = ...` -> `nativePaint.maskFilter = ...` dan `import androidx.compose.ui.graphics.nativePaint`. `Paint.nativePaint` = pengganti resmi (referensi Android: "Convert a Compose Paint instance into an android.graphics.Paint"). Jalur blur ini tetap mati (`InsetWellTokens.BLUR_MIN_SDK` = 99).
+- TIDAK berubah: compileSdk 37.1, BOM 2026.11.01, `gradle.properties`, workflow, SpotBugs, AGP/Gradle/Kotlin, tes (209).
+
+NOT VERIFIED (hanya CI): nama/paket `nativePaint` dibaca dari referensi resmi, belum dikompilasi; kompilasi sisa kode terhadap Compose 1.13.0 / material3 1.5.0 (error lain bisa muncul setelah error ini hilang), tes, lint Compose 1.13, ArchUnit, SpotBugs, perilaku device. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, `lintDebug` 0 error dan sekitar 5 warning.
+Rollback: `release(37)` + BOM 2026.09.00 + hapus `android.suppressUnsupportedCompileSdk=37.1` (baseline hijau = run 67).
+
 ## [TOOLCHAIN 9d-4] compileSdk 37.1 + Compose BOM 2026.11.01 -- Batch 1.0.64 (2026-12-01)
 
 Laporan CI run 67 (commit 1f28772 = Batch 1.0.63) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, `lintDebug` 0 error / 6 warning (18 error `LocalContextGetResourceValueCall` tertutup), peringatan kompilator 1. Batch 1.0.63 VERIFIED CI.
