@@ -3,6 +3,20 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FITUR] Tema Midnight Forest (gaya ke-6, ornamen khas, hemat GPU) -- Batch 1.0.43 (2026-12-01)
+
+Permintaan eksplisit user: tema baru "Midnight Forest" dengan ornamen khas dan tidak membebani GPU. Pola dan anggaran GPU sama dengan Cosmic Orange (Batch 1.0.37-1.0.39): pekerjaan mahal dikerjakan SEKALI, tiap frame hanya menempel hasilnya.
+
+- Pilihan baru "Midnight Forest" di Home > Tampilan (`ThemeStyleOption.MIDNIGHT_FOREST`, kompatibel mundur; nilai tersimpan yang tak dikenal jatuh ke default).
+- Palet hijau-hitam dingin: primary pakis, secondary cahaya bulan biru-pucat, tertiary kuning kunang-kunang (peringatan), aksen ke-4 foxglove. Typography/shapes tetap M3. Kontras dihitung W3C: teks utama >= 11,06:1, teks sekunder >= 7,02:1 di semua permukaan, worst-case ornamen >= 5,15:1.
+- Latar (`forestBackdrop`, SATU layer offscreen statis, 14 op gambar, 1 blit per frame): bulan berbayang kiri-atas sebagai sumber cahaya tunggal (searah sumur/bevel kartu), tiga lapis siluet pinus (jauh terang -> dekat gelap, perspektif udara) dengan kabut tipis, kunang-kunang dan bintang statis.
+- Kartu (`forestCardOrnament`, hanya `VaultCard`): sulur pakis + kilau foxfire + kunang-kunang kanan-atas, pinus mini kanan-bawah; 3 sprite prarender per densitas (< 2 MB di 4x), maks 2 `drawImage` per kartu. Border kartu = rim cahaya bulan (`ForestRimBrush`).
+- Tanpa blur/RenderEffect/shadow native/animasi/sensor; kunang-kunang sengaja tidak beranimasi.
+- Berubah (8 file kode, karena nilai enum baru = kontrak data): `SettingsRepository.kt`, `Theme.kt`, `InsetWellTokens.kt`, `ThemeStyleToggle.kt`, `strings.xml`, `TactileSurface.kt`, `MainActivity.kt`, file baru `ForestTokens.kt`; tes baru `ForestTokensTest.kt`.
+
+Tes 203 (+19). Terverifikasi lokal: bagian murni `ForestTokens` + 19 tes baru + 11 tes `InsetWellTokensTest` lulus dengan kotlinc 2.1.20 nyata (stub JUnit); 4 file Compose 0 error sintaks (hanya referensi pustaka). CI dan device NOT VERIFIED (kompilasi Gradle penuh hanya di CI).
+Rollback: 7 file di atas ke Batch 1.0.42 + hapus `ForestTokens.kt` dan `ForestTokensTest.kt`.
+
 ## [FIX] SpotBugs GroupedListRow + batas capture logcat naik -- Batch 1.0.42 (2026-12-01)
 
 Permintaan user: beresin temuan SpotBugs dan naikkan max capture logcat app. Laporan CI run 45 (Batch 1.0.41) hijau: semua exit Gradle 0, ArchUnit 8 aturan LULUS, detekt 0, detekt typed 0, tes unit 181 LULUS, lintDebug 0 error / 9 `GradleDependency`, peringatan kompilator 0; SpotBugs 2 temuan.

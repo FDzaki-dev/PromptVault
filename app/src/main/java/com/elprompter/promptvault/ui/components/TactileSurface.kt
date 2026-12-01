@@ -18,7 +18,10 @@ import com.elprompter.promptvault.data.ThemeStyleOption
 import com.elprompter.promptvault.ui.theme.CosmicRimBrush
 import com.elprompter.promptvault.ui.theme.CosmicTokens
 import com.elprompter.promptvault.ui.theme.CupertinoTokens
+import com.elprompter.promptvault.ui.theme.ForestRimBrush
+import com.elprompter.promptvault.ui.theme.ForestTokens
 import com.elprompter.promptvault.ui.theme.cosmicCardOrnament
+import com.elprompter.promptvault.ui.theme.forestCardOrnament
 import com.elprompter.promptvault.ui.theme.GlassTokens
 import com.elprompter.promptvault.ui.theme.InsetWellTokens
 import com.elprompter.promptvault.ui.theme.Material3Tokens
@@ -124,6 +127,10 @@ fun TactileSurface(
             // (VaultCard); kontrol kecil `recessed` TIDAK diberi ornamen. Statis dan di-cache, lihat `CosmicTokens`.
             if (style == ThemeStyleOption.COSMIC_ORANGE && well && !recessed) {
                 Box(modifier = Modifier.matchParentSize().cosmicCardOrnament())
+            }
+            // [Batch 1.0.43] Midnight Forest: aturan sama (sulur pakis + pinus mini, sprite statis, lihat `ForestTokens`).
+            if (style == ThemeStyleOption.MIDNIGHT_FOREST && well && !recessed) {
+                Box(modifier = Modifier.matchParentSize().forestCardOrnament())
             }
             Box(
                 modifier = Modifier.matchParentSize().insetWell(
@@ -240,7 +247,8 @@ fun TactileSurface(
     // [Batch 1.0.37] COSMIC_ORANGE memakai kerangka Surface M3 yang SAMA dengan MATERIAL3 (warna caller apa adanya,
     // tonal+shadow elevation M3, `recessed`/`well` lewat `recessedContent`); bedanya hanya border default
     // ("rim orbit", `CosmicRimBrush`) dan ornamen kartu di `recessedContent` di atas.
-    if (style == ThemeStyleOption.MATERIAL3 || style == ThemeStyleOption.COSMIC_ORANGE) {
+    // [Batch 1.0.43] MIDNIGHT_FOREST ikut kerangka yang sama (border default = `ForestRimBrush`).
+    if (style == ThemeStyleOption.MATERIAL3 || style == ThemeStyleOption.COSMIC_ORANGE || style == ThemeStyleOption.MIDNIGHT_FOREST) {
         // [v8.23.4] Gaya ke-3: "Material 3 Murni" -- PERSIS perilaku
         // `TactileSurface` v8.0.0 SEBELUM Glassmorphism dihidupkan lagi
         // (v8.23.1): `Surface` M3 baku, `color` caller APA ADANYA (0 alpha).
@@ -265,6 +273,8 @@ fun TactileSurface(
         val material3Border = if (recessed) border else
             border ?: if (style == ThemeStyleOption.COSMIC_ORANGE) {
                 BorderStroke(CosmicTokens.RIM_WIDTH_DP.dp, CosmicRimBrush)
+            } else if (style == ThemeStyleOption.MIDNIGHT_FOREST) {
+                BorderStroke(ForestTokens.RIM_WIDTH_DP.dp, ForestRimBrush)
             } else {
                 BorderStroke(Material3Tokens.GlintWidth, Material3Tokens.glintBorderBrush())
             }

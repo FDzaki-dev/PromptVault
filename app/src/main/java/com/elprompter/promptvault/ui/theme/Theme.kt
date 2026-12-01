@@ -268,11 +268,53 @@ private val CosmicOrangeColors: ColorScheme = darkColorScheme(
     scrim = Color.Black
 )
 
+/**
+ * [Batch 1.0.43] Skema Midnight Forest. Pola PERSIS [CosmicOrangeColors]: `background` TRANSPARAN dengan sengaja, latar
+ * nyata (hutan pinus malam + ornamen) digambar sekali oleh `forestBackdrop` di root `MainActivity`; `inverseOnSurface`
+ * memakai [ForestBase] (warna solid). Neutral/aksen/kontras: lihat `ForestTokens.kt`; error memakai palet bersama.
+ */
+private val ForestColors: ColorScheme = darkColorScheme(
+    primary = ForestFern,
+    onPrimary = ForestOnFern,
+    primaryContainer = ForestFernContainer,
+    onPrimaryContainer = ForestOnFernContainer,
+    secondary = ForestMoonlight,
+    onSecondary = ForestOnMoonlight,
+    secondaryContainer = ForestMoonlightContainer,
+    onSecondaryContainer = ForestOnMoonlightContainer,
+    tertiary = ForestFirefly,
+    onTertiary = ForestOnFirefly,
+    tertiaryContainer = ForestFireflyContainer,
+    onTertiaryContainer = ForestOnFireflyContainer,
+    background = Color.Transparent,
+    onBackground = ForestTextPrimary,
+    surface = ForestSurface,
+    onSurface = ForestTextPrimary,
+    surfaceVariant = ForestSurfaceHigh,
+    onSurfaceVariant = ForestTextSecondary,
+    surfaceContainer = ForestSurfaceContainer,
+    surfaceContainerHigh = ForestSurfaceHigh,
+    surfaceContainerHighest = ForestSurfaceHighest,
+    surfaceContainerLow = ForestSurfaceLow,
+    surfaceContainerLowest = ForestSurfaceLowest,
+    inverseSurface = ForestTextPrimary,
+    inverseOnSurface = ForestBase,
+    inversePrimary = ForestFern,
+    error = ErrorRed,
+    onError = OnErrorRed,
+    errorContainer = ErrorContainer,
+    onErrorContainer = OnErrorContainer,
+    outline = ForestOutline,
+    outlineVariant = ForestOutlineVariant,
+    scrim = Color.Black
+)
+
 private val VaultExtra = VaultExtraColors(slate = SettingsAccent, slateContainer = SettingsAccentContainer)
 private val CupertinoExtra = VaultExtraColors(slate = CupertinoIndigo, slateContainer = CupertinoIndigoContainer)
 private val NeumorphismExtra = VaultExtraColors(slate = NeoMagenta, slateContainer = NeoMagentaContainer)
 private val GlassExtra = VaultExtraColors(slate = GlassGlacier, slateContainer = GlassGlacierContainer)
 private val CosmicExtra = VaultExtraColors(slate = CosmicPulsar, slateContainer = CosmicPulsarContainer)
+private val ForestExtra = VaultExtraColors(slate = ForestFoxglove, slateContainer = ForestFoxgloveContainer)
 
 val LocalVaultExtraColors = staticCompositionLocalOf { VaultExtra }
 
@@ -390,6 +432,8 @@ object VaultTheme {
  * (Batch 1.0.37) COSMIC_ORANGE: `colorScheme` dan `extraColors` bercabang sendiri ([CosmicOrangeColors],
  * `CosmicExtra`); `typography` dan `shapes` SENGAJA tetap jatuh ke `else` (skala M3 baku, sama dengan MATERIAL3)
  * supaya cakupan tetap sempit: yang diminta warna + ornamen, bukan rombak tipografi/bentuk.
+ *
+ * (Batch 1.0.43) MIDNIGHT_FOREST: pola identik COSMIC_ORANGE ([ForestColors], `ForestExtra`; typography/shapes via `else`).
  */
 @Composable
 fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHISM, content: @Composable () -> Unit) {
@@ -398,6 +442,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.NEUMORPHISM -> NeumorphismColors
         ThemeStyleOption.GLASSMORPHISM -> GlassColors
         ThemeStyleOption.COSMIC_ORANGE -> CosmicOrangeColors
+        ThemeStyleOption.MIDNIGHT_FOREST -> ForestColors
         else -> PromptVaultColors
     }
     val typography = when (themeStyle) {
@@ -417,6 +462,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.NEUMORPHISM -> NeumorphismExtra
         ThemeStyleOption.GLASSMORPHISM -> GlassExtra
         ThemeStyleOption.COSMIC_ORANGE -> CosmicExtra
+        ThemeStyleOption.MIDNIGHT_FOREST -> ForestExtra
         else -> VaultExtra
     }
     CompositionLocalProvider(

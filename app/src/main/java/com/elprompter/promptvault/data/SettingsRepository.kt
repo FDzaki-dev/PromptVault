@@ -51,8 +51,11 @@ enum class ConflictStrategy {
  * (Batch 1.0.37) `COSMIC_ORANGE` ditambah -- gaya ke-5, permintaan eksplisit user ("Cosmic Orange" lengkap
  * dengan ornamen khas di background dan kartu, tanpa membebani GPU). Nilai baru ini kompatibel mundur:
  * `valueOf()` di bawah tidak berubah, instalasi lama yang menyimpan 4 nilai lama tetap terbaca.
+ *
+ * (Batch 1.0.43) `MIDNIGHT_FOREST` ditambah -- gaya ke-6, permintaan eksplisit user (tema "Midnight Forest" dengan
+ * ornamen khas, tanpa membebani GPU). Kompatibel mundur dengan alasan yang sama.
  */
-enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE }
+enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE, MIDNIGHT_FOREST }
 
 /**
  * Menyimpan interval auto-scan dan strategi konflik nama file.

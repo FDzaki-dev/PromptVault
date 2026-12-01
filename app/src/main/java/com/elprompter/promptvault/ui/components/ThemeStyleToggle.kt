@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
  *
  * (Batch 1.0.37) Opsi ke-5: Cosmic Orange (`CosmicTokens.kt`). Aturan satu-gaya-aktif dan
  * "menekan switch yang sedang ON tidak berbuat apa-apa" TIDAK berubah.
+ *
+ * (Batch 1.0.43) Opsi ke-6: Midnight Forest (`ForestTokens.kt`), aturan yang sama.
  */
 @Composable
 fun ThemeStyleToggle(
@@ -77,6 +79,11 @@ fun ThemeStyleToggle(
             label = stringResource(R.string.theme_toggle_cosmic_orange),
             checked = selected == ThemeStyleOption.COSMIC_ORANGE,
             onCheckedChange = { if (it) onSelect(ThemeStyleOption.COSMIC_ORANGE) }
+        )
+        ThemeStyleSwitchRow(
+            label = stringResource(R.string.theme_toggle_midnight_forest),
+            checked = selected == ThemeStyleOption.MIDNIGHT_FOREST,
+            onCheckedChange = { if (it) onSelect(ThemeStyleOption.MIDNIGHT_FOREST) }
         )
     }
 }

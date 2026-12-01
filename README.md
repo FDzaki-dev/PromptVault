@@ -29,11 +29,12 @@ Repo publik: https://github.com/FDzaki-dev/PromptVault (nama repo tetap
 ## Fitur utama
 - Auto-sort file Downloads (atau folder kustom via SAF) berdasarkan rule
   pattern buatan sendiri, manual atau otomatis (WorkManager).
-- **5 gaya tampilan** (pilih di tab "Tampilan", layar Home):
+- **6 gaya tampilan** (pilih di tab "Tampilan", layar Home):
   Material3 (baseline default), Cupertino (iOS-look), Neumorphism
   "Blade Runner 2049" (Teal & Amber + Neon Magenta), Glassmorphism
   (kaca beku, dingin), dan Cosmic Orange (oranye kosmik + ornamen
-  nebula/planet bola/bintang di latar dan kartu dengan isyarat 3D, statis, hemat GPU). Masing-masing punya identitas visual sendiri
+  nebula/planet bola/bintang di latar dan kartu dengan isyarat 3D, statis, hemat GPU), dan Midnight Forest (hutan pinus
+  malam: bulan berbayang, siluet pinus berlapis + kabut, kunang-kunang, sulur pakis di kartu; statis, hemat GPU). Masing-masing punya identitas visual sendiri
   (warna/shape/typography/aksen) -- detail lengkap tiap sumbu ada di
   `PROJECT_STATE.md`.
 - Undo pemindahan, Riwayat Aktivitas, Diagnostik, Crash Logger.
