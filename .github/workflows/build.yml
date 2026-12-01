@@ -80,6 +80,15 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
+      # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
+      # `continue-on-error`: bila id paket salah / jaringan gagal, langkah build di bawah tetap menentukan lulus/gagal (AGP mencoba unduh otomatis).
+      - name: Install Android SDK platform 36.1
+        continue-on-error: true
+        run: |
+          SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager")"
+          echo "sdkmanager: $SDKM"
+          "$SDKM" --install "platforms;android-36.1" && ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || echo "::warning::Pemasangan platform android-36.1 gagal; AGP akan mencoba unduh otomatis."
+
       # Gradle sistem runner (9.x) TIDAK kompatibel dengan AGP 8.5.2 (insiden Sortify v8.22.16-17: crash saat generate
       # wrapper). Wrapper di-generate di direktori scratch terpisah, sehingga Gradle sistem TIDAK PERNAH menyentuh
       # build.gradle.kts proyek; wrapper hasilnya mengunduh & memakai Gradle 8.14.8 (pin; Batch 1.0.26, sebelumnya 8.11.1 sejak Batch 1.0.23 dan 8.9 sebelumnya; minimum AGP 8.10 = 8.11.1). Menggantikan `setup-gradle@v3`

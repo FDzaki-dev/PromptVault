@@ -26,7 +26,14 @@ android {
     // Rollback: kembalikan ke 34 (dan `android-34` di config/spotbugs/spotbugs.gradle.kts).
     // [Batch 1.0.23, toolchain tahap 5] compileSdk 35 -> 36 (min AGP 8.9.1; dipakai AGP 8.10.1). targetSdk TETAP 35 (perilaku runtime tidak berubah).
     // Rollback: kembalikan ke 35 (dan `android-35` di config/spotbugs/spotbugs.gradle.kts, AGP 8.7.3, Gradle 8.9).
-    compileSdk = 36
+    // [Batch 1.0.52, toolchain tahap 9b] compileSdk 36 -> 36.1 (Android 16 QPR2; min AGP 8.13.0 = dipakai 8.13.2). DSL resmi: `release(36) { minorApiLevel = 1 }`.
+    // Butuh platform `android-36.1`: dipasang lewat sdkmanager di build.yml + android-artifact.yml; path `android.jar` SpotBugs diperbarui (config/spotbugs/spotbugs.gradle.kts).
+    // targetSdk TETAP 36 (perilaku runtime tidak berubah). Rollback: `compileSdk = 36`, hapus 2 langkah sdkmanager di workflow, kembalikan `android-36` di spotbugs.gradle.kts.
+    compileSdk {
+        version = release(36) {
+            minorApiLevel = 1
+        }
+    }
 
     // [GOVERNANCE 2026-08-27] Versi WAJIB 100% otomatis dari GitHub, TIDAK
     // BOLEH ada bump manual lagi -- lihat rule pinned di PROJECT_STATE.md.

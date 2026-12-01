@@ -57,8 +57,11 @@ tasks.register<JavaExec>("spotbugsDebug") {
             val aux = LinkedHashSet<File>()
             val sdkRoot = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
             if (sdkRoot != null) {
-                val androidJar = File(sdkRoot, "platforms/android-36/android.jar")
-                if (androidJar.isFile) aux.add(androidJar)
+                // [Batch 1.0.52] compileSdk 36.1 -> platform `android-36.1`; fallback `android-36` bila belum ada.
+                val androidJar = listOf("android-36.1", "android-36")
+                    .map { File(sdkRoot, "platforms/$it/android.jar") }
+                    .firstOrNull { it.isFile }
+                if (androidJar != null) aux.add(androidJar)
             }
             runCatching {
                 val compileClasspath = project.configurations.getByName("debugCompileClasspath")

@@ -68,6 +68,15 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
+      # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
+      # `continue-on-error`: bila id paket salah / jaringan gagal, langkah build di bawah tetap menentukan lulus/gagal (AGP mencoba unduh otomatis).
+      - name: Install Android SDK platform 36.1
+        continue-on-error: true
+        run: |
+          SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager")"
+          echo "sdkmanager: $SDKM"
+          "$SDKM" --install "platforms;android-36.1" && ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || echo "::warning::Pemasangan platform android-36.1 gagal; AGP akan mencoba unduh otomatis."
+
       # Salinan langkah `build.yml` (alasan wrapper di-generate di direktori scratch: lihat komentar di sana).
       # `continue-on-error`: gagal di sini -> laporan tetap terbentuk dan memuat `NOT VERIFIED` + kutipan log.
       - name: Bootstrap Gradle Wrapper (isolated dir)

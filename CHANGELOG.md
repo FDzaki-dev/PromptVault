@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 9b: compileSdk 36 -> 36.1 -- Batch 1.0.52 (2026-12-01)
+
+Laporan CI run 55 (commit a3f612e = Batch 1.0.51, AGP 8.13.2) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0. AGP 8.13.2 ter-resolve dan terbangun. `lintDebug` 0 error / 12 warning: 7 `GradleDependency` lama (tidak berubah) + 5 BARU dari lint AGP 8.13 (bukan regresi kode): `OldTargetApi` (`app/build.gradle.kts:47`, targetSdk 36; sebab pasti NOT VERIFIED, DIDUGA lint 8.13 menganggap API lebih baru sebagai terbaru) dan `NewerVersionAvailable` x4: kotlinx-serialization-json 1.8.1 -> 1.13.0, okhttp 4.12.0 -> 5.5.1 (versi mayor), okio 3.17.0 -> 3.18.2 (sesuai caveat Batch 1.0.50: 3.18.x terbit 4 Sep 2026), archunit 1.3.0 -> 1.5.1 (tes saja). targetSdk TETAP 36; kandidat library baru di atas dikerjakan terpisah.
+
+- Dikerjakan SATU variabel (9b): compileSdk 36 -> 36.1 (Android 16 QPR2). DSL resmi dokumentasi Android: `compileSdk { version = release(36) { minorApiLevel = 1 } }`; syarat AGP >= 8.13.0 (terpenuhi). Platform `android-36.1` dipasang eksplisit lewat `sdkmanager` di `build.yml` dan `android-artifact.yml` (langkah `continue-on-error`: bila gagal, build di bawahnya tetap menentukan lulus/gagal dan AGP mencoba unduh otomatis). Path `android.jar` SpotBugs: coba `android-36.1`, fallback `android-36`. core-ktx 1.19.1 TIDAK ikut (variabel terpisah, batch berikutnya).
+- Berubah: `app/build.gradle.kts` (blok compileSdk), `config/spotbugs/spotbugs.gradle.kts` (path android.jar), 2 workflow (+1 langkah), dokumen. Kode app dan tes tidak berubah (209).
+
+NOT VERIFIED: id paket `platforms;android-36.1` di sdkmanager runner, ketersediaan Build Tools yang diminta untuk compileSdk 36.1 (dokumentasi QPR2 menyarankan Build-Tools 36.x; default AGP 8.13 = 35.0.0), kompilasi, tes, lint (hanya CI). Harapan laporan CI: semua exit 0, 209 tes lulus, `lintDebug` 12 isu (tidak bertambah). Bila build gagal karena platform/Build Tools: kirim log; rollback di bawah.
+Rollback: `compileSdk = 36`, hapus 2 langkah sdkmanager, kembalikan `android-36` di `spotbugs.gradle.kts`.
+
 ## [TOOLCHAIN] Tahap 9a: AGP 8.10.1 -> 8.13.2 -- Batch 1.0.51 (2026-12-01)
 
 Laporan CI run 54 (commit 2b69086 = Batch 1.0.50) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 7 warning (okio TUTUP, sesuai harapan). Kegagalan `build.yml` run 288 (plugin Kotlin 2.1.20 "was not found", retry ikut gagal) sementara: plugin ter-resolve normal di run 54 pada commit yang sama; penyebab NOT VERIFIED (pola run 255).
