@@ -3,7 +3,22 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
-## [TOOLCHAIN 9d-3] Compose BOM 2026.11.01 + navigation-compose 2.10.2 + lifecycle 2.11.1 + activity-compose 1.13.0 -- Batch 1.0.61 (2026-12-01)
+## [TOOLCHAIN 9d-3 ulang] Compose BOM 2026.09.00 (turun dari 2026.11.01) -- Batch 1.0.62 (2026-12-01)
+
+Log gagal Batch 1.0.61 (`build.yml` run 299, commit d82b7eb): `:app:checkDebugAarMetadata` menemukan 6 isu, semuanya AAR Compose 1.13.0 (`animation-android`, `foundation-layout-android`, `foundation-android`, `ui-tooling-data-android`, `ui-tooling-android`, `ui-android`) yang mewajibkan compileSdk >= 37.1; proyek dikompilasi terhadap android-37.0. Penyebab: BOM 2026.11.01 = Compose 1.13.0 (terbukti log), bukan 1.12.1 seperti asumsi Batch 1.0.61. Navigation-compose 2.10.2, lifecycle 2.11.1, dan activity-compose 1.13.0 LOLOS cek AAR metadata di compileSdk 37.0.
+
+Perbaikan (satu variabel: hanya BOM):
+
+- `app/build.gradle.kts`: Compose BOM 2026.11.01 -> 2026.09.00 (Compose 1.12.1, compileSdk 37 cukup; sumber luar: issue/PR GitHub proyek lain yang memuat galat AAR 1.12.1 "version 37 or later" dan "BOM 2026.09.00 -> 2026.11.01 = Compose 1.13.0", BUKAN catatan rilis resmi). Perubahan lain Batch 1.0.61 dipertahankan: navigation-compose 2.10.2, lifecycle 2.11.1 (3 artefak), activity-compose 1.13.0, `LocalClipboard` di `ActivityLogScreen.kt`, `offset` lambda di `GroupedListRow.kt`.
+- TIDAK berubah: AGP 9.2.0, Gradle 9.4.1, Kotlin 2.2.21, compileSdk 37, targetSdk 36, workflow, tes (209).
+- Ditunda ke 9d-4: compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`, platform `android-37.1`) + BOM 2026.11.01 (Compose 1.13.0, material3 1.5.0). Lint `GradleDependency` BOM tetap terbuka sampai itu.
+
+NOT VERIFIED (hanya CI): kompilasi UI terhadap Compose 1.12.1, metadata Compose 1.12 terbaca Kotlin 2.2.21, `NavHost` di navigation 2.10.2, `BackHandler` di activity 1.13.0, tampilan di device. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, `lintDebug` 0 error dan sekitar 6 warning, peringatan kompilator 2.
+Rollback: BOM 2025.02.00 + navigation-compose 2.8.9 + lifecycle 2.8.7 + activity-compose 1.9.3 sekaligus.
+
+## [TOOLCHAIN 9d-3, GAGAL CI run 299] Compose BOM 2026.11.01 + navigation-compose 2.10.2 + lifecycle 2.11.1 + activity-compose 1.13.0 -- Batch 1.0.61 (2026-12-01)
+
+KOREKSI: section ini GAGAL di CI (`build.yml` run 299, `:app:checkDebugAarMetadata`). BOM 2026.11.01 = Compose 1.13.0 (BUKAN 1.12.1 seperti tertulis di bawah; pemetaan dibaca dari tabel yang terpotong): AAR Compose 1.13.0 mewajibkan compileSdk >= 37.1, proyek android-37.0. Diperbaiki di Batch 1.0.62 di atas section ini.
 
 Laporan CI run 64 (commit f01b010 = Batch 1.0.60, compileSdk 37 + core-ktx 1.19.1) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS. `lintDebug` 0 error / 12 warning (13 -> 12), peringatan kompilator 5 (perkiraan 2). Batch 1.0.60 VERIFIED CI. Temuan baru di run 64 (3 peringatan `ClipboardManager` deprecated + lint `UseOfNonLambdaOffsetOverload`) menandakan Compose ter-resolve lebih baru dari 1.7.8; penyebab pasti NOT VERIFIED.
 
