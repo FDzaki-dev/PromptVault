@@ -95,7 +95,7 @@ jobs:
 
       # Gradle sistem runner (9.x) TIDAK kompatibel dengan AGP 8.5.2 (insiden Sortify v8.22.16-17: crash saat generate
       # wrapper). Wrapper di-generate di direktori scratch terpisah, sehingga Gradle sistem TIDAK PERNAH menyentuh
-      # build.gradle.kts proyek; wrapper hasilnya mengunduh & memakai Gradle 9.4.1 (pin; Batch 1.0.59 = syarat minimum AGP 9.2; sebelumnya 8.14.8 sejak Batch 1.0.26, sebelumnya 8.11.1 sejak Batch 1.0.23 dan 8.9 sebelumnya; minimum AGP 8.10 = 8.11.1). Menggantikan `setup-gradle@v3`
+      # build.gradle.kts proyek; wrapper hasilnya mengunduh & memakai Gradle 9.9.3 (pin; Batch 1.0.68; sebelumnya 9.4.1 sejak Batch 1.0.59 = syarat minimum AGP 9.2, sebelumnya 8.14.8 sejak Batch 1.0.26, sebelumnya 8.11.1 sejak Batch 1.0.23 dan 8.9 sebelumnya; minimum AGP 8.10 = 8.11.1). Menggantikan `setup-gradle@v3`
       # + `gradle-version: '8.9'` lama (pola Boomly yang sudah terbukti hijau di toolchain yang sama).
       - name: Bootstrap Gradle Wrapper (isolated dir)
         run: |
@@ -109,8 +109,8 @@ jobs:
               # dicatat tiap gagal. Gagal 3x = tetap gagal.
               WRAPPER_OK=0
               for ATTEMPT in 1 2 3; do
-                if ( cd "$BOOTSTRAP_DIR" && gradle wrapper --gradle-version 9.4.1 ); then WRAPPER_OK=1; break; fi
-                echo "::warning::Bootstrap wrapper gagal (percobaan $ATTEMPT/3); cek URL: $(curl -sS -I -L -o /dev/null --max-time 20 -w 'HTTP %{http_code}' https://services.gradle.org/distributions/gradle-9.4.1-bin.zip 2>&1)"
+                if ( cd "$BOOTSTRAP_DIR" && gradle wrapper --gradle-version 9.9.3 ); then WRAPPER_OK=1; break; fi
+                echo "::warning::Bootstrap wrapper gagal (percobaan $ATTEMPT/3); cek URL: $(curl -sS -I -L -o /dev/null --max-time 20 -w 'HTTP %{http_code}' https://services.gradle.org/distributions/gradle-9.9.3-bin.zip 2>&1)"
                 [ "$ATTEMPT" -lt 3 ] && sleep $((ATTEMPT * 15))
               done
               [ "$WRAPPER_OK" = 1 ] || exit 1

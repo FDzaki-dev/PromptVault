@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [Toolchain 9e-2] Gradle 9.4.1 -> 9.9.3 (tutup lint AndroidGradlePluginVersion) -- Batch 1.0.68 (2026-12-02)
+
+Laporan CI run 71 (commit f2901b6 = Batch 1.0.67) HIJAU: semua exit Gradle 0, ArchUnit 0 pelanggaran, SpotBugs 0, detekt 0, tes unit 209 LULUS, `lintDebug` 0 error / 4 warning (okhttp tertutup). Peringatan kompilator 2 = deprecation `StrongSkipping` dan `Project.android(...)` yang sudah diterima; muncul lagi hanya karena `app/build.gradle.kts` berubah sehingga skrip dikompilasi ulang. Batch 1.0.67 VERIFIED CI.
+
+- `.github/workflows/build.yml` dan `.github/workflows/android-artifact.yml`: bootstrap wrapper `gradle wrapper --gradle-version 9.4.1` -> `9.9.3` (dua berkas, URL diagnostik ikut). Gradle 9.9.3 = patch ketiga seri 9.9.0 (27 Nov 2026), memuat perbaikan keamanan; syarat minimum AGP 9.2.0 (Gradle >= 9.4.1) tetap terpenuhi.
+- Efek perubahan 9.9 yang diperiksa: filter tes `--tests` kini juga berlaku pada tes JUnit Platform non-metode (aturan ArchUnit JUnit5, Spek); `ArchitectureTest` proyek = satu `@Test` metode JUnit4 yang menulis laporan, jadi tidak terdampak. ID masalah Problems API berganti (hanya relevan untuk alat yang mencocokkan ID).
+- Tidak berubah: kode aplikasi, library, AGP 9.2.0, Kotlin 2.2.21, `gradle.properties`.
+
+NOT VERIFIED (hanya CI): kompatibilitas plugin (AGP 9.2.0, detekt 1.23.8, KSP2, Room, `spotbugs.gradle.kts`) dengan Gradle 9.9.3; unduhan distribusi 9.9.3 oleh `gradle wrapper`. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran (8 aturan), `lintDebug` 0 error / 3 warning, peringatan kompilator 0 sampai 2 (2 yang diterima).
+Rollback: kedua workflow ke `--gradle-version 9.4.1` (Batch 1.0.67 = baseline hijau, run 71).
+
 ## [Toolchain 9e-1] okhttp 4.12.0 -> 5.5.1 (tutup lint NewerVersionAvailable okhttp) -- Batch 1.0.67 (2026-12-01)
 
 Laporan CI run 70 (commit f2228de = Batch 1.0.66) HIJAU: semua exit Gradle 0, ArchUnit 0 pelanggaran, SpotBugs 0, detekt 0, tes unit 209 LULUS, `lintDebug` 0 error / 5 warning, peringatan kompilator 0. Batch 1.0.66 VERIFIED CI: 5 peringatan Compose 1.13 tertutup.
