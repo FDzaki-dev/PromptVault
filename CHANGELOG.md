@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] GradleDependency: okio 3.9.0 -> 3.17.0 -- Batch 1.0.50 (2026-12-01)
+
+Permintaan user: lanjut cicil temuan `lintDebug`. Laporan CI run 53 (commit b38276e = Batch 1.0.49) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 8 warning. Temuan `datastore-preferences` TUTUP (baris itu hilang dari laporan; build dan 209 tes lulus dengan 1.3.0). Total tetap 8 karena 1 temuan BARU: `GradleDependency` `okio` 3.9.0 -> 3.17.0 (`app/build.gradle.kts:213`).
+
+- Dikerjakan SATU temuan: `okio` 3.9.0 -> 3.17.0, tepat versi yang disebut lint. Catatan rilis resmi okio 3.10.0-3.17.0 (dibaca 2026-12-01): tanpa perubahan pada API yang dipakai app (`Buffer`, `buffer()`, `sink()`, hanya di `UpdateRepository.kt`); perubahan breaking (3.14/3.15) hanya di `okio-fakefilesystem` yang tidak dipakai. 3.17.0 dibangun dengan Kotlin 2.2.21 (metadata 2.2.0, masih terbaca kompilator 2.1.20) dan sengaja menurunkan dependensi kotlin-stdlib ke 2.1.21 agar Okio dan Kotlin naik terpisah. okhttp 4.12.0 tetap (memakai okio 3.x).
+- Mengapa baru muncul di run 53 dan mengapa 3.17.0, bukan 3.18.2 (terbaru, 4 Sep 2026): penyebab pasti NOT VERIFIED. Dugaan (belum terbukti, pola sama dengan `kotlinx-coroutines-test` di Batch 1.0.48): `datastore` 1.3.0 membawa okio transitif yang ter-resolve ke 3.17.0 dan lint menyarankan versi ter-resolve itu. Bila benar, okio efektif di run 53 sudah 3.17.0 dan perubahan ini hanya menyelaraskan angka deklarasi (tanpa perubahan perilaku). Bila lint kelak menyebut 3.18.x, itu temuan terpisah.
+- Berubah: hanya `app/build.gradle.kts` (1 angka versi + komentar) dan dokumen. Kode app dan tes tidak berubah (209).
+
+NOT VERIFIED: kompilasi Gradle penuh, tes, lint (hanya CI); metadata Kotlin dan dependensi transitif okio 3.17.0 (Maven tidak terjangkau sandbox); unduh APK in-app (`UpdateRepository`) di device; baca/tulis Rules dan Settings (datastore 1.3.0) di device. Harapan laporan CI berikutnya: `lintDebug` 7 isu (core-ktx, lifecycle x3, activity-compose, Compose BOM, navigation-compose).
+Rollback: `okio` kembali ke 3.9.0.
+
 ## [LINT] GradleDependency: datastore-preferences 1.1.7 -> 1.3.0 -- Batch 1.0.49 (2026-12-01)
 
 Laporan CI run 52 (commit 305208b = Batch 1.0.48) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 8 warning (turun dari 9, sesuai prediksi): penghapusan `kotlinx-coroutines-test` terbukti menutup temuan barunya. Sisa 8 = semua `GradleDependency` cluster library.

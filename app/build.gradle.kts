@@ -210,7 +210,11 @@ dependencies {
     // dipakai LANGSUNG (File.sink()/buffer()) di UpdateRepository.kt, bukan
     // cuma dependency transitif diam-diam.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.squareup.okio:okio:3.9.0")
+    // [Batch 1.0.50, tutup lint GradleDependency] okio 3.9.0 -> 3.17.0 (versi yang disebut lint di CI run 53; terbaru di Maven Central = 3.18.2, 4 Sep 2026).
+    // Catatan rilis resmi okio 3.10.0-3.17.0: tanpa perubahan pada API yang dipakai app (`Buffer`, `buffer()`, `sink()` di UpdateRepository.kt); perubahan breaking hanya di
+    // artefak okio-fakefilesystem (tidak dipakai). 3.17.0 dibangun dengan Kotlin 2.2.21 (metadata 2.2.0, masih terbaca kompilator 2.1.20) tetapi bergantung pada kotlin-stdlib 2.1.21
+    // (sengaja diturunkan agar Okio dan Kotlin bisa naik terpisah). Kotlin metadata dan dependensi transitif NOT VERIFIED: POM tak terjangkau sandbox. Rollback: kembalikan ke 3.9.0.
+    implementation("com.squareup.okio:okio:3.17.0")
 
     // [Fitur baru 2026-08-17, integrasi Shizuku -- permintaan eksplisit user]
     // "api" = kelas Shizuku/ShizukuBinderWrapper/UserServiceArgs dkk, dipakai
