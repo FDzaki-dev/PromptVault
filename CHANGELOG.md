@@ -3,6 +3,20 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT 9d-3] LocalContext.getString -> LocalResources.getString (18 error lint) -- Batch 1.0.63 (2026-12-01)
+
+Laporan CI run 66 (commit 0b4abb1 = Batch 1.0.62, Compose BOM 2026.09.00) : kompilasi, ArchUnit 8 aturan (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, dan tes unit 209 LULUS (Compose 1.12.1 terbaca Kotlin 2.2.21, compileSdk 37.0 cukup). `lintDebug` MERAH: 18 error + 6 warning. Warning turun 12 -> 6 (lifecycle, activity-compose, navigation-compose, `UseOfNonLambdaOffsetOverload` tertutup). Error baru = `LocalContextGetResourceValueCall` (lint compose-ui, ERROR sejak Compose 1.12): `LocalContext.current.getString(...)` tidak configuration-aware dan bisa mengembalikan string basi saat Configuration berubah.
+
+Perbaikan (hanya kode UI, library tidak disentuh):
+
+- `ActivityLogScreen.kt` (7 titik), `RuleListScreen.kt` (9 titik): `val context = LocalContext.current` -> `val resources = LocalResources.current`; `context.getString(...)` -> `resources.getString(...)` (lambda onClick/scope.launch tetap non-composable, jadi `stringResource()` tidak dipakai).
+- `SettingsScreen.kt` (2 titik di lambda export): `resources.getString(...)`; `context` dipertahankan untuk `fileImportResultUi(context, ...)` (tidak ditandai lint).
+- TIDAK berubah: build.gradle.kts, BOM 2026.09.00, AGP, Gradle, Kotlin, compileSdk, workflow, tes (209). Perilaku sama (teks string identik); hanya sumber `Resources` yang kini configuration-aware.
+- Peringatan kompilator baru `Paint.asFrameworkPaint()` deprecated (`InsetWell.kt:152`, jalur blur yang dimatikan) DITERIMA: pengganti API belum diverifikasi, jalur tidak aktif.
+
+NOT VERIFIED (hanya CI): kompilasi `LocalResources` (androidx.compose.ui.platform, Compose 1.8+), lint 0 error. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, `lintDebug` 0 error dan 6 warning, peringatan kompilator 3.
+Rollback: kembalikan `LocalContext` di 3 file (lint kembali ERROR). Berikutnya: 9d-4 (compileSdk 37.1 + BOM 2026.11.01) setelah CI hijau.
+
 ## [TOOLCHAIN 9d-3 ulang] Compose BOM 2026.09.00 (turun dari 2026.11.01) -- Batch 1.0.62 (2026-12-01)
 
 Log gagal Batch 1.0.61 (`build.yml` run 299, commit d82b7eb): `:app:checkDebugAarMetadata` menemukan 6 isu, semuanya AAR Compose 1.13.0 (`animation-android`, `foundation-layout-android`, `foundation-android`, `ui-tooling-data-android`, `ui-tooling-android`, `ui-android`) yang mewajibkan compileSdk >= 37.1; proyek dikompilasi terhadap android-37.0. Penyebab: BOM 2026.11.01 = Compose 1.13.0 (terbukti log), bukan 1.12.1 seperti asumsi Batch 1.0.61. Navigation-compose 2.10.2, lifecycle 2.11.1, dan activity-compose 1.13.0 LOLOS cek AAR metadata di compileSdk 37.0.

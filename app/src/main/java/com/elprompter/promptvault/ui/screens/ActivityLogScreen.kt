@@ -49,7 +49,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -120,10 +120,10 @@ fun ActivityLogScreen(
     val colors = MaterialTheme.colorScheme
     // [Batch 1.0.61] LocalClipboardManager/ClipboardManager DEPRECATED (peringatan kompilator CI run 64); pengganti resmi `Clipboard` (suspend).
     val clipboard = LocalClipboard.current
-    // [Roadmap Fase 1.3 batch 7/N] context.getString() dipakai di dalam
+    // [Roadmap Fase 1.3 batch 7/N] resources.getString() dipakai di dalam
     // lambda non-composable (onClick/onConfirm/scope.launch) -- stringResource()
     // TIDAK valid di situ, sama pola dgn SettingsScreen v8.6.0.
-    val context = LocalContext.current
+    val resources = LocalResources.current
 
     // --- State mode seleksi-sapuan (tab Undo saja) ---
     var selectionMode by remember { mutableStateOf(false) }
@@ -169,10 +169,10 @@ fun ActivityLogScreen(
                         // tambahan.
                         IconButton(onClick = {
                             val text = if (logEntries.isEmpty()) {
-                                context.getString(R.string.activitylog_no_log_placeholder)
+                                resources.getString(R.string.activitylog_no_log_placeholder)
                             } else {
                                 logEntries.joinToString("\n") { entry ->
-                                    context.getString(
+                                    resources.getString(
                                         R.string.activitylog_log_export_fmt,
                                         logExportFormatter.format(Date(entry.timestampMillis)),
                                         entry.level,
@@ -182,7 +182,7 @@ fun ActivityLogScreen(
                             }
                             scope.launch {
                                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))
-                                snackbarHostState.showSnackbar(context.getString(R.string.activitylog_log_copied))
+                                snackbarHostState.showSnackbar(resources.getString(R.string.activitylog_log_copied))
                             }
                         }) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.activitylog_copy_log_desc), tint = colors.primary)
@@ -453,8 +453,8 @@ fun ActivityLogScreen(
                     val success = onUndo(entry)
                     undoInFlight = false
                     snackbarHostState.showSnackbar(
-                        if (success) context.getString(R.string.activitylog_undo_success_fmt, entry.fileName)
-                        else context.getString(R.string.activitylog_undo_failed_fmt, entry.fileName)
+                        if (success) resources.getString(R.string.activitylog_undo_success_fmt, entry.fileName)
+                        else resources.getString(R.string.activitylog_undo_failed_fmt, entry.fileName)
                     )
                 }
             },
@@ -480,8 +480,8 @@ fun ActivityLogScreen(
                     undoInFlight = false
                     exitSelectionMode()
                     snackbarHostState.showSnackbar(
-                        if (failed == 0) context.getString(R.string.activitylog_batch_undo_success_fmt, success)
-                        else context.getString(R.string.activitylog_batch_undo_partial_fmt, success, failed)
+                        if (failed == 0) resources.getString(R.string.activitylog_batch_undo_success_fmt, success)
+                        else resources.getString(R.string.activitylog_batch_undo_partial_fmt, success, failed)
                     )
                 }
             },

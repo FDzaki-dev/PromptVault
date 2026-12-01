@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,6 +140,8 @@ fun SettingsScreen(
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    // [Batch 1.0.63] getString di lambda memakai LocalResources (configuration-aware); `context` tetap dipakai fileImportResultUi.
+    val resources = LocalResources.current
 
     // [Batch 1.0.29] Backup/export rule = FILE konfigurasi di lokasi pilihan user. Teks panjang di
     // clipboard tidak selalu tersalin utuh sehingga rule lama ikut hilang saat dipulihkan.
@@ -148,9 +151,9 @@ fun SettingsScreen(
         if (uri != null) {
             onExportRulesToFile(uri) { savedCount ->
                 val message = if (savedCount != null) {
-                    context.getString(R.string.settings_backup_export_success_fmt, savedCount)
+                    resources.getString(R.string.settings_backup_export_success_fmt, savedCount)
                 } else {
-                    context.getString(R.string.settings_backup_export_failed)
+                    resources.getString(R.string.settings_backup_export_failed)
                 }
                 scope.launch { snackbarHostState.showSnackbar(message) }
             }

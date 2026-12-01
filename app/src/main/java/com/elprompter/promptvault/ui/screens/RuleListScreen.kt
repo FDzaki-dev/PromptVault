@@ -38,7 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
@@ -86,9 +86,9 @@ fun RuleListScreen(
     // [Roadmap Fase 1.3, 2026-08-18] `stringResource()` HANYA valid di
     // konteks composable langsung -- `LaunchedEffect`/`onConfirm` di bawah
     // adalah lambda yang dieksekusi BELAKANGAN (bukan saat komposisi), jadi
-    // WAJIB pakai `context.getString(...)` (fungsi biasa, bukan @Composable)
+    // WAJIB pakai `resources.getString(...)` (fungsi biasa, bukan @Composable)
     // utk string dinamis di dalamnya, bukan `stringResource()`.
-    val context = LocalContext.current
+    val resources = LocalResources.current
 
     // v2.16.0 -- technical debt closure: konfirmasi sukses simpan rule (baru
     // ATAU edit) dari AddEditRuleScreen. Dikonsumsi di SINI (bukan di layar
@@ -97,7 +97,7 @@ fun RuleListScreen(
     LaunchedEffect(ruleSaveFeedback?.eventId) {
         val feedback = ruleSaveFeedback ?: return@LaunchedEffect
         onRuleSaveFeedbackConsumed()
-        snackbarHostState.showSnackbar(context.getString(R.string.rule_list_saved_snackbar, feedback.folderName))
+        snackbarHostState.showSnackbar(resources.getString(R.string.rule_list_saved_snackbar, feedback.folderName))
     }
 
     LaunchedEffect(recovery.manualEventId) {
@@ -105,15 +105,15 @@ fun RuleListScreen(
         handledRecoveryEventId = recovery.manualEventId
         val result = recovery.result
         val message: String? = when {
-            recovery.scanFailed -> context.getString(R.string.recovery_failed)
+            recovery.scanFailed -> resources.getString(R.string.recovery_failed)
             result == null -> null
-            result.accessDenied -> context.getString(R.string.recovery_access_denied)
+            result.accessDenied -> resources.getString(R.string.recovery_access_denied)
             result.candidates.isNotEmpty() -> {
                 showRecoveryDialog = true
                 null
             }
-            result.filesWithRules == 0 -> context.getString(R.string.recovery_none_files_fmt, result.filesExamined)
-            else -> context.getString(R.string.recovery_none_fmt, result.filesExamined, result.alreadyPresent)
+            result.filesWithRules == 0 -> resources.getString(R.string.recovery_none_files_fmt, result.filesExamined)
+            else -> resources.getString(R.string.recovery_none_fmt, result.filesExamined, result.alreadyPresent)
         }
         if (message != null) snackbarHostState.showSnackbar(message)
     }
@@ -234,10 +234,10 @@ fun RuleListScreen(
                 showRecoveryDialog = false
                 onRestoreRecovered(ids) { plan ->
                     val message = when {
-                        plan == null -> context.getString(R.string.recovery_restore_failed)
+                        plan == null -> resources.getString(R.string.recovery_restore_failed)
                         plan.skippedExisting + plan.skippedInvalid == 0 ->
-                            context.getString(R.string.recovery_restored_fmt, plan.toAdd.size)
-                        else -> context.getString(
+                            resources.getString(R.string.recovery_restored_fmt, plan.toAdd.size)
+                        else -> resources.getString(
                             R.string.recovery_restored_partial_fmt,
                             plan.toAdd.size,
                             plan.skippedExisting + plan.skippedInvalid
@@ -259,7 +259,7 @@ fun RuleListScreen(
             onConfirm = {
                 onDeleteRule(rule)
                 pendingDelete = null
-                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.rule_list_deleted_snackbar, rule.folderName)) }
+                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.rule_list_deleted_snackbar, rule.folderName)) }
             },
             onDismiss = { pendingDelete = null }
         )
