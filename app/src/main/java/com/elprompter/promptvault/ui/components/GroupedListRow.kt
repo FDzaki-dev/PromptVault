@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.ui.theme.InsetWellTokens
 import com.elprompter.promptvault.ui.theme.TactileTokens
@@ -73,7 +74,9 @@ fun GroupedListRow(icon: ImageVector, label: String, tint: Color? = null, onClic
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset(y = if (pressed) 1.dp else 0.dp)
+                // [Batch 1.0.61] Overload lambda (lint UseOfNonLambdaOffsetOverload, run 64): `pressed` berupa State, jadi offset dibaca di fase layout,
+                // bukan memicu rekomposisi. Hasil visual sama: bergeser 1dp saat ditekan.
+                .offset { IntOffset(x = 0, y = if (pressed) 1.dp.roundToPx() else 0) }
                 .padding(horizontal = 8.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

@@ -1,5 +1,6 @@
 package com.elprompter.promptvault.ui.screens
 
+import android.content.ClipData
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
@@ -46,11 +47,10 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.ClipboardManager
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
@@ -118,7 +118,8 @@ fun ActivityLogScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
-    val clipboardManager: ClipboardManager = LocalClipboardManager.current
+    // [Batch 1.0.61] LocalClipboardManager/ClipboardManager DEPRECATED (peringatan kompilator CI run 64); pengganti resmi `Clipboard` (suspend).
+    val clipboard = LocalClipboard.current
     // [Roadmap Fase 1.3 batch 7/N] context.getString() dipakai di dalam
     // lambda non-composable (onClick/onConfirm/scope.launch) -- stringResource()
     // TIDAK valid di situ, sama pola dgn SettingsScreen v8.6.0.
@@ -179,8 +180,10 @@ fun ActivityLogScreen(
                                     )
                                 }
                             }
-                            clipboardManager.setText(AnnotatedString(text))
-                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.activitylog_log_copied)) }
+                            scope.launch {
+                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))
+                                snackbarHostState.showSnackbar(context.getString(R.string.activitylog_log_copied))
+                            }
                         }) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.activitylog_copy_log_desc), tint = colors.primary)
                         }

@@ -3,6 +3,20 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN 9d-3] Compose BOM 2026.11.01 + navigation-compose 2.10.2 + lifecycle 2.11.1 + activity-compose 1.13.0 -- Batch 1.0.61 (2026-12-01)
+
+Laporan CI run 64 (commit f01b010 = Batch 1.0.60, compileSdk 37 + core-ktx 1.19.1) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS. `lintDebug` 0 error / 12 warning (13 -> 12), peringatan kompilator 5 (perkiraan 2). Batch 1.0.60 VERIFIED CI. Temuan baru di run 64 (3 peringatan `ClipboardManager` deprecated + lint `UseOfNonLambdaOffsetOverload`) menandakan Compose ter-resolve lebih baru dari 1.7.8; penyebab pasti NOT VERIFIED.
+
+Langkah 9d-3 (satu paket: paket Compose, navigation, lifecycle, dan activity tidak boleh campur versi):
+
+- `app/build.gradle.kts`: Compose BOM 2025.02.00 -> 2026.11.01 (Compose 1.12.1, material3 1.4.0), navigation-compose 2.8.9 -> 2.10.2, lifecycle-runtime-ktx / viewmodel-compose / runtime-compose 2.8.7 -> 2.11.1, activity-compose 1.9.3 -> 1.13.0. Syarat AGP >= 9.2.0 dan compileSdk 37 terpenuhi sejak Batch 1.0.59/1.0.60.
+- `ActivityLogScreen.kt`: tombol salin Log memakai `LocalClipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))` di `scope.launch` (pengganti `LocalClipboardManager.setText`, deprecated); snackbar "tersalin" muncul setelah salin selesai.
+- `GroupedListRow.kt`: `offset(y = ...)` -> `offset { IntOffset(0, ...) }` (lint `UseOfNonLambdaOffsetOverload`); visual sama (tenggelam 1dp saat ditekan).
+- TIDAK berubah: AGP 9.2.0, Gradle 9.4.1, Kotlin 2.2.21, compileSdk 37, targetSdk 36, library lain, workflow, tes (209).
+
+NOT VERIFIED (hanya CI): kompilasi UI terhadap Compose 1.12.1/material3 1.4.0, metadata Compose 1.12 terbaca Kotlin 2.2.21, `NavHost` string-route di navigation 2.10.2, `BackHandler` di activity 1.13.0 (berbasis NavigationEvent), tampilan material3 1.4.0 di device. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, `lintDebug` 0 error dan sekitar 5 warning, peringatan kompilator 2.
+Rollback: BOM 2025.02.00 + navigation-compose 2.8.9 + lifecycle 2.8.7 + activity-compose 1.9.3 sekaligus.
+
 ## [TOOLCHAIN 9d-2] compileSdk 36.1 -> 37 + core-ktx 1.15.0 -> 1.19.1 -- Batch 1.0.60 (2026-12-01)
 
 Laporan CI run 63 (commit 550b50f = Batch 1.0.59, AGP 9.2.0 + Gradle 9.4.1) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS. Plugin detekt 1.23.8 di Gradle 9.4.1, KSP2 + Room di AGP 9.2.0 (opt-out), dan SpotBugs (JavaExec) di Gradle 9 terbukti jalan. `lintDebug` 0 error / 13 warning (10 -> 13): `AndroidGradlePluginVersion` (Gradle 9.9.3 tersedia; wrapper TIDAK dinaikkan), `GradleDependency` compileSdk 37, dan `NotShrinkingResources` (R8/shrink mati = keputusan terkunci, diterima). Peringatan kompilator 2: `StrongSkipping` deprecated (diterima) + `Project.android(...)` deprecated (akibat opt-out DSL baru). Batch 1.0.59 VERIFIED CI.

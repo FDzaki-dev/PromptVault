@@ -170,12 +170,16 @@ dependencies {
     implementation("androidx.core:core-ktx:1.19.1")
     // [Batch 1.0.13, toolchain tahap 2b cluster 1] lifecycle 2.8.4 -> 2.8.7 (rilis 2.8.x terakhir; 2.9+ ditunda ke tahap Kotlin 2.0.x).
     // Rollback: kembalikan ketiganya ke 2.8.4.
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    // [Batch 1.0.61, toolchain tahap 9d-3] lifecycle 2.8.7 -> 2.11.1 (versi yang disebut lint di CI run 64; ketiganya satu versi). Syarat catatan rilis resmi: Compose compileSdk 37 butuh AGP >= 9.2.0 = terpenuhi.
+    // Rollback: kembalikan ketiganya ke 2.8.7 (BERSAMA BOM, navigation-compose, activity-compose di bawah).
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     // [Batch 1.0.14, toolchain tahap 2b cluster 2] activity-compose 1.9.1 -> 1.9.3 (rilis 1.9.x terakhir, 16 Okt 2024; 1.10+ ditunda).
     // Rollback: kembalikan ke 1.9.1.
-    implementation("androidx.activity:activity-compose:1.9.3")
+    // [Batch 1.0.61, toolchain tahap 9d-3] activity-compose 1.9.3 -> 1.13.0 (versi yang disebut lint). Syarat (temuan sumber AndroidX, POM NOT VERIFIED): core-ktx >= 1.18.0-rc01 (1.19.1 = terpenuhi), lifecycle 2.9.4+
+    // (2.11.1 = terpenuhi), Compose runtime/ui 1.9.2+ lewat navigationevent-compose (BOM 2026.11.01 = terpenuhi). Rollback: 1.9.3 BERSAMA BOM dan lifecycle.
+    implementation("androidx.activity:activity-compose:1.13.0")
     // [Batch 1.0.20, toolchain tahap 2b cluster 6] core-splashscreen 1.0.1 -> 1.2.0 (rilis stabil terbaru; compileSdk 35 = sudah, Batch 1.0.12).
     // Dipakai hanya lewat installSplashScreen() + Theme.SplashScreen (themes.xml). Rollback: 1.0.1.
     implementation("androidx.core:core-splashscreen:1.2.0")
@@ -184,13 +188,16 @@ dependencies {
     // BOM terakhir di jalur Compose 1.7.x) + navigation-compose 2.7.7 -> 2.8.9 (rilis 2.8.x terakhir). Satu batch karena navigation-compose 2.8.x
     // mensyaratkan Compose runtime/ui/animation >= 1.7.0: dinaikkan sendirian ia menyeret Compose inti ke 1.7 sementara BOM menahan 1.6.8 (versi campuran).
     // Compose 1.8+ dan navigation 2.9+ ditunda (belum terbukti terbaca Kotlin 2.0.21). Rollback: BOM 2024.06.00 DAN navigation-compose 2.7.7 sekaligus.
-    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
+    // [Batch 1.0.61, toolchain tahap 9d-3] compose-bom 2025.02.00 -> 2026.11.01 (versi yang disebut lint; pemetaan resmi: Compose ui/foundation 1.12.1, material3 1.4.0, material-icons-extended tetap 1.7.8)
+    // + navigation-compose 2.8.9 -> 2.10.2 (satu paket; rilis 2.10 memuat Compose compileSdk 37 + syarat AGP >= 9.2.0 = terpenuhi). Rollback: BOM 2025.02.00 DAN navigation-compose 2.8.9 DAN lifecycle 2.8.7
+    // DAN activity-compose 1.9.3 sekaligus; kode: kembalikan `LocalClipboard` ke `LocalClipboardManager` (ActivityLogScreen) dan `offset` lambda ke `offset(y = ...)` (GroupedListRow) bila perlu.
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.navigation:navigation-compose:2.8.9")
+    implementation("androidx.navigation:navigation-compose:2.10.2")
 
     // [Batch 1.0.19, toolchain tahap 2b cluster 5] datastore-preferences 1.1.1 -> 1.1.7 (20 Mei 2025; rilis 1.1.x terakhir, dependensi kompilasi tetap kotlin-stdlib 1.8.22).
     // [Batch 1.0.49, tutup lint GradleDependency] 1.1.7 -> 1.3.0 (21 Okt 2026 = versi stabil terbaru yang dibandingkan lint; lompat langsung karena versi antara tidak
