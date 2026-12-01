@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [Toolchain 9e-1] okhttp 4.12.0 -> 5.5.1 (tutup lint NewerVersionAvailable okhttp) -- Batch 1.0.67 (2026-12-01)
+
+Laporan CI run 70 (commit f2228de = Batch 1.0.66) HIJAU: semua exit Gradle 0, ArchUnit 0 pelanggaran, SpotBugs 0, detekt 0, tes unit 209 LULUS, `lintDebug` 0 error / 5 warning, peringatan kompilator 0. Batch 1.0.66 VERIFIED CI: 5 peringatan Compose 1.13 tertutup.
+
+- `app/build.gradle.kts`: okhttp 4.12.0 -> 5.5.1. Riset: dibangun dengan Kotlin 2.2.21 (sama dengan proyek), minSdk 21, stdlib 2.1.21, okio >= 3.18.1 (proyek 3.18.2), tambahan transitif androidx.startup. API yang dipakai (timeout/redirect builder, Request.Builder, execute(), source(), string()) tidak berubah.
+- `update/UpdateRepository.kt`: `Response.body` di OkHttp 5 non-null, jadi `?.` dan `?: return` dibuang. Cek respons kosong diganti `bodyText.isEmpty()` (pesan sama); cabang "Body kosong dari server" dihapus (tidak pernah tercapai; body kosong sudah ditangkap pengecekan file `.part` kosong).
+- Tidak berubah: serialization-json 1.8.1. kotlinx-serialization-json 1.13.0 dibangun dengan Kotlin 2.4.10 (metadata di luar jangkauan kompilator 2.2.21), jadi butuh upgrade Kotlin lebih dulu; BUKAN cicilan satu variabel dan ditunda.
+
+NOT VERIFIED (hanya CI/device): kompilasi terhadap 5.5.1, lint (tidak ada peringatan kompilator baru diharapkan), cek rilis dan unduh APK in-app di device (TLS, redirect GitHub ke CDN, progres). Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0, `lintDebug` 0 error / 4 warning, peringatan kompilator 0.
+Rollback: okhttp 4.12.0 + `UpdateRepository.kt` Batch 1.0.66.
+
 ## [FIX 9d-4b] 5 peringatan kompilator Compose 1.13 (VisualTransformation + rememberModalBottomSheetState) -- Batch 1.0.66 (2026-12-01)
 
 Laporan CI run 69 (commit ef81a51 = Batch 1.0.65) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, `lintDebug` 0 error / 5 warning. Batch 1.0.65 VERIFIED CI: kompilasi penuh terhadap Compose 1.13.0 / material3 1.5.0 dengan compileSdk 37.1 terbukti. Peringatan kompilator 5, semuanya deprecation Compose 1.13, ditutup batch ini:

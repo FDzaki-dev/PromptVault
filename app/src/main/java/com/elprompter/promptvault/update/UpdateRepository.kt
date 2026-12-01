@@ -77,8 +77,11 @@ class UpdateRepository(private val context: Context) {
                     // Metadata rilis JSON selalu kecil (KB, bukan MB) -- .string()
                     // di sini AMAN, beda kasus dgn biner APK di downloadApk() di
                     // bawah yang WAJIB streaming.
-                    val bodyText = response.body?.string()
-                        ?: return@withContext UpdateCheckResult.Error("Respons GitHub kosong.")
+                    // OkHttp 5: Response.body non-null (tidak ada lagi body null).
+                    val bodyText = response.body.string()
+                    if (bodyText.isEmpty()) {
+                        return@withContext UpdateCheckResult.Error("Respons GitHub kosong.")
+                    }
                     val release = json.decodeFromString(GithubReleaseDto.serializer(), bodyText)
                     val latestVersion = release.tagName.removePrefix("v")
 
@@ -137,7 +140,6 @@ class UpdateRepository(private val context: Context) {
                     return@withContext DownloadState.Failed("Download gagal (HTTP ${response.code}).")
                 }
                 val body = response.body
-                    ?: return@withContext DownloadState.Failed("Body kosong dari server.")
                 val totalBytes = body.contentLength()
                 var bytesRead = 0L
 

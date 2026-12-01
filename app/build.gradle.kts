@@ -248,7 +248,10 @@ dependencies {
     // okio dideklarasikan eksplisit walau ikut transitif dari okhttp --
     // dipakai LANGSUNG (File.sink()/buffer()) di UpdateRepository.kt, bukan
     // cuma dependency transitif diam-diam.
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // [Batch 1.0.67, tutup lint NewerVersionAvailable] okhttp 4.12.0 -> 5.5.1 (mayor; versi yang disebut lint di CI run 69-70). Dibangun dengan Kotlin 2.2.21 (sama dengan proyek), minSdk 21,
+    // stdlib 2.1.21, okio >= 3.18.1 (proyek 3.18.2). Gradle memilih varian okhttp-android otomatis; tambahan transitif androidx.startup (initializer OkHttp). API yang dipakai
+    // (OkHttpClient.Builder timeout/redirect, Request.Builder, newCall().execute(), body.source()/string()) tetap; BEDA: Response.body non-null (UpdateRepository.kt disesuaikan). Rollback: 4.12.0.
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     // [Batch 1.0.50, tutup lint GradleDependency] okio 3.9.0 -> 3.17.0 (versi yang disebut lint di CI run 53; terbaru di Maven Central = 3.18.2, 4 Sep 2026).
     // Catatan rilis resmi okio 3.10.0-3.17.0: tanpa perubahan pada API yang dipakai app (`Buffer`, `buffer()`, `sink()` di UpdateRepository.kt); perubahan breaking hanya di
     // artefak okio-fakefilesystem (tidak dipakai). 3.17.0 dibangun dengan Kotlin 2.2.21 (metadata 2.2.0, masih terbaca kompilator 2.1.20) tetapi bergantung pada kotlin-stdlib 2.1.21
