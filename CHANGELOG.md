@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Tahap 9a: AGP 8.10.1 -> 8.13.2 -- Batch 1.0.51 (2026-12-01)
+
+Laporan CI run 54 (commit 2b69086 = Batch 1.0.50) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 7 warning (okio TUTUP, sesuai harapan). Kegagalan `build.yml` run 288 (plugin Kotlin 2.1.20 "was not found", retry ikut gagal) sementara: plugin ter-resolve normal di run 54 pada commit yang sama; penyebab NOT VERIFIED (pola run 255).
+
+- Permintaan user: pilihan 1 = migrasi toolchain AGP 9.2 + compileSdk 37 untuk menutup 7 isu lint tersisa. Syarat AGP 9.2.0 (catatan rilis resmi, dibaca 2026-12-01): Gradle >= 9.4.1, Kotlin Gradle plugin >= 2.2.10 (9.2.1 menarik KGP 2.3.10), JDK 17, Build Tools 36.0.0, maks API 37.0. Dari toolchain sekarang (AGP 8.10.1, Gradle 8.14.8, Kotlin 2.1.20, KSP1, detekt 1.23.8) itu = beberapa variabel risiko sekaligus, jadi DIPECAH per langkah (aturan: satu variabel per batch, lanjut hanya setelah CI hijau): 9a AGP 8.13.2 -> 9b compileSdk 36.1 + core-ktx 1.19.1 -> 9c Kotlin >= 2.2.10 + KSP2 -> 9d Gradle 9.4.1 + AGP 9.2.x + compileSdk 37 + BOM/navigation/lifecycle.
+- Dikerjakan SATU variabel (9a): `build.gradle.kts` (root) AGP 8.10.1 -> 8.13.2. Catatan rilis resmi AGP 8.13: Gradle minimum 8.13 (CI 8.14.8), JDK 17, Build Tools 35.0.0 (sama dengan 8.10), maks API 36.1 (min AGP untuk API 36.1 = 8.13.0); 8.13.2 menambah dukungan Kotlin 2.3 di R8. compileSdk TETAP 36; Kotlin, KSP, Compose, detekt, Gradle tidak berubah.
+- Temuan riset (sumber AndroidX era `activity` 1.13.0; POM Maven NOT VERIFIED): `activity-compose` 1.13.0 TIDAK aman di toolchain sekarang: -> `navigationevent-compose` 1.0.0 -> Compose runtime/ui 1.9.2 (BOM 2025.02.00 menahan 1.7.8, Compose berpotensi tercampur) dan `activity` -> core-ktx >= 1.18.0-rc01 + lifecycle 2.9.4 (compileSdk 36.1). Jadi dikerjakan setelah 9b dan bersama BOM setara (Compose >= 1.9.2).
+- Berubah: hanya `build.gradle.kts` (root; 1 angka versi + komentar) dan dokumen. Kode app, tes, workflow tidak berubah (209).
+
+NOT VERIFIED: resolusi AGP 8.13.2 dari Maven Google (tidak terjangkau sandbox), kompilasi, tes, lint (hanya CI); lint AGP 8.13 membawa pemeriksaan baru: isu baru mungkin muncul (non-blocking, triase per titik). Harapan laporan CI berikutnya: semua exit 0, 209 tes lulus, `lintDebug` 7 isu (boleh bertambah bila lint baru menemukan hal baru).
+Rollback: `com.android.application` kembali ke 8.10.1.
+
 ## [LINT] GradleDependency: okio 3.9.0 -> 3.17.0 -- Batch 1.0.50 (2026-12-01)
 
 Permintaan user: lanjut cicil temuan `lintDebug`. Laporan CI run 53 (commit b38276e = Batch 1.0.49) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 8 warning. Temuan `datastore-preferences` TUTUP (baris itu hilang dari laporan; build dan 209 tes lulus dengan 1.3.0). Total tetap 8 karena 1 temuan BARU: `GradleDependency` `okio` 3.9.0 -> 3.17.0 (`app/build.gradle.kts:213`).
