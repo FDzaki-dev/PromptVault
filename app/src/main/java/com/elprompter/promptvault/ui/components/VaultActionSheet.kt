@@ -14,9 +14,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +76,14 @@ fun VaultActionSheet(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    // [Batch 1.0.66] `rememberModalBottomSheetState()` deprecated di material3 1.5.0 (Compose 1.13);
+    // pengganti resmi `rememberBottomSheetState`. Anchor PartiallyExpanded SENGAJA tidak diaktifkan:
+    // API lama otomatis membuangnya untuk sheet pendek (< setengah layar), jadi sheet konfirmasi ini
+    // tetap langsung terbuka setinggi isinya, sama seperti sebelumnya.
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
     val isCupertino = VaultTheme.style == ThemeStyleOption.CUPERTINO

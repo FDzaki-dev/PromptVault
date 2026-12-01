@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -31,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -51,9 +55,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.ConflictStrategy
@@ -544,15 +546,18 @@ fun SettingsScreen(
                     // downloadApk sudah terima parameter githubToken: String? = null,
                     // 0 baris diubah di UpdateRepository.kt batch ini). Opsional murni --
                     // repo publik, rate-limit default 60/jam cukup utk pemakaian normal.
-                    var tokenInput by remember(githubToken) { mutableStateOf(githubToken.orEmpty()) }
+                    // [Batch 1.0.66] Field token memakai API berbasis TextFieldState: kelas
+                    // VisualTransformation/PasswordVisualTransformation deprecated di Compose 1.13
+                    // (pengganti resmi: OutlinedSecureTextField). `remember(githubToken)` dipertahankan
+                    // agar isi field ter-reset saat token tersimpan berubah, seperti sebelumnya.
+                    val tokenState = remember(githubToken) { TextFieldState(githubToken.orEmpty()) }
+                    val tokenInput = tokenState.text.toString()
                     var tokenVisible by remember { mutableStateOf(false) }
-                    OutlinedTextField(
-                        value = tokenInput,
-                        onValueChange = { tokenInput = it },
+                    OutlinedSecureTextField(
+                        state = tokenState,
                         label = { Text(stringResource(R.string.settings_update_token_label)) },
                         placeholder = { Text(stringResource(R.string.settings_update_token_placeholder)) },
-                        singleLine = true,
-                        visualTransformation = if (tokenVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        textObfuscationMode = if (tokenVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         trailingIcon = {
                             IconButton(onClick = { tokenVisible = !tokenVisible }) {
@@ -575,7 +580,7 @@ fun SettingsScreen(
                         ) { Text(stringResource(R.string.action_save)) }
                         if (!githubToken.isNullOrBlank()) {
                             OutlinedButton(
-                                onClick = { tokenInput = ""; onClearGithubToken() },
+                                onClick = { tokenState.clearText(); onClearGithubToken() },
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
                                 modifier = Modifier.weight(1f)
                             ) { Text(stringResource(R.string.action_delete)) }

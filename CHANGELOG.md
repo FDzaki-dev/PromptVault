@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX 9d-4b] 5 peringatan kompilator Compose 1.13 (VisualTransformation + rememberModalBottomSheetState) -- Batch 1.0.66 (2026-12-01)
+
+Laporan CI run 69 (commit ef81a51 = Batch 1.0.65) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, `lintDebug` 0 error / 5 warning. Batch 1.0.65 VERIFIED CI: kompilasi penuh terhadap Compose 1.13.0 / material3 1.5.0 dengan compileSdk 37.1 terbukti. Peringatan kompilator 5, semuanya deprecation Compose 1.13, ditutup batch ini:
+
+- `ui/screens/SettingsScreen.kt` (4 peringatan: 2 import + 2 pemakaian `VisualTransformation` / `PasswordVisualTransformation`): field token GitHub `OutlinedTextField(value, visualTransformation)` -> `OutlinedSecureTextField(state = TextFieldState)`. Tampil/sembunyi = `textObfuscationMode` `Visible`/`Hidden` (disamarkan penuh seperti sebelumnya, tanpa reveal-last-typed); Hapus = `tokenState.clearText()`; `remember(githubToken)` dipertahankan (isi field reset saat token tersimpan berubah). Pengganti tertulis di pesan deprecation resmi (`BasicSecureTextField` dan composable SecureTextField lain).
+- `ui/components/VaultActionSheet.kt` (1 peringatan): `rememberModalBottomSheetState()` -> `rememberBottomSheetState(initialValue = Hidden, enabledValues = {Hidden, Expanded})`. Catatan rilis material3 1.5.0-alpha20/21: API lama deprecated, dan API baru tidak lagi membuang anchor PartiallyExpanded secara otomatis; anchor itu tidak diaktifkan supaya sheet konfirmasi tetap terbuka setinggi isinya (perilaku API lama untuk sheet pendek).
+- TIDAK berubah: library, compileSdk, `gradle.properties`, workflow, SpotBugs, tes (209).
+
+NOT VERIFIED (hanya CI/device): kompilasi (signature `OutlinedSecureTextField`, `rememberBottomSheetState`, `TextObfuscationMode`, `clearText` dibaca dari sumber AndroidX `androidx-main`, referensi resmi, dan catatan rilis, bukan dikompilasi terhadap 1.5.0); lint; perilaku device: field token (sembunyi/tampil, hapus, keyboard), tinggi dan penutupan action sheet. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, `lintDebug` 0 error dan 5 warning, peringatan kompilator 0.
+Rollback: `SettingsScreen.kt` dan `VaultActionSheet.kt` ke Batch 1.0.65 (baseline hijau = run 69).
+
 ## [FIX 9d-4] asFrameworkPaint -> nativePaint (error kompilasi Compose 1.13) -- Batch 1.0.65 (2026-12-01)
 
 Log gagal `build.yml` run 302 (commit 32030e6 = Batch 1.0.64): `:app:compileDebugKotlin` 1 error, `InsetWell.kt:152:5 'fun asFrameworkPaint(): Paint' is deprecated. Use platform-specific extension to get platform reference`. API itu deprecated sejak Compose 1.11 (peringatan di 1.12.1, run 67) dan menjadi ERROR di Compose 1.13.0 (BOM 2026.11.01).
