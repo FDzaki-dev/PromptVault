@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] GradleDependency: datastore-preferences 1.1.7 -> 1.3.0 -- Batch 1.0.49 (2026-12-01)
+
+Laporan CI run 52 (commit 305208b = Batch 1.0.48) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 8 warning (turun dari 9, sesuai prediksi): penghapusan `kotlinx-coroutines-test` terbukti menutup temuan barunya. Sisa 8 = semua `GradleDependency` cluster library.
+
+- Dikerjakan SATU temuan: `app/build.gradle.kts:176` `androidx.datastore:datastore-preferences` 1.1.7 -> 1.3.0 (stabil terbaru, 21 Okt 2026). Dipilih karena terisolasi: catatan rilis resmi 1.2.0-1.3.0 hanya menambah fitur baru yang tidak dipakai app (`datastore-guava`, direct boot, `DataStore.Builder`, web storage, enkripsi Tink, tracing) dan perbaikan bug (R8 `UnsatisfiedLinkError`, pesan `CorruptionException` memuat path file); tanpa breaking change. App hanya memakai `preferencesDataStore(name = "prompt_vault_store")` + `.data` + `edit {}` + `*PreferencesKey` (38 titik pemakaian di 5 file: `MainActivity` dan 4 file `data/`), tanpa `DataStoreFactory`/`Builder`, jadi tidak ada API terdampak. Klaim lama "1.2.0 regresi 16 KB page size" tidak ditemukan di catatan rilis resmi.
+- Berubah: hanya `app/build.gradle.kts` (1 angka versi + komentar) dan dokumen. Kode app/tes tidak berubah (209).
+- TEMUAN PENTING untuk sisa lint (belum dikerjakan): catatan rilis resmi lifecycle menyatakan "Updates to the Compose `compileSdk` require a minimum AGP version of `9.2.0`" (lifecycle 2.11.0; 2.11.0-beta01: compileSdk Compose = API 37; 2.12.0-alpha03: 37.1). Toolchain proyek = AGP 8.10.1, compileSdk 36, Gradle 8.14.8. Jadi 4 temuan (Compose BOM 2026.11.01, navigation-compose 2.10.2, lifecycle-viewmodel-compose, lifecycle-runtime-compose 2.11.1) DIDUGA tertahan migrasi AGP 9.2 + compileSdk 37 (batch besar tersendiri, hanya atas permintaan eksplisit; dugaan belum dibuktikan CI). Kandidat tanpa ganti toolchain yang tersisa: activity-compose 1.13.0 dan core-ktx 1.19.1 (riset persyaratan per cluster dulu; core 1.18+ compileSdk 36.1).
+
+NOT VERIFIED: kompilasi Gradle penuh, tes, lint (hanya CI); metadata Kotlin dan dependensi transitif datastore 1.3.0 (Maven Google tidak terjangkau sandbox); baca/tulis Rules dan Settings di device. Harapan laporan CI berikutnya: `lintDebug` 7 isu (tanpa `datastore-preferences`). Bila kompilasi gagal membaca metadata Kotlin library: rollback 1.1.7, tidak ada data yang tersentuh.
+Rollback: `datastore-preferences` kembali ke 1.1.7 (format file preferences tidak diumumkan berubah di catatan rilis).
+
 ## [LINT] Hapus kotlinx-coroutines-test yang tidak dipakai (temuan GradleDependency baru) -- Batch 1.0.48 (2026-12-01)
 
 Laporan CI run 51 (commit 5867938 = Batch 1.0.47) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS (0 dilewati), peringatan kompilator 0. Temuan `work-runtime-ktx` TUTUP (terbukti: baris itu tidak lagi ada di laporan; build dan 209 tes lulus dengan 2.12.0). Total lint tetap 9 isu karena 1 temuan BARU muncul: `GradleDependency` `kotlinx-coroutines-test` 1.8.1 -> 1.9.0 (`app/build.gradle.kts:224`, test-only; tidak ada di run 50).

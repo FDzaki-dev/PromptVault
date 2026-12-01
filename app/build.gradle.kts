@@ -172,8 +172,11 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.9")
 
     // [Batch 1.0.19, toolchain tahap 2b cluster 5] datastore-preferences 1.1.1 -> 1.1.7 (20 Mei 2025; rilis 1.1.x terakhir, dependensi kompilasi tetap kotlin-stdlib 1.8.22).
-    // 1.2+ ditunda: 1.2.0-alpha01 menaikkan kotlin-stdlib ke 2.1.10 dan 1.2.0 dilaporkan regresi dukungan 16 KB page size. Rollback: 1.1.1.
-    implementation("androidx.datastore:datastore-preferences:1.1.7")
+    // [Batch 1.0.49, tutup lint GradleDependency] 1.1.7 -> 1.3.0 (21 Okt 2026 = versi stabil terbaru yang dibandingkan lint; lompat langsung karena versi antara tidak
+    // menutup temuan). Catatan rilis resmi 1.2.0-1.3.0: tanpa breaking change, tanpa syarat compileSdk/Kotlin/AGP yang tertulis; app hanya memakai `preferencesDataStore` +
+    // `data`/`edit` + `*PreferencesKey` (bukan DataStoreFactory/Builder). Klaim lama "1.2.0 regresi 16 KB page size" tidak ditemukan di catatan rilis resmi. Kotlin metadata dan
+    // dependensi transitif (kotlin-stdlib, tracing) NOT VERIFIED: POM tak terjangkau sandbox. Rollback: kembalikan ke 1.1.7 (format file preferences tidak diumumkan berubah).
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
     // [Batch 1.0.17, toolchain tahap 2b cluster 3] work-runtime-ktx 2.9.1 -> 2.10.0 (30 Okt 2024, dikompilasi SDK 35; catatan rilis resmi memuat
     // perbaikan foreground worker dataSync/shortService yang timeout tanpa stopSelf + stop reason STOP_REASON_FOREGROUND_SERVICE_TIMEOUT).
     // [Batch 1.0.47, tutup lint GradleDependency #1] 2.10.0 -> 2.12.0 (23 Sep 2026 = versi stabil terbaru yang dibandingkan lint; lompat langsung karena
