@@ -176,8 +176,11 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.7")
     // [Batch 1.0.17, toolchain tahap 2b cluster 3] work-runtime-ktx 2.9.1 -> 2.10.0 (30 Okt 2024, dikompilasi SDK 35; catatan rilis resmi memuat
     // perbaikan foreground worker dataSync/shortService yang timeout tanpa stopSelf + stop reason STOP_REASON_FOREGROUND_SERVICE_TIMEOUT).
-    // 2.10.1+ dan 2.11+ ditunda (dependensi/metadata Kotlin belum terbukti). Rollback: kembalikan ke 2.9.1.
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // [Batch 1.0.47, tutup lint GradleDependency #1] 2.10.0 -> 2.12.0 (23 Sep 2026 = versi stabil terbaru yang dibandingkan lint; lompat langsung karena
+    // versi antara tidak menutup temuan). Catatan rilis resmi: minSdk library 24 (proyek 26), compileSdk 33+, tanpa syarat Kotlin/AGP, tanpa perubahan API
+    // yang dipakai app; 2.10.5 memuat perbaikan foreground service berhenti saat ada pending command. Dependensi transitif (POM) NOT VERIFIED: tak terjangkau sandbox.
+    // Rollback: kembalikan ke 2.10.0.
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     // [SAF, syarat (c) Insiden #7] Ditambahkan kembali khusus untuk fitur
     // Folder Kustom (DocumentFile) -- dibuang total di v2.13.0 waktu SAF lama

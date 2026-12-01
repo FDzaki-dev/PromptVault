@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LINT] GradleDependency 1/9: work-runtime-ktx 2.10.0 -> 2.12.0 -- Batch 1.0.47 (2026-12-01)
+
+Permintaan user: cicil temuan `lintDebug` satu per satu. Laporan CI run 50 (commit 8fd95f9 = Batch 1.0.46) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS (0 dilewati), peringatan kompilator 0; `lintDebug` 0 error / 9 warning, semuanya `GradleDependency`. Lint membandingkan dengan versi TERBARU, jadi tiap temuan hanya tertutup bila library dinaikkan tepat ke versi yang disebut lint (versi antara tidak menutup, terbukti di run 35).
+
+- Dikerjakan SATU temuan: `app/build.gradle.kts:180` `androidx.work:work-runtime-ktx` 2.10.0 -> 2.12.0 (versi stabil terbaru, 23 Sep 2026). Dipilih dulu karena risikonya paling kecil dari 9: catatan rilis resmi 2.10.1-2.12.0 hanya memuat perbaikan bug (jaringan/constraint, foreground service berhenti saat ada pending command di 2.10.5, restart periodic work), minSdk library 23 -> 24 (proyek 26), compileSdk minimum 33 (proyek 36), tanpa syarat Kotlin/AGP, tanpa penghapusan API; API eksperimental baru (`work-analytics`) tidak dipakai. Pemakaian app (`CoroutineWorker`, `ForegroundInfo`, `Constraints`, `PeriodicWorkRequestBuilder`, `WorkInfo`) tidak berubah; manifest `SystemForegroundService` (`dataSync`, `tools:node="merge"`) tidak disentuh; app tidak memakai `Configuration.Provider`.
+- Berubah: hanya `app/build.gradle.kts` (1 angka versi + komentar) dan dokumen.
+- Sengaja DITUNDA (tiap cluster butuh batch sendiri setelah CI hijau): `core-ktx` (1.18+ menaikkan compileSdk ke 36.1; 1.19.1 menarik lifecycle-runtime 2.10.0), `datastore` 1.3.0 (menyentuh penyimpanan Rules/Settings), lifecycle x3, `activity-compose`, lalu BOM + navigation-compose (satu paket, terakhir).
+
+Tes tetap 209. NOT VERIFIED: kompilasi Gradle penuh, tes unit, lint, SpotBugs (hanya CI); dependensi transitif POM `work-runtime` 2.12.0 (Maven Google tidak terjangkau sandbox); perilaku worker/foreground service di device. Harapan laporan CI berikutnya: `lintDebug` 8 isu (tanpa `work-runtime-ktx`); bila muncul isu baru dari lint bawaan WorkManager, triase per titik.
+Rollback: `work-runtime-ktx` kembali ke 2.10.0.
+
 ## [FIX] Lag sumur blur: jalur blur dimatikan, kembali ke gradien -- Batch 1.0.46 (2026-12-01)
 
 Laporan user (uji device Batch 1.0.45, Infinix X6855, Android 16, versionName 1.0.283): "Lagging doang. Efek tetap sama kek sebelum konfigurasi", yaitu blur nyata hanya menambah lag dan tampilan sumur tidak berbeda dari jalur gradien. Logcat tersaring `diag_logcat_20261201_094522` (23 baris) hanya memuat satu `Choreographer: Skipped 33 frames` saat startup (09:42:18) dan tidak ada baris jank saat scroll; log ini tidak membuktikan penyebab karena `Choreographer` hanya mencatat jank thread utama, bukan beban GPU/RenderThread. Keputusan memakai rollback cepat yang sudah dicatat di Batch 1.0.44.
