@@ -205,10 +205,9 @@
     <string name="diag_crashlog_item_fmt">%1$s — %2$s (%3$d B)</string>
     <string name="diag_crashlog_more_fmt">+ %1$d log lainnya (lihat file manager)</string>
     <string name="diag_capture_title_fmt">Pengumpulan Performa (%1$d/%2$d)</string>
-    <string name="diag_capture_desc">Ambil snapshot sekali jalan (bukan streaming) lewat Shizuku: logcat proses app ini dan perizinan dumpsys, untuk melihat apa yang memberatkan performa. Tersimpan di Documents/PromptVault/diagnostics/, maksimal 50 file (yang tertua dihapus otomatis).</string>
+    <string name="diag_capture_desc">Ambil snapshot sekali jalan (bukan streaming) lewat Shizuku: logcat proses app ini, disaring hanya peringatan/error dan status app sendiri (frame terlewat, GC, WorkManager, Shizuku), untuk melihat apa yang memberatkan performa. Tersimpan di Documents/PromptVault/diagnostics/, maksimal 50 file (yang tertua dihapus otomatis).</string>
     <string name="diag_capture_shizuku_required">Shizuku belum siap. Jalankan Shizuku dan beri izin di Pengaturan, bagian Mode Shizuku.</string>
     <string name="diag_capture_logcat_button">Kumpulkan Logcat App</string>
-    <string name="diag_capture_perm_button">Kumpulkan Perizinan (dumpsys)</string>
     <string name="diag_capture_running">Mengumpulkan…</string>
     <string name="diag_capture_saved_fmt">Tersimpan: %1$s</string>
     <string name="diag_capture_err_not_ready">Gagal: Shizuku belum siap.</string>

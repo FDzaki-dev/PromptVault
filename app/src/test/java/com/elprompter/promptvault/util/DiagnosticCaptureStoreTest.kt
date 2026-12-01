@@ -6,20 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Batch 1.0.40: logika murni [DiagnosticCaptureStore] (penamaan, retensi FIFO, pratinjau).
+ * Batch 1.0.40: logika murni [DiagnosticCaptureStore] (penamaan, retensi FIFO, pratinjau; Batch 1.0.41: satu jenis, logcat).
  * I/O MediaStore dan panggilan Shizuku butuh perangkat, tidak diuji di sini.
  */
 class DiagnosticCaptureStoreTest {
 
     @Test
-    fun `file name matches the query pattern for both kinds`() {
-        val regex = Regex("^diag_(logcat|perm)_\\d{8}_\\d{6}_[0-9a-f]{8}\\.txt$")
-        val a = DiagnosticCaptureStore.buildFileName(DiagnosticCaptureStore.Kind.LOGCAT, "20261201_101500", "0a1b2c3d")
-        val b = DiagnosticCaptureStore.buildFileName(DiagnosticCaptureStore.Kind.PERMISSIONS, "20261201_101500", "0a1b2c3d")
-        assertTrue(regex.matches(a))
-        assertTrue(regex.matches(b))
-        assertEquals("diag_logcat_20261201_101500_0a1b2c3d.txt", a)
-        assertEquals("diag_perm_20261201_101500_0a1b2c3d.txt", b)
+    fun `file name matches the query pattern`() {
+        val regex = Regex("^diag_logcat_\\d{8}_\\d{6}_[0-9a-f]{8}\\.txt$")
+        val name = DiagnosticCaptureStore.buildFileName("20261201_101500", "0a1b2c3d")
+        assertTrue(regex.matches(name))
+        assertEquals("diag_logcat_20261201_101500_0a1b2c3d.txt", name)
     }
 
     @Test

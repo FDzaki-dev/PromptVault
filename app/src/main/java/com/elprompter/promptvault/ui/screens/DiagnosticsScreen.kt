@@ -69,7 +69,7 @@ fun DiagnosticsScreen(
     var selectedLog by remember { mutableStateOf<CrashLogger.CrashLogEntry?>(null) }
     var openedLogContent by remember { mutableStateOf<String?>(null) }
 
-    // Batch 1.0.40: pengumpulan logcat app + dumpsys perizinan via Shizuku (snapshot sekali jalan).
+    // Batch 1.0.40/1.0.41: pengumpulan logcat app (tersaring status app sendiri) via Shizuku (snapshot sekali jalan).
     val shizukuStatus by ShizukuManager.status.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var captures by remember { mutableStateOf<List<DiagnosticCaptureStore.Entry>>(emptyList()) }
@@ -83,11 +83,11 @@ fun DiagnosticsScreen(
     val captureRejectedText = stringResource(id = R.string.diag_capture_err_rejected)
     val captureServiceFmt = stringResource(id = R.string.diag_capture_err_service_fmt)
     val captureStorageText = stringResource(id = R.string.diag_capture_err_storage)
-    val onCapture: (DiagnosticCaptureStore.Kind) -> Unit = { kind ->
+    val onCapture: () -> Unit = {
         scope.launch {
             captureBusy = true
             captureStatus = captureRunningText
-            val result = withContext(Dispatchers.IO) { DiagnosticCaptureStore.capture(context, kind) }
+            val result = withContext(Dispatchers.IO) { DiagnosticCaptureStore.capture(context) }
             captureStatus = when (result.outcome) {
                 DiagnosticCaptureStore.Outcome.SAVED -> String.format(captureSavedFmt, result.fileName.orEmpty())
                 DiagnosticCaptureStore.Outcome.SHIZUKU_NOT_READY -> captureNotReadyText
@@ -295,17 +295,11 @@ fun DiagnosticsScreen(
                     )
                 }
                 OutlinedButton(
-                    onClick = { onCapture(DiagnosticCaptureStore.Kind.LOGCAT) },
+                    onClick = onCapture,
                     enabled = shizukuReady && !captureBusy,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                 ) { Text(stringResource(id = R.string.diag_capture_logcat_button)) }
-                OutlinedButton(
-                    onClick = { onCapture(DiagnosticCaptureStore.Kind.PERMISSIONS) },
-                    enabled = shizukuReady && !captureBusy,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                ) { Text(stringResource(id = R.string.diag_capture_perm_button)) }
                 if (captureStatus.isNotEmpty()) {
                     Text(captureStatus, style = MaterialTheme.typography.bodySmall)
                 }

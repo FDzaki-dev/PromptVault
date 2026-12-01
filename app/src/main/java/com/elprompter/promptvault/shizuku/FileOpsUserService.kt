@@ -94,47 +94,26 @@ class FileOpsUserService : IFileOpsService.Stub() {
     }
 
     /**
-     * Batch 1.0.40 (Diagnostik): `logcat -d` terbatas pada proses [pid] (pid app, dari sisi app),
-     * baris TERBARU yang dipertahankan. Snapshot sekali jalan, bukan streaming. `null` = pid tidak valid.
-     * Kegagalan tak terduga dikembalikan sebagai stacktrace mentah (bukan melempar lewat Binder).
+     * Batch 1.0.40/1.0.41 (Diagnostik): `logcat -d` terbatas pada proses [pid] (pid app, dari sisi app),
+     * DISARING ke peringatan/error dan status app sendiri ([DiagnosticCommands.isAppStatusLine]; jumlah
+     * baris yang dibuang dicatat di header), baris TERBARU yang dipertahankan. Snapshot sekali jalan, bukan
+     * streaming. `null` = pid atau nama paket tidak valid. Kegagalan tak terduga dikembalikan sebagai
+     * stacktrace mentah (bukan melempar lewat Binder).
      */
-    override fun collectLogcat(pid: Int, maxLines: Int): String? {
+    override fun collectLogcat(pid: Int, maxLines: Int, packageName: String?): String? {
         val command = DiagnosticCommands.logcatCommand(pid) ?: return null
+        if (!DiagnosticCommands.isValidPackageName(packageName)) return null
         return try {
-            DiagnosticCommands.header("logcat") + DiagnosticCommands.runSection(
-                command = command,
-                maxLines = DiagnosticCommands.clampLogcatLines(maxLines),
-                maxChars = DiagnosticCommands.LOGCAT_MAX_CHARS,
-                keepTail = true
-            )
-        } catch (e: Exception) {
-            DiagnosticCommands.header("logcat") + "# EXCEPTION\n" + e.stackTraceToString()
-        }
-    }
-
-    /**
-     * Batch 1.0.40 (Diagnostik): `dumpsys package <paket>` (izin diminta/install/runtime) lalu
-     * `cmd appops get <paket>` (mode AppOps per izin), keduanya baca-saja. `null` = nama paket tidak valid.
-     */
-    override fun collectPermissionDump(packageName: String?): String? {
-        val dumpsys = DiagnosticCommands.dumpsysPackageCommand(packageName.orEmpty()) ?: return null
-        val appOps = DiagnosticCommands.appOpsCommand(packageName.orEmpty()) ?: return null
-        return try {
-            DiagnosticCommands.header("permissions") +
+            DiagnosticCommands.header("logcat") + DiagnosticCommands.LOGCAT_FILTER_NOTE +
                 DiagnosticCommands.runSection(
-                    dumpsys,
-                    DiagnosticCommands.DUMPSYS_PACKAGE_MAX_LINES,
-                    DiagnosticCommands.DUMPSYS_PACKAGE_MAX_CHARS,
-                    keepTail = false
-                ) +
-                DiagnosticCommands.runSection(
-                    appOps,
-                    DiagnosticCommands.APPOPS_MAX_LINES,
-                    DiagnosticCommands.APPOPS_MAX_CHARS,
-                    keepTail = false
+                    command = command,
+                    maxLines = DiagnosticCommands.clampLogcatLines(maxLines),
+                    maxChars = DiagnosticCommands.LOGCAT_MAX_CHARS,
+                    keepTail = true,
+                    accept = DiagnosticCommands.appStatusFilter(packageName.orEmpty())
                 )
         } catch (e: Exception) {
-            DiagnosticCommands.header("permissions") + "# EXCEPTION\n" + e.stackTraceToString()
+            DiagnosticCommands.header("logcat") + "# EXCEPTION\n" + e.stackTraceToString()
         }
     }
 

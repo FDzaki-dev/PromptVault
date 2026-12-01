@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Batch 1.0.40: logika murni pengumpulan diagnostik di sisi service Shizuku. Eksekusi proses
+ * Batch 1.0.40/1.0.41: logika murni pengumpulan diagnostik (logcat tersaring) di sisi service Shizuku. Eksekusi proses
  * memakai `/bin/sh` (ada di runner CI Linux); binder dan Shizuku sendiri tidak diuji di sini.
  */
 class DiagnosticCommandsTest {
@@ -41,18 +41,73 @@ class DiagnosticCommandsTest {
         assertFalse(cmd.contains("-f"))
     }
 
+    // Baris nyata dari diag_logcat_20261201_081018 (Infinix, Android 16, Batch 1.0.40): semuanya kebisingan
+    // sistem/OEM pada pid app, TIDAK ada satu pun status milik app.
+    private val noiseLines = listOf(
+        "--------- beginning of system",
+        "12-01 08:06:50.486 25963 25963 D TranClassInfo: instance successfully. com.transsion.hubcore.app.TranAppImpl@5e66b63 from com.transsion.hubcore.app.ITranApp",
+        "12-01 08:06:50.498 25963 25963 D ViewRootImpl: setView appearance:0 com.elprompter.promptvault/com.elprompter.promptvault.MainActivity",
+        "12-01 08:06:53.298 25963 25963 I TranScrollOptimizer: Optimizer temporarily enabled",
+        "--------- beginning of main",
+        "12-01 08:10:14.550 25963 25963 D BufferQueueConsumer: [](id:656b00000004,api:0,p:-1,c:25963) connect: controlledByApp=false",
+        "12-01 08:10:14.551 25963 25963 D BLASTBufferQueue: [VRI[MainActivity]#4](f:0,a:0) constructor()",
+        "12-01 08:10:14.601 25963 25963 D InsetsController: hide(ime(), fromIme=false)",
+        "12-01 08:10:14.601 25963 25963 I ImeTracker: com.elprompter.promptvault:fbd4fb3c: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN",
+        "12-01 08:10:17.355 25963 25963 I VRI[MainActivity]: enqueueInputEvent: event = MotionEvent { action=ACTION_DOWN }",
+        "12-01 08:10:17.426 25963 26121 I PowerHalMgrImpl: hdl:4210, pid:25963 "
+    )
+
+    private val processTag = "ter.promptvault"
+
     @Test
-    fun `permission commands are read-only and reject invalid package`() {
-        assertNull(DiagnosticCommands.dumpsysPackageCommand("bad name"))
-        assertNull(DiagnosticCommands.appOpsCommand("x"))
-        assertEquals(
-            listOf(DiagnosticCommands.DUMPSYS_BIN, "package", "com.a.b"),
-            DiagnosticCommands.dumpsysPackageCommand("com.a.b")
+    fun `status filter drops all framework and OEM noise from the real device log`() {
+        noiseLines.forEach { assertFalse(it, DiagnosticCommands.isAppStatusLine(it, processTag)) }
+    }
+
+    @Test
+    fun `status filter keeps warnings and errors from any tag`() {
+        assertTrue(DiagnosticCommands.isAppStatusLine("12-01 08:10:14.601 25963 25963 W SomeOemTag: slow thing", processTag))
+        assertTrue(DiagnosticCommands.isAppStatusLine("12-01 08:10:14.601 25963 25963 E AndroidRuntime: FATAL EXCEPTION: main", processTag))
+        assertTrue(DiagnosticCommands.isAppStatusLine("12-01 08:10:14.601 25963 25963 F libc    : Fatal signal 11", processTag))
+        assertTrue(DiagnosticCommands.isAppStatusLine("12-01 08:10:14.601 25963 25963 E CrashLogger: Gagal menulis crash log", processTag))
+    }
+
+    @Test
+    fun `status filter keeps performance and status tags at info level`() {
+        val kept = listOf(
+            "12-01 08:10:14.601 25963 25963 I Choreographer: Skipped 45 frames!  The application may be doing too much work on its main thread.",
+            "12-01 08:10:14.601 25963 25990 I ter.promptvault: Background concurrent mark compact GC freed 3MB AllocSpace bytes",
+            "12-01 08:10:14.601 25963 25990 I ART     : Do partial code cache collection",
+            "12-01 08:10:14.601 25963 26001 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=abc ]",
+            "12-01 08:10:14.601 25963 26001 D WM-Processor: Processor: processing abc",
+            "12-01 08:10:14.601 25963 26001 D ShizukuProvider: onCreate",
+            "12-01 08:10:14.601 25963 26001 I HWUI    : Davey! duration=1200ms",
+            "12-01 08:10:14.601 25963 26001 D StrictMode: StrictMode policy violation"
         )
-        assertEquals(
-            listOf(DiagnosticCommands.CMD_BIN, "appops", "get", "com.a.b"),
-            DiagnosticCommands.appOpsCommand("com.a.b")
-        )
+        kept.forEach { assertTrue(it, DiagnosticCommands.isAppStatusLine(it, processTag)) }
+    }
+
+    @Test
+    fun `status filter drops buffer markers and blank lines but never hides unparsable lines`() {
+        assertFalse(DiagnosticCommands.isAppStatusLine("--------- beginning of crash", processTag))
+        assertFalse(DiagnosticCommands.isAppStatusLine("", processTag))
+        assertFalse(DiagnosticCommands.isAppStatusLine("   ", processTag))
+        assertTrue(DiagnosticCommands.isAppStatusLine("logcat: Unexpected EOF!", processTag))
+    }
+
+    @Test
+    fun `status filter only matches the exact process tag, not other tags that merely look similar`() {
+        val other = "12-01 08:10:14.601 25963 25990 I other.process: Background concurrent mark compact GC freed 3MB"
+        assertFalse(DiagnosticCommands.isAppStatusLine(other, processTag))
+    }
+
+    @Test
+    fun `appStatusFilter derives the ART tag from the last 15 chars of the package name`() {
+        val filter = DiagnosticCommands.appStatusFilter("com.elprompter.promptvault")
+        assertTrue(filter("12-01 08:10:14.601 25963 25990 I ter.promptvault: GC freed 1MB"))
+        assertFalse(filter("12-01 08:10:14.601 25963 25990 I r.promptvault: GC freed 1MB"))
+        val short = DiagnosticCommands.appStatusFilter("a.b")
+        assertTrue(short("12-01 08:10:14.601 25963 25990 I a.b: GC freed 1MB"))
     }
 
     @Test
@@ -137,12 +192,51 @@ class DiagnosticCommandsTest {
     }
 
     @Test
+    fun `filtered lines do not count against limits and are tallied separately`() {
+        val b = DiagnosticCommands.BoundedLines(maxLines = 2, maxChars = 1000, keepTail = true, accept = { it.startsWith("k") })
+        listOf("k1", "x", "k2", "y", "z", "k3").forEach { b.add(it) }
+        assertEquals("k2\nk3", b.text())
+        assertEquals(3, b.filteredOut)
+        assertEquals(1, b.dropped)
+    }
+
+    @Test
     fun `runSection output carries command, metadata line and raw output`() {
         val text = DiagnosticCommands.runSection(listOf("/bin/sh", "-c", "echo hello"), 10, 1000, keepTail = true)
         val lines = text.lines()
         assertTrue(lines[0].startsWith("## /bin/sh -c echo hello"))
-        assertTrue(lines[1].startsWith("# exit=0 timedOut=false lines=1 dropped=0"))
+        assertTrue(lines[1].startsWith("# exit=0 timedOut=false lines=1 dropped=0 filteredOut=0"))
         assertEquals("hello", lines[2])
+    }
+
+    @Test
+    fun `runSection applies the filter and reports filteredOut`() {
+        val script = "echo 'a W keep'; echo 'b D drop'; echo 'c W keep'"
+        val text = DiagnosticCommands.runSection(
+            listOf("/bin/sh", "-c", script), 10, 1000, keepTail = true, accept = { it.contains("keep") }
+        )
+        val lines = text.lines()
+        assertTrue(lines[1].startsWith("# exit=0 timedOut=false lines=2 dropped=0 filteredOut=1"))
+        assertEquals("a W keep", lines[2])
+        assertEquals("c W keep", lines[3])
+    }
+
+    @Test
+    fun `runSection explains an empty result instead of leaving a bare file`() {
+        val text = DiagnosticCommands.runSection(
+            listOf("/bin/sh", "-c", "echo noise"), 10, 1000, keepTail = true, accept = { false }
+        )
+        val lines = text.lines()
+        assertTrue(lines[1].contains("lines=0"))
+        assertTrue(lines[1].contains("filteredOut=1"))
+        assertTrue(lines[2].contains("tidak ada baris yang lolos saring"))
+    }
+
+    @Test
+    fun `filter note is a comment line ending with a newline`() {
+        assertTrue(DiagnosticCommands.LOGCAT_FILTER_NOTE.startsWith("# filter=status-app"))
+        assertTrue(DiagnosticCommands.LOGCAT_FILTER_NOTE.endsWith("\n"))
+        assertEquals(1, DiagnosticCommands.LOGCAT_FILTER_NOTE.lines().filter { it.isNotEmpty() }.size)
     }
 
     @Test

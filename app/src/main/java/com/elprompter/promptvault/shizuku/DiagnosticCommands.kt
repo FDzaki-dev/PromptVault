@@ -4,8 +4,9 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Logika murni pengumpulan diagnostik di sisi service Shizuku (Batch 1.0.40).
- * Dipisah dari [FileOpsUserService] supaya bisa diuji JVM tanpa kelas Binder.
+ * Logika murni pengumpulan diagnostik di sisi service Shizuku (Batch 1.0.40, disederhanakan di 1.0.41
+ * menjadi SATU jenis: logcat app yang disaring). Dipisah dari [FileOpsUserService] supaya bisa diuji
+ * JVM tanpa kelas Binder.
  *
  * Prinsip: SEKALI JALAN, bukan streaming. Perintah di-hardcode (whitelist), argumen
  * divalidasi ketat, keluaran dibatasi baris dan karakter, tiap perintah punya timeout.
@@ -13,22 +14,24 @@ import java.util.concurrent.TimeUnit
 object DiagnosticCommands {
 
     const val LOGCAT_BIN = "/system/bin/logcat"
-    const val DUMPSYS_BIN = "/system/bin/dumpsys"
-    const val CMD_BIN = "/system/bin/cmd"
 
     const val MIN_LOGCAT_LINES = 100
     const val MAX_LOGCAT_LINES = 5000
 
     /** Batas karakter hasil logcat; String dikirim lewat Binder sebagai UTF-16 (2 byte/karakter). */
     const val LOGCAT_MAX_CHARS = 190_000
-    const val DUMPSYS_PACKAGE_MAX_LINES = 3000
-    const val DUMPSYS_PACKAGE_MAX_CHARS = 120_000
-    const val APPOPS_MAX_LINES = 1000
-    const val APPOPS_MAX_CHARS = 60_000
     const val MAX_LINE_CHARS = 2000
 
     const val COMMAND_TIMEOUT_MS = 10_000L
     private const val READER_JOIN_MS = 2_000L
+
+    /**
+     * Catatan di hasil logcat: apa yang disimpan. Jumlah baris yang dibuang ada di baris `# exit=...`
+     * (`filteredOut=`), supaya penyaringan bisa diaudit dan hasil kosong tidak terbaca sebagai tombol rusak.
+     */
+    const val LOGCAT_FILTER_NOTE =
+        "# filter=status-app: semua baris W/E/F dari proses app + tag status (crash, frame terlewat, " +
+            "GC/ART, WorkManager, Shizuku, tag app); baris sistem/OEM lain dibuang (jumlah: filteredOut)\n"
 
     private val PACKAGE_NAME_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
 
@@ -41,21 +44,66 @@ object DiagnosticCommands {
     fun logcatCommand(pid: Int): List<String>? =
         if (pid > 0) listOf(LOGCAT_BIN, "-d", "-v", "threadtime", "--pid=$pid") else null
 
-    fun dumpsysPackageCommand(packageName: String): List<String>? =
-        if (isValidPackageName(packageName)) listOf(DUMPSYS_BIN, "package", packageName) else null
+    // ---- Penyaring logcat: hanya informasi/status app sendiri (Batch 1.0.41) ----
 
-    fun appOpsCommand(packageName: String): List<String>? =
-        if (isValidPackageName(packageName)) listOf(CMD_BIN, "appops", "get", packageName) else null
+    /** `MM-DD HH:MM:SS.mmm PID TID P TAG: pesan` (format `-v threadtime`); grup 1 = prioritas, grup 2 = tag. */
+    private val THREADTIME_REGEX =
+        Regex("^\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\s+\\d+\\s+\\d+\\s+([VDIWEFA])\\s+(.*?)\\s*:(?:\\s|$)")
+
+    /** Prioritas yang SELALU disimpan: peringatan dan di atasnya adalah masalah nyata, bukan kebisingan. */
+    private const val ALWAYS_KEEP_PRIORITIES = "WEFA"
+
+    private const val BUFFER_MARKER = "--------- beginning of"
+
+    /**
+     * ART memberi tag log = nama proses dipotong 15 karakter TERAKHIR (batas nama thread kernel),
+     * mis. `ter.promptvault`. Baris GC/JIT app ada di tag ini.
+     */
+    private const val PROCESS_TAG_MAX_CHARS = 15
+
+    /** Tag status/kinerja yang disimpan di semua prioritas (V/D/I ikut). */
+    private val STATUS_TAGS = setOf(
+        "AndroidRuntime", "System.err", "StrictMode", // crash, exception, pelanggaran thread
+        "Choreographer", "HWUI", "OpenGLRenderer", // frame terlewat / jank
+        "ART", "art", // GC, JIT, lock contention
+        "CrashLogger" // tag milik app sendiri
+    )
+
+    /** Awalan tag status: WorkManager (`WM-...`), Shizuku, dan tag app bila nanti ditambah. */
+    private val STATUS_TAG_PREFIXES = listOf("WM-", "Shizuku", "PromptVault", "Sortify")
+
+    /**
+     * `true` = baris logcat (format threadtime) disimpan. Aturan: (1) penanda buffer dan baris kosong
+     * dibuang; (2) baris yang BUKAN format threadtime (mis. pesan galat logcat sendiri) disimpan, tidak
+     * boleh menyembunyikan kegagalan; (3) prioritas W/E/F/A selalu disimpan; (4) V/D/I hanya bila tag
+     * termasuk status app: [processTag], [STATUS_TAGS], atau [STATUS_TAG_PREFIXES]. Sisanya (BLASTBufferQueue,
+     * ViewRootImpl, InsetsController, event sentuh, tag OEM) dibuang.
+     */
+    fun isAppStatusLine(line: String, processTag: String): Boolean {
+        if (line.isBlank() || line.startsWith(BUFFER_MARKER)) return false
+        val match = THREADTIME_REGEX.find(line) ?: return true
+        if (ALWAYS_KEEP_PRIORITIES.contains(match.groupValues[1])) return true
+        val tag = match.groupValues[2]
+        return tag == processTag || tag in STATUS_TAGS || STATUS_TAG_PREFIXES.any { tag.startsWith(it) }
+    }
+
+    /** Penyaring siap pakai untuk [packageName] (nama proses app = nama paket). */
+    fun appStatusFilter(packageName: String): (String) -> Boolean {
+        val processTag = packageName.takeLast(PROCESS_TAG_MAX_CHARS)
+        return { line -> isAppStatusLine(line, processTag) }
+    }
 
     /**
      * Penampung baris berbatas. [keepTail] = true menyimpan baris TERBARU (logcat, yang lama
-     * dibuang); false menyimpan baris PERTAMA lalu berhenti menerima (dumpsys). Aman dipanggil
-     * dari thread pembaca dan thread pemanggil sekaligus.
+     * dibuang); false menyimpan baris PERTAMA lalu berhenti menerima (tidak dipakai logcat). [accept] =
+     * penyaring opsional: baris yang ditolak tidak dihitung ke batas dan dicatat di [filteredOut]. Aman
+     * dipanggil dari thread pembaca dan thread pemanggil sekaligus.
      */
     class BoundedLines(
         private val maxLines: Int,
         private val maxChars: Int,
-        private val keepTail: Boolean
+        private val keepTail: Boolean,
+        private val accept: ((String) -> Boolean)? = null
     ) {
         private val lines = java.util.ArrayDeque<String>()
         private var chars = 0
@@ -66,8 +114,17 @@ object DiagnosticCommands {
         var dropped = 0
             private set
 
+        /** Jumlah baris yang dibuang oleh penyaring [accept] (bukan karena batas ukuran). */
+        @get:Synchronized
+        var filteredOut = 0
+            private set
+
         @Synchronized
         fun add(rawLine: String) {
+            if (accept != null && !accept.invoke(rawLine)) {
+                filteredOut++
+                return
+            }
             val line = if (rawLine.length > MAX_LINE_CHARS) rawLine.substring(0, MAX_LINE_CHARS) else rawLine
             val cost = line.length + 1
             if (keepTail) {
@@ -128,9 +185,18 @@ object DiagnosticCommands {
         return RunResult(if (finished) process.exitValue() else -1, !finished, null)
     }
 
-    /** Satu seksi hasil: header `## perintah`, baris metadata `# exit=...`, lalu keluaran mentah. */
-    fun runSection(command: List<String>, maxLines: Int, maxChars: Int, keepTail: Boolean): String {
-        val sink = BoundedLines(maxLines, maxChars, keepTail)
+    /**
+     * Satu seksi hasil: header `## perintah`, baris metadata `# exit=...`, lalu keluaran mentah (setelah
+     * [accept], bila ada). Bila tidak ada baris yang lolos, ditulis baris penjelas, bukan file kosong.
+     */
+    fun runSection(
+        command: List<String>,
+        maxLines: Int,
+        maxChars: Int,
+        keepTail: Boolean,
+        accept: ((String) -> Boolean)? = null
+    ): String {
+        val sink = BoundedLines(maxLines, maxChars, keepTail, accept)
         val result = run(command, sink)
         return buildString {
             append("## ").append(command.joinToString(" ")).append('\n')
@@ -138,9 +204,13 @@ object DiagnosticCommands {
                 .append(" timedOut=").append(result.timedOut)
                 .append(" lines=").append(sink.size())
                 .append(" dropped=").append(sink.dropped)
+                .append(" filteredOut=").append(sink.filteredOut)
                 .append(if (keepTail) " (dropped = baris TERLAMA)" else " (dropped = baris TERAKHIR)")
                 .append('\n')
             if (result.startFailure != null) append(result.startFailure).append('\n')
+            if (sink.size() == 0 && result.startFailure == null) {
+                append("# (tidak ada baris yang lolos saring pada snapshot ini)\n")
+            }
             append(sink.text()).append('\n')
         }
     }

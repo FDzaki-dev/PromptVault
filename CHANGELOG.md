@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UX] Diagnostik: satu tombol, logcat disaring ke status app sendiri -- Batch 1.0.41 (2026-12-01)
+
+Laporan user (uji device Batch 1.0.40): "Saya gak suruh bikin dua tombol. Cukup 1 saja logcat yang disaring khusus informasi, status app Sortify itu sendiri". Bukti dari file hasil uji: `diag_logcat` (18 baris) seluruhnya kebisingan sistem/OEM pada pid app (BLASTBufferQueue, ViewRootImpl, InsetsController, ImeTracker, event sentuh, tag Transsion), tanpa satu pun baris milik app; `diag_perm` (405+56 baris dumpsys/appops) tidak diminta.
+
+- Tombol "Kumpulkan Perizinan (dumpsys)" dihapus beserta jalurnya: `collectPermissionDump` (AIDL + service), perintah `dumpsys package` / `cmd appops get`, `Kind.PERMISSIONS`. Tersisa SATU tombol "Kumpulkan Logcat App". File `diag_perm_*` lama tetap muncul di daftar dan ikut hitungan FIFO 50.
+- Logcat disaring DI SERVICE (`DiagnosticCommands.isAppStatusLine`) sebelum dibatasi ukuran: semua baris W/E/F/A dari pid app disimpan; baris V/D/I hanya bila tag termasuk status app: crash (`AndroidRuntime`, `System.err`, `StrictMode`), kinerja (`Choreographer`, `HWUI`, `OpenGLRenderer`), GC/JIT (`ART`/`art` dan tag nama proses 15 karakter terakhir, mis. `ter.promptvault`), `WM-*`, `Shizuku*`, `CrashLogger`. Penanda buffer dan baris kosong dibuang; baris non-threadtime (galat logcat sendiri) tetap disimpan.
+- Audit: header hasil memuat catatan filter dan `filteredOut=<jumlah>`; bila tidak ada baris yang lolos, ditulis baris penjelas (bukan file kosong). Batas ukuran (5.000 baris / 190.000 karakter) kini dihitung atas baris yang lolos saring.
+- Kontrak IPC: `collectLogcat(pid, maxLines, packageName)` (parameter ditambah, divalidasi regex), `collectPermissionDump` dihapus; user-service Shizuku versi 2 -> 3.
+- Berubah (8 file kode/tes + `strings.xml`): `IFileOpsService.aidl`, `FileOpsUserService.kt`, `ShizukuManager.kt`, `DiagnosticCommands.kt`, `DiagnosticCaptureStore.kt`, `DiagnosticsScreen.kt`, `DiagnosticCommandsTest.kt`, `DiagnosticCaptureStoreTest.kt`.
+
+Tes 181 (+9): penyaring diuji dengan baris nyata dari `diag_logcat` user (semua terbuang) dan baris status (Choreographer, GC proses, WM-, Shizuku, W/E/F tetap lolos), `BoundedLines`/`runSection` dengan filter. Terverifikasi: `DiagnosticCommands` + 27 tes diagnostik (termasuk `DiagnosticCaptureStoreTest`, bagian murni) dikompilasi dan lulus dengan kotlinc 2.1.20 nyata (stub JUnit); service/store/layar lolos cek sintaks (hanya error referensi pustaka); preflight 0 gagal. NOT VERIFIED: build penuh (CI), perilaku di device. Batas: app hanya memanggil `Log.*` di `CrashLogger`, jadi status scan/worker app tidak muncul di logcat; yang tampil hanya peringatan/error dan sinyal kinerja proses.
+Rollback: 8 file di atas ke Batch 1.0.40 (+ `strings.xml`).
+
 ## [FITUR] Diagnostik: pengumpulan logcat app + dumpsys perizinan via Shizuku -- Batch 1.0.40 (2026-12-01)
 
 Permintaan eksplisit user: menu pengumpulan logcat app dan monitoring perizinan dumpsys via Shizuku di tab Diagnostik, untuk melihat apa yang memberatkan performa. Murni PENGUMPULAN: snapshot sekali jalan per ketukan tombol, bukan streaming, tanpa jadwal/pemantauan latar belakang. Aturan pinned #4 (DISCONTINUED) tidak dicabut; batch ini sah karena diminta eksplisit.

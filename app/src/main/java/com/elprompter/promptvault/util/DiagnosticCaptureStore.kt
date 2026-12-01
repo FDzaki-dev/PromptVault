@@ -15,13 +15,14 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Pengumpulan diagnostik performa untuk tab Diagnostik (Batch 1.0.40): snapshot logcat proses
- * app ini dan dumpsys perizinan, lewat service Shizuku. SEKALI JALAN per ketukan tombol,
+ * Pengumpulan diagnostik performa untuk tab Diagnostik (Batch 1.0.40; Batch 1.0.41: satu jenis saja):
+ * snapshot logcat proses app ini yang DISARING ke informasi/status app sendiri (penyaring ada di
+ * service Shizuku, lihat `DiagnosticCommands.isAppStatusLine`). SEKALI JALAN per ketukan tombol,
  * BUKAN streaming, tanpa jadwal/pemantauan latar belakang.
  *
- * Penyimpanan: MediaStore.Files, `Documents/PromptVault/diagnostics/diag_<jenis>_<waktu>_<uuid8>.txt`
+ * Penyimpanan: MediaStore.Files, `Documents/PromptVault/diagnostics/diag_logcat_<waktu>_<uuid8>.txt`
  * (pola sama dengan [CrashLogger], tanpa izin storage legacy). Retensi FIFO: maksimal [MAX_CAPTURES]
- * file; yang tertua dihapus saat file baru tersimpan.
+ * file `diag_*.txt` (termasuk `diag_perm_*` sisa Batch 1.0.40); yang tertua dihapus saat file baru tersimpan.
  */
 object DiagnosticCaptureStore {
 
@@ -34,10 +35,8 @@ object DiagnosticCaptureStore {
     /** Batas karakter yang ditampilkan di dialog pratinjau; file lengkap tetap utuh di Documents. */
     const val PREVIEW_MAX_CHARS = 12_000
 
-    private const val FILE_PREFIX = "diag_"
+    private const val FILE_PREFIX = "diag_logcat_"
     private const val FILE_PATTERN = "diag_%.txt"
-
-    enum class Kind(val filePart: String) { LOGCAT("logcat"), PERMISSIONS("perm") }
 
     enum class Outcome { SAVED, SHIZUKU_NOT_READY, REJECTED, SERVICE_ERROR, STORAGE_FAILED }
 
@@ -52,9 +51,9 @@ object DiagnosticCaptureStore {
 
     data class Preview(val text: String, val truncated: Boolean)
 
-    /** `diag_<jenis>_<yyyyMMdd_HHmmss>_<id8>.txt`; cocok dengan [FILE_PATTERN] untuk query dan retensi. */
-    fun buildFileName(kind: Kind, timestamp: String, shortId: String): String =
-        "$FILE_PREFIX${kind.filePart}_${timestamp}_$shortId.txt"
+    /** `diag_logcat_<yyyyMMdd_HHmmss>_<id8>.txt`; cocok dengan [FILE_PATTERN] untuk query dan retensi. */
+    fun buildFileName(timestamp: String, shortId: String): String =
+        "$FILE_PREFIX${timestamp}_$shortId.txt"
 
     /** Jumlah file tertua yang harus dihapus agar total tersisa <= [max]. */
     fun excessCount(total: Int, max: Int = MAX_CAPTURES): Int = (total - max).coerceAtLeast(0)
@@ -64,25 +63,21 @@ object DiagnosticCaptureStore {
         if (text.length <= maxChars) Preview(text, false) else Preview(text.substring(0, maxChars), true)
 
     /**
-     * Kumpulkan SATU snapshot lewat Shizuku lalu simpan. BLOCKING (menunggu service sampai ~10 detik
-     * per perintah): WAJIB dipanggil dari Dispatchers.IO.
+     * Kumpulkan SATU snapshot logcat tersaring lewat Shizuku lalu simpan. BLOCKING (menunggu service
+     * sampai ~10 detik): WAJIB dipanggil dari Dispatchers.IO.
      */
-    fun capture(context: Context, kind: Kind): CaptureResult {
+    fun capture(context: Context): CaptureResult {
         val service = ShizukuManager.service ?: return CaptureResult(Outcome.SHIZUKU_NOT_READY)
         val appContext = context.applicationContext
         val pid = Process.myPid()
         val raw: String? = try {
-            when (kind) {
-                Kind.LOGCAT -> service.collectLogcat(pid, LOGCAT_REQUEST_LINES)
-                Kind.PERMISSIONS -> service.collectPermissionDump(appContext.packageName)
-            }
+            service.collectLogcat(pid, LOGCAT_REQUEST_LINES, appContext.packageName)
         } catch (e: Exception) {
             return CaptureResult(Outcome.SERVICE_ERROR, detail = e.message ?: e.javaClass.simpleName)
         }
         if (raw == null) return CaptureResult(Outcome.REJECTED)
 
         val fileName = buildFileName(
-            kind = kind,
             timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()),
             shortId = UUID.randomUUID().toString().substring(0, 8)
         )
