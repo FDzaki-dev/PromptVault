@@ -11,9 +11,10 @@ import com.elprompter.promptvault.data.ThemeStyleOption
  * bayangan arah + rim terang, BUKAN sekadar fill yang digelapkan, jadi sumur tetap terbaca walau fill
  * dasarnya nyaris hitam (AMOLED, `SurfaceContainerLowest` = 0xFF090A0C).
  *
- * [Batch 1.0.44] Jalur render ([com.elprompter.promptvault.ui.components.insetWell]): API 31+ = bayangan
- * dalam + rim dengan BLUR NYATA yang mengikuti bentuk (sudut membulat) lewat `BlurMaskFilter`; di bawah
- * API 31 = 5 `drawRect` bergradien (jalur 1.0.33-1.0.35). Batasan GPU lama (tanpa blur) dicabut atas
+ * [Batch 1.0.44, dimatikan 1.0.46] Jalur render ([com.elprompter.promptvault.ui.components.insetWell]): bila
+ * `SDK_INT >= BLUR_MIN_SDK` = bayangan dalam + rim dengan BLUR NYATA yang mengikuti bentuk (sudut membulat) lewat
+ * `BlurMaskFilter`; selain itu 5 `drawRect` bergradien (jalur 1.0.33-1.0.35). Sejak 1.0.46 `BLUR_MIN_SDK` = 99, jadi
+ * semua perangkat memakai jalur gradien. Batasan GPU lama (tanpa blur) dicabut atas
  * permintaan user; beban GPU dipantau lewat Diagnostik > Kumpulkan Logcat App. Angka profil di bawah murni
  * kekuatan visual (dp atau alpha 0..1) dan dipakai kedua jalur.
  */
@@ -30,8 +31,13 @@ object InsetWellTokens {
     /** Lebar pita rim terang (bawah/kanan) = porsi dari kedalaman bayangan; rim sengaja lebih tipis. */
     const val RIM_DEPTH_FRACTION = 0.45f
 
-    /** [Batch 1.0.44] API minimum jalur blur nyata (`BlurMaskFilter` di kanvas hardware); di bawahnya jalur gradien dipakai. */
-    const val BLUR_MIN_SDK = 31
+    /**
+     * [Batch 1.0.44] API minimum jalur blur nyata (`BlurMaskFilter` di kanvas hardware); di bawahnya jalur gradien dipakai.
+     * [Batch 1.0.46] DIPAKSA mati (99 = di atas API rilis mana pun): uji device Batch 1.0.45 melaporkan hanya lag, tampilan
+     * sumur sama dengan jalur gradien. Semua perangkat memakai jalur gradien; jalur blur dibiarkan utuh untuk dihidupkan lagi
+     * (turunkan ke 31) hanya bila ada pendekatan blur yang terukur ringan.
+     */
+    const val BLUR_MIN_SDK = 99
 
     /** [Batch 1.0.44] Bayangan dalam: lubang digeser sebesar porsi ini dari kedalaman, diburamkan sebesar [SHADOW_BLUR_FRACTION]. Jangkauan terlihat = geser + ~2 sigma = ~kedalaman. */
     const val SHADOW_OFFSET_FRACTION = 0.30f

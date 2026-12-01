@@ -26,7 +26,10 @@ import com.elprompter.promptvault.ui.theme.InsetWellTokens
  * atas/kiri, rim terang bibir sumur di tepi bawah/kanan, alas menerang pelan ke kanan-bawah.
  * Pemanggil WAJIB sudah me-clip ke [shape] (Surface M3 dan `clip()` melakukannya); fungsi ini tidak clip sendiri.
  *
- * [Batch 1.0.44] API 31+: bayangan dalam dan rim = bingkai (persegi luar dikurangi [shape] yang digeser)
+ * [Batch 1.0.46] Jalur blur di bawah TIDAK aktif: [InsetWellTokens.BLUR_MIN_SDK] = 99, jadi semua perangkat memakai
+ * jalur gradien (blur di device hanya menambah lag tanpa beda tampilan).
+ *
+ * [Batch 1.0.44] API 31+ (kini mati): bayangan dalam dan rim = bingkai (persegi luar dikurangi [shape] yang digeser)
  * diburamkan dengan `BlurMaskFilter`, jadi penumbra halus dan mengikuti sudut membulat. Di bawah API 31:
  * 5 `drawRect` bergradien (jalur 1.0.33-1.0.35). Path, paint, dan brush dihitung di `drawWithCache`
  * (hanya saat ukuran/shape/profil berubah). Kekuatan dari [InsetWellTokens.profile]/[InsetWellTokens.cardProfile];

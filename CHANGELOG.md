@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Lag sumur blur: jalur blur dimatikan, kembali ke gradien -- Batch 1.0.46 (2026-12-01)
+
+Laporan user (uji device Batch 1.0.45, Infinix X6855, Android 16, versionName 1.0.283): "Lagging doang. Efek tetap sama kek sebelum konfigurasi", yaitu blur nyata hanya menambah lag dan tampilan sumur tidak berbeda dari jalur gradien. Logcat tersaring `diag_logcat_20261201_094522` (23 baris) hanya memuat satu `Choreographer: Skipped 33 frames` saat startup (09:42:18) dan tidak ada baris jank saat scroll; log ini tidak membuktikan penyebab karena `Choreographer` hanya mencatat jank thread utama, bukan beban GPU/RenderThread. Keputusan memakai rollback cepat yang sudah dicatat di Batch 1.0.44.
+
+- `ui/theme/InsetWellTokens.kt`: `BLUR_MIN_SDK` 31 -> 99 (di atas API rilis mana pun), jadi semua perangkat memakai jalur gradien 5 `drawRect` (perilaku Batch 1.0.35). KDoc diperbarui.
+- `ui/components/InsetWell.kt`: hanya KDoc (menandai jalur blur tidak aktif); jalur blur DIBIARKAN utuh, tanpa perubahan logika.
+- `InsetWellTokensTest.kt`: tes `blur path starts at API 31` diganti `blur path is disabled on every released API level` (`BLUR_MIN_SDK > 36`).
+
+Tes tetap 209. Terverifikasi lokal: `scripts/preflight_check.sh` exit 0 (14/14). NOT VERIFIED: kompilasi Gradle penuh, tes unit, lint, SpotBugs (hanya CI), dan hilangnya lag di device (kotlinc tidak tersedia di sandbox ini, jadi tes token juga tidak dijalankan lokal).
+Rollback: kembalikan `BLUR_MIN_SDK` ke 31 dan tes ke versi 1.0.45.
+
 ## [FIX] Build gagal Batch 1.0.44: import asFrameworkPaint salah -- Batch 1.0.45 (2026-12-01)
 
 Laporan CI run 282 (versionName 1.0.282, commit 3481d2b = Batch 1.0.44): `:app:compileDebugKotlin` GAGAL dengan 1 error, `InsetWell.kt:20:37 Unresolved reference 'asFrameworkPaint'`. Penyebab (terbukti dari log): `asFrameworkPaint()` adalah fungsi MEMBER antarmuka `Paint`, bukan fungsi top-level, jadi `import androidx.compose.ui.graphics.asFrameworkPaint` tidak ada. Pemanggilan `asFrameworkPaint().maskFilter = ...` di dalam `Paint().apply { }` sudah benar dan tetap. Log tidak memuat error lain dan 0 peringatan `w:`; API baru lain di `InsetWell.kt` (`Outline`, `Path.addPath`, `drawIntoCanvas`, `CacheDrawScope`, `DrawResult`) tidak dilaporkan bermasalah.

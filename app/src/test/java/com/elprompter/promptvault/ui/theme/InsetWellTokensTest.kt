@@ -168,7 +168,8 @@ class InsetWellTokensTest {
     }
 
     @Test
-    fun `blur path starts at API 31`() {
-        assertEquals(31, InsetWellTokens.BLUR_MIN_SDK)
+    fun `blur path is disabled on every released API level`() {
+        // Batch 1.0.46: blur nyata hanya menambah lag di device; compileSdk/targetSdk proyek = 36.
+        assertTrue(InsetWellTokens.BLUR_MIN_SDK > 36)
     }
 }
