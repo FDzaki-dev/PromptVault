@@ -12,8 +12,11 @@ plugins {
     // [Batch 1.0.28, toolchain tahap 8] Kotlin 2.0.21 -> 2.1.20 bersama plugin yang wajib satu versi: Compose compiler, serialization, dan KSP1 2.1.20-1.0.32
     // (seri KSP1 terakhir; Kotlin 2.1.21 menuntut KSP seri 2.0.x = KSP2, variabel lain, sengaja tidak dipakai). 2.1.20 = Kotlin yang membangun kotlinx-serialization-json 1.8.1.
     // Rollback: semua kembali 2.0.21 dan KSP 2.0.21-1.0.28.
-    id("org.jetbrains.kotlin.android") version "2.1.20" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.1.20" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.1.20" apply false
-    id("com.google.devtools.ksp") version "2.1.20-1.0.32" apply false
+    // [Batch 1.0.57, toolchain tahap 9c] Kotlin 2.1.20 -> 2.2.21 (rilis 2.2.x terakhir; syarat AGP 9.2: KGP >= 2.2.10) bersama plugin yang wajib satu versi: Compose compiler,
+    // serialization, dan KSP 2.2.21-2.0.5 (seri 2.0.x = KSP2 bawaan; KSP1 dilepas di KSP 2.3.0). Satu paket dengan migrasi `kotlinOptions` -> `compilerOptions` di app/build.gradle.kts
+    // (DSL lama = error di KGP 2.2). Rollback: semua kembali 2.1.20 dan KSP 2.1.20-1.0.32 (KSP1), pulihkan blok `kotlinOptions { jvmTarget = "17" }`.
+    id("org.jetbrains.kotlin.android") version "2.2.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.21" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.2.21" apply false
+    id("com.google.devtools.ksp") version "2.2.21-2.0.5" apply false
 }

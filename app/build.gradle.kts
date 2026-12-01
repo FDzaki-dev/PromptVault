@@ -2,6 +2,7 @@ import io.gitlab.arturbosch.detekt.Detekt
 import java.util.Properties
 import java.io.FileInputStream
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -11,6 +12,7 @@ plugins {
     id("com.google.devtools.ksp")
     // [Batch 1.0.0, adaptasi CI Boomly] detekt dideklarasikan di modul ini (bukan root).
     // [Batch 1.0.15, toolchain tahap 3] detekt 1.23.6 -> 1.23.8 (dibangun thd Kotlin 2.0.21 = Kotlin proyek; 1.23.6 dibangun thd 1.9.23). Rollback: 1.23.6.
+    // [Batch 1.0.57] Kotlin proyek 2.2.21 > Kotlin detekt 1.23.8 (2.0.21): detekt tidak dinaikkan (satu variabel per batch); false positive detekt typed pada Kotlin 2.2 dilaporkan komunitas -> baca laporan CI dulu.
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
 }
 
@@ -104,9 +106,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         // [Fitur baru 2026-08-17, integrasi Shizuku] Wajib true supaya
@@ -115,7 +114,7 @@ android {
         aidl = true
     }
     // [Batch 1.0.15, toolchain tahap 3] `composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }` dihapus: compiler Compose kini
-    // plugin `org.jetbrains.kotlin.plugin.compose` (versi = Kotlin; 2.1.20 sejak Batch 1.0.28), lihat blok `composeCompiler` di bawah.
+    // plugin `org.jetbrains.kotlin.plugin.compose` (versi = Kotlin; 2.2.21 sejak Batch 1.0.57), lihat blok `composeCompiler` di bawah.
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -139,6 +138,14 @@ android {
 // strong skipping = batch terpisah.
 // [Batch 1.0.22] `enableStrongSkippingMode = false` (deprecated sejak Kotlin 2.0.20) -> `featureFlags` (API pengganti resmi, "What's new in Kotlin 2.0.20").
 // Efek sama: strong skipping tetap mati. Rollback: `enableStrongSkippingMode = false` + hapus import `ComposeFeatureFlag`.
+// [Batch 1.0.57, toolchain tahap 9c] `android { kotlinOptions { jvmTarget = "17" } }` dipindah ke `kotlin { compilerOptions { jvmTarget } }`: DSL `kotlinOptions` DEPRECATED sejak
+// Kotlin 2.0 dan menjadi ERROR di Kotlin 2.2 (compatibility guide 2.2). Nilai sama (JVM 17), selaras `compileOptions` Java 17. Rollback: Kotlin 2.1.20 + blok lama di dalam `android {}`.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
 composeCompiler {
     featureFlags = setOf(ComposeFeatureFlag.StrongSkipping.disabled())
 }

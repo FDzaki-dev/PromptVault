@@ -3,6 +3,21 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN 9c] Kotlin 2.1.20 -> 2.2.21 + KSP2 + kotlinOptions -> compilerOptions -- Batch 1.0.57 (2026-12-01)
+
+Laporan CI run 60 (commit 61e02c2 = Batch 1.0.56, archunit 1.5.1) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 10 warning (11 -> 10, `archunit` tertutup). Batch 1.0.56 VERIFIED CI.
+
+Tahap 9c rencana AGP 9.2 (syarat: Kotlin Gradle plugin >= 2.2.10). Satu paket karena versi plugin Kotlin, Compose compiler, serialization, dan KSP harus sama:
+
+- Kotlin, plugin Compose compiler, dan plugin serialization 2.1.20 -> 2.2.21 (rilis 2.2.x terakhir; Kotlin 2.2.21 = versi yang membangun okio 3.17.0+). KSP 2.1.20-1.0.32 (KSP1) -> 2.2.21-2.0.5 (seri 2.0.x = KSP2 bawaan; KSP 2.3.0 sudah melepas KSP1). Room 2.8.5 tetap, `room.generateKotlin=false` tetap.
+- `android { kotlinOptions { jvmTarget = "17" } }` -> `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }` (+ import `JvmTarget`). Alasan: DSL `kotlinOptions` deprecated sejak Kotlin 2.0 dan menjadi ERROR di Kotlin 2.2 (compatibility guide 2.2); nilai tetap JVM 17.
+- Tidak berubah: kode app, tes (209), workflow, Gradle 8.14.8, AGP 8.13.2, detekt 1.23.8, SpotBugs 4.8.6, `composeCompiler { featureFlags }` (strong skipping tetap mati). Berubah: `build.gradle.kts` (root), `app/build.gradle.kts`, dokumen.
+- Sumber bukti: compatibility guide Kotlin 2.2, issue/rilis google/ksp (2.2.21-2.0.5 ada; KSP2 bawaan 2.0.x). Selisih dependensi terhadap baseline hijau run 60 hanya toolchain Kotlin/KSP.
+
+RISIKO diketahui (laporan komunitas, NOT VERIFIED di proyek ini): detekt 1.23.8 dibangun terhadap Kotlin 2.0.21; di proyek Kotlin 2.2 dilaporkan false positive pada detekt typed (mis. `UnusedPrivateMember`, `NullableToStringCall`). detekt tidak dinaikkan di batch ini; bila laporan CI menunjukkan temuan detekt baru, periksa dulu apakah false positive sebelum menyentuh kode. Compose compiler 2.2.21 + Compose runtime 1.7.8 (BOM 2025.02.00) dan kotlinx-serialization 1.8.1 + plugin 2.2.21 juga hanya terbukti lewat CI.
+NOT VERIFIED: kompilasi, KSP2 + Room, tes, detekt, SpotBugs terhadap bytecode Kotlin 2.2, lint (hanya CI); perilaku runtime di device. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, kompilator 0 peringatan, `lintDebug` 10 isu (tidak berubah).
+Rollback: Kotlin/Compose/serialization 2.1.20, KSP 2.1.20-1.0.32, pulihkan blok `kotlinOptions` di dalam `android {}`.
+
 ## [LINT] NewerVersionAvailable: archunit 1.3.0 -> 1.5.1 -- Batch 1.0.56 (2026-12-01)
 
 Laporan CI run 59 (commit 282333d = Batch 1.0.55, okio 3.18.2) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS, SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, peringatan kompilator 0; `lintDebug` 0 error / 11 warning (12 -> 11, `okio` tertutup). Batch 1.0.55 VERIFIED CI.
