@@ -3,6 +3,21 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN 9d-2] compileSdk 36.1 -> 37 + core-ktx 1.15.0 -> 1.19.1 -- Batch 1.0.60 (2026-12-01)
+
+Laporan CI run 63 (commit 550b50f = Batch 1.0.59, AGP 9.2.0 + Gradle 9.4.1) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS. Plugin detekt 1.23.8 di Gradle 9.4.1, KSP2 + Room di AGP 9.2.0 (opt-out), dan SpotBugs (JavaExec) di Gradle 9 terbukti jalan. `lintDebug` 0 error / 13 warning (10 -> 13): `AndroidGradlePluginVersion` (Gradle 9.9.3 tersedia; wrapper TIDAK dinaikkan), `GradleDependency` compileSdk 37, dan `NotShrinkingResources` (R8/shrink mati = keputusan terkunci, diterima). Peringatan kompilator 2: `StrongSkipping` deprecated (diterima) + `Project.android(...)` deprecated (akibat opt-out DSL baru). Batch 1.0.59 VERIFIED CI.
+
+Langkah 9d-2 (compileSdk + core-ktx, satu paket karena AAR core-ktx 1.19.1 mewajibkan compileSdk >= 37 dan AGP >= 9.1.0, terbukti CI run 291):
+
+- `app/build.gradle.kts`: `compileSdk { version = release(37) }` (maks API AGP 9.2.0 = 37.0) dan `androidx.core:core-ktx:1.19.1` (versi yang disebut lint). targetSdk TETAP 36.
+- `config/spotbugs/spotbugs.gradle.kts`: path `android.jar` mencoba `android-37.0`, `android-37`, lalu urutan lama.
+- `build.yml` + `android-artifact.yml`: sdkmanager memasang `platforms;android-37.0` (fallback `android-37`) dan `build-tools;36.0.0`.
+- TIDAK berubah: kode aplikasi, tes (209), AGP, Gradle, Kotlin, KSP, detekt, library lain.
+
+NOT VERIFIED (hanya CI): id paket platform API 37 (sumber luar: `android-37.0`); core-ktx 1.19.1 di Kotlin 2.2.21 (anotasi nullness JSpecify strict: pelanggaran = error kompilasi; pemakaian androidx.core di app terbatas); isu lint baru dari platform 37; perilaku APK di device. Harapan laporan CI: semua exit 0, 209 tes, ArchUnit 0 pelanggaran, `lintDebug` 0 error dan sekitar 11 warning, peringatan kompilator 2.
+Rollback: `release(36) { minorApiLevel = 1 }`, core-ktx 1.15.0, platform `android-36.1` di workflow dan `spotbugs.gradle.kts`. Bila hanya core-ktx bermasalah: kembalikan core-ktx saja.
+Berikutnya: 9d-3 (Compose BOM 2026.11.01 + navigation-compose 2.10.2 + lifecycle 2.11.1), setelah CI hijau.
+
 ## [TOOLCHAIN 9d-1] AGP 8.13.2 -> 9.2.0 + Gradle 8.14.8 -> 9.4.1 -- Batch 1.0.59 (2026-12-01)
 
 Laporan CI run 62 (commit 08e833c = Batch 1.0.58) HIJAU: semua exit Gradle 0, ArchUnit 8 aturan LULUS (0 pelanggaran), SpotBugs 0, detekt 0, detekt typed 0, tes unit 209 LULUS, `lintDebug` 0 error / 10 warning (sama dengan run 61). Peringatan kompilator 0 (perkiraan 1: peringatan deprecated `StrongSkipping` tidak tercatat di laporan; sebab NOT VERIFIED). Batch 1.0.58 VERIFIED CI.

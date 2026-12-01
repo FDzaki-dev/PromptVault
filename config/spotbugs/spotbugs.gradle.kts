@@ -58,7 +58,8 @@ tasks.register<JavaExec>("spotbugsDebug") {
             val sdkRoot = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
             if (sdkRoot != null) {
                 // [Batch 1.0.52] compileSdk 36.1 -> platform `android-36.1`; fallback `android-36` bila belum ada.
-                val androidJar = listOf("android-36.1", "android-36")
+                // [Batch 1.0.60] compileSdk 37 -> platform `android-37.0` (nama paket resmi API 37), fallback `android-37`, lalu urutan lama.
+                val androidJar = listOf("android-37.0", "android-37", "android-36.1", "android-36")
                     .map { File(sdkRoot, "platforms/$it/android.jar") }
                     .firstOrNull { it.isFile }
                 if (androidJar != null) aux.add(androidJar)

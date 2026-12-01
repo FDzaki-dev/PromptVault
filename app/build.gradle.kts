@@ -31,10 +31,11 @@ android {
     // [Batch 1.0.52, toolchain tahap 9b] compileSdk 36 -> 36.1 (Android 16 QPR2; min AGP 8.13.0 = dipakai 8.13.2). DSL resmi: `release(36) { minorApiLevel = 1 }`.
     // Butuh platform `android-36.1`: dipasang lewat sdkmanager di build.yml + android-artifact.yml; path `android.jar` SpotBugs diperbarui (config/spotbugs/spotbugs.gradle.kts).
     // targetSdk TETAP 36 (perilaku runtime tidak berubah). Rollback: `compileSdk = 36`, hapus 2 langkah sdkmanager di workflow, kembalikan `android-36` di spotbugs.gradle.kts.
+    // [Batch 1.0.60, toolchain tahap 9d-2] compileSdk 36.1 -> 37 (Android 17; maks API AGP 9.2 = 37.0, dipakai AGP 9.2.0). Syarat AAR core/core-ktx 1.19.1 (compileSdk >= 37 + AGP >= 9.1.0).
+    // Platform Android 17 dipublikasikan bernama `android-37.0`: dipasang lewat sdkmanager di build.yml + android-artifact.yml (fallback `android-37`); path `android.jar` SpotBugs diperbarui.
+    // targetSdk TETAP 36 (perilaku runtime tidak berubah; targetSdk 37 = batch terpisah + uji device). Rollback: `release(36) { minorApiLevel = 1 }`, platform `android-36.1` di workflow dan spotbugs.gradle.kts.
     compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
-        }
+        version = release(37)
     }
 
     // [GOVERNANCE 2026-08-27] Versi WAJIB 100% otomatis dari GitHub, TIDAK
@@ -163,7 +164,10 @@ dependencies {
     // [Batch 1.0.54] ROLLBACK core-ktx 1.19.1 -> 1.15.0. Batch 1.0.53 (core-ktx 1.19.1) GAGAL di CI run 291 pada `checkDebugAarMetadata`: AAR `core` dan `core-ktx` 1.19.1 mewajibkan
     // compileSdk >= 37 DAN AGP >= 9.1.0 (proyek: compileSdk 36.1, AGP 8.13.2). Persyaratan ini tidak tertulis di catatan rilis AndroidX; satu-satunya bukti = log CI. Dikerjakan di Tahap 9d
     // (AGP 9.2 + compileSdk 37). Lint `GradleDependency` core-ktx tetap terbuka sampai itu.
-    implementation("androidx.core:core-ktx:1.15.0")
+    // [Batch 1.0.60, toolchain tahap 9d-2] core-ktx 1.15.0 -> 1.19.1 (versi yang disebut lint di CI run 63). Syarat AAR (terbukti CI run 291): compileSdk >= 37 + AGP >= 9.1.0 = terpenuhi sejak Batch 1.0.59 + compileSdk 37 di atas.
+    // Risiko: 1.16+ memakai anotasi nullness JSpecify; Kotlin 2.2.21 memperlakukannya strict (pelanggaran = error kompilasi). Pemakaian androidx.core app terbatas (toUri, PackageInfoCompat, FileProvider, ContextCompat,
+    // NotificationCompat/ManagerCompat, splashscreen). Rollback: 1.15.0 + compileSdk 36.1 (1.15.0 tidak butuh compileSdk 37).
+    implementation("androidx.core:core-ktx:1.19.1")
     // [Batch 1.0.13, toolchain tahap 2b cluster 1] lifecycle 2.8.4 -> 2.8.7 (rilis 2.8.x terakhir; 2.9+ ditunda ke tahap Kotlin 2.0.x).
     // Rollback: kembalikan ketiganya ke 2.8.4.
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
