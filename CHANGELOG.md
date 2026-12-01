@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Build gagal Batch 1.0.44: import asFrameworkPaint salah -- Batch 1.0.45 (2026-12-01)
+
+Laporan CI run 282 (versionName 1.0.282, commit 3481d2b = Batch 1.0.44): `:app:compileDebugKotlin` GAGAL dengan 1 error, `InsetWell.kt:20:37 Unresolved reference 'asFrameworkPaint'`. Penyebab (terbukti dari log): `asFrameworkPaint()` adalah fungsi MEMBER antarmuka `Paint`, bukan fungsi top-level, jadi `import androidx.compose.ui.graphics.asFrameworkPaint` tidak ada. Pemanggilan `asFrameworkPaint().maskFilter = ...` di dalam `Paint().apply { }` sudah benar dan tetap. Log tidak memuat error lain dan 0 peringatan `w:`; API baru lain di `InsetWell.kt` (`Outline`, `Path.addPath`, `drawIntoCanvas`, `CacheDrawScope`, `DrawResult`) tidak dilaporkan bermasalah.
+
+- Berubah: hanya `ui/components/InsetWell.kt` (hapus 1 baris import). Tanpa perubahan perilaku; perilaku Batch 1.0.44 (lihat section di bawah) tidak berubah.
+- Tes tidak berubah (209). Terverifikasi lokal: `scripts/preflight_check.sh` exit 0. NOT VERIFIED: kompilasi penuh, tes unit, lint, SpotBugs (tahap setelah compile tidak pernah jalan di run 282), tampilan dan jank di device.
+Rollback: `InsetWell.kt` tidak perlu dikembalikan sendirian; rollback sumur blur = 4 file ke Batch 1.0.43 (lihat Batch 1.0.44).
+
 ## [TEMA] Sumur/cekung: blur nyata mengikuti bentuk (API 31+), batasan GPU lama dicabut -- Batch 1.0.44 (2026-12-01)
 
 Permintaan eksplisit user: kembalikan teknik yang membuat kedalaman sumur/cekung realistis; beban GPU dipantau lewat logcat app (Diagnostik > Kumpulkan Logcat App), bukan dibatasi di kode. Profil sumur Batch 1.0.33-1.0.35 (`InsetWellTokens.profile`/`cardProfile`/`pressProfile`) sudah utuh di source dan TIDAK diubah; yang dikembalikan = teknik blur nyata yang sebelumnya dilarang demi anggaran GPU. Penyebab tampilan kurang realistis di jalur lama (terbukti dari kode): bayangan/rim berupa pita persegi yang di-clip ke bentuk, jadi pita atas+kiri bertumpuk di sudut kiri-atas (terlalu gelap), pita bawah+kanan bertumpuk di sudut kanan-bawah (terlalu terang), pita bertemu tegas (bukan mengikuti lengkung) di dua sudut lain, dan penumbra hanya 3 titik gradien.
