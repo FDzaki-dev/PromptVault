@@ -29,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -65,7 +66,10 @@ import com.elprompter.promptvault.update.DownloadState
 import com.elprompter.promptvault.update.GithubAssetDto
 import com.elprompter.promptvault.update.UpdateCheckResult
 import com.elprompter.promptvault.util.RuleConfigFile
+import com.elprompter.promptvault.ui.components.GroupedList
+import com.elprompter.promptvault.ui.components.GroupedListRow
 import com.elprompter.promptvault.ui.components.SectionHeader
+import com.elprompter.promptvault.ui.components.SectionLabel
 import com.elprompter.promptvault.ui.components.ToggleRow
 import com.elprompter.promptvault.ui.components.VaultActionSheet
 import com.elprompter.promptvault.ui.components.VaultCard
@@ -209,419 +213,423 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // [Fitur baru, batch "Panduan User Baru" 2026-08-17] Lihat komentar
-            // param onOpenPanduan di atas -- kartu ini SENGAJA ditaruh paling
-            // atas (sebelum kartu pengaturan teknis apapun) supaya user yang
-            // bingung soal makna kartu-kartu di bawah (SAF/Shizuku/konflik)
-            // langsung lihat jalan ke penjelasan lengkap duluan, bukan setelah
-            // scroll melewati semuanya.
-            OutlinedButton(
-                onClick = onOpenPanduan,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.tertiary),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(" " + stringResource(R.string.settings_open_guide))
-            }
-
-            // [Fix Auto-Sort ON/OFF, 2026-08-21] Master switch, ditaruh
-            // SEBELUM interval (interval tetap bisa diubah saat OFF, tapi
-            // tidak akan menjadwalkan apa-apa sampai toggle ini ON lagi).
-            // [Refactor rapi-rapi 2026-08-27, tanpa ubah behavior] Row ini
-            // diekstrak jadi `ToggleRow` bersama (`ui/components/ToggleRow.kt`)
-            // -- style titleMedium & accentColor dipass eksplisit spy IDENTIK
-            // persis dgn sebelumnya (lihat KDoc `ToggleRow`).
-            ToggleRow(
-                label = stringResource(R.string.settings_autosort_title),
-                checked = autoSortEnabled,
-                onCheckedChange = onAutoSortEnabledChanged,
-                style = MaterialTheme.typography.titleMedium,
-                accentColor = colors.primary
-            )
-            Text(
-                if (autoSortEnabled) stringResource(R.string.settings_autosort_desc_on) else stringResource(R.string.settings_autosort_desc_off),
-                style = MaterialTheme.typography.bodySmall
-            )
-
-            SectionHeader(
-                title = stringResource(R.string.settings_interval_section_title),
-                description = stringResource(R.string.settings_interval_section_desc),
-                spacing = 16.dp
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingsRepository.ALLOWED_INTERVALS.forEach { minutes ->
-                    FilterChip(
-                        selected = minutes == currentIntervalMinutes,
-                        onClick = { onIntervalSelected(minutes) },
-                        label = {
-                            Text(
-                                if (minutes < 60) stringResource(R.string.settings_interval_unit_minutes_fmt, minutes)
-                                else stringResource(R.string.settings_interval_unit_hours_fmt, minutes / 60)
+            // [Batch 1.0.81] Hierarki Pengaturan 3 tingkat: judul layar (top bar) > label kelompok ([SectionLabel], aksen primary)
+            // > kartu (judul + deskripsi + kontrol). Dulu 3 blok teks/chip lepas di atas latar bercampur dengan kartu, tombol Panduan
+            // besar membuka halaman, dan semua blok sejajar tanpa kelompok. Kini 5 kelompok berurutan dari yang paling sering dipakai:
+            // Otomatisasi, Pemindahan File, Cadangan & Pemulihan, Lanjutan, Bantuan & Pembaruan. Semua kontrol/callback TIDAK berubah,
+            // hanya dibungkus kartu dan dipindah urutannya. Panduan pindah dari tombol paling atas ke baris di kelompok Bantuan (tetap
+            // ada juga di menu Beranda).
+            SettingsGroup(stringResource(R.string.settings_group_automation)) {
+                // [Fix Auto-Sort ON/OFF, 2026-08-21] Master switch SEBELUM interval (interval tetap bisa diubah saat OFF, tapi tidak
+                // menjadwalkan apa-apa sampai toggle ini ON lagi). `ToggleRow` bersama: style titleMedium & accentColor dipass eksplisit.
+                VaultCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ToggleRow(
+                                label = stringResource(R.string.settings_autosort_title),
+                                checked = autoSortEnabled,
+                                onCheckedChange = onAutoSortEnabledChanged,
+                                style = MaterialTheme.typography.titleMedium,
+                                accentColor = colors.primary
                             )
-                        },
-                        colors = chipColors()
-                    )
-                }
-            }
-
-            // v8.0.0 -- Toggle tema (2 preset kustom) DIHAPUS TOTAL, seksi
-            // "Tema" ikut dihapus dari Pengaturan -- app sekarang SATU
-            // ColorScheme Material 3 murni, tidak ada lagi yang dipilih user
-            // di sini (lihat Theme.kt/Color.kt).
-
-            SectionHeader(
-                title = stringResource(R.string.settings_conflict_section_title),
-                description = stringResource(R.string.settings_conflict_section_desc),
-                spacing = 16.dp
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val conflictLabels = mapOf(
-                    ConflictStrategy.RENAME to stringResource(R.string.settings_conflict_rename),
-                    ConflictStrategy.SKIP to stringResource(R.string.settings_conflict_skip),
-                    ConflictStrategy.OVERWRITE to stringResource(R.string.settings_conflict_overwrite)
-                )
-                conflictLabels.forEach { (strategy, label) ->
-                    FilterChip(
-                        selected = strategy == currentConflictStrategy,
-                        onClick = { onConflictStrategySelected(strategy) },
-                        label = { Text(label) },
-                        colors = chipColors(dangerAccent = strategy == ConflictStrategy.OVERWRITE)
-                    )
-                }
-            }
-            if (currentConflictStrategy == ConflictStrategy.OVERWRITE) {
-                Text(
-                    stringResource(R.string.settings_conflict_overwrite_warning),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.error
-                )
-            }
-
-            // [Technical debt #4, dieksekusi 2026-08-13] Dulu SCAN_CONCURRENCY
-            // hardcode 6 di FileSorter.kt, tidak bisa diubah user. Sekarang
-            // configurable di sini -- default tetap 6 (SettingsRepository.
-            // DEFAULT_SCAN_CONCURRENCY), jadi user yang tidak pernah membuka
-            // kartu ini tidak terdampak sama sekali.
-            SectionHeader(
-                title = stringResource(R.string.settings_concurrency_section_title),
-                description = stringResource(R.string.settings_concurrency_section_desc),
-                spacing = 16.dp
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingsRepository.ALLOWED_SCAN_CONCURRENCY.forEach { value ->
-                    FilterChip(
-                        selected = value == currentScanConcurrency,
-                        onClick = { onScanConcurrencySelected(value) },
-                        label = {
                             Text(
-                                if (value == SettingsRepository.DEFAULT_SCAN_CONCURRENCY) stringResource(R.string.settings_concurrency_default_fmt, value)
-                                else stringResource(R.string.settings_concurrency_value_fmt, value)
-                            )
-                        },
-                        colors = chipColors()
-                    )
-                }
-            }
-
-            VaultCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(
-                        title = stringResource(R.string.settings_saf_section_title),
-                        description = stringResource(R.string.settings_saf_section_desc)
-                    )
-                    if (safTreeUri != null) {
-                        Text(
-                            stringResource(R.string.settings_saf_active_folder_fmt, friendlySafFolderLabel(safTreeUri)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.primary
-                        )
-                        // [Baru 2026-08-17 v2, temuan user saat diskusi duplikat
-                        // root] Kalau folder yang dipilih adalah "Documents" ITU
-                        // SENDIRI (bukan subfolder di dalamnya) -- path fisiknya
-                        // SAMA PERSIS dengan "Documents/PromptVault/logs/" yang
-                        // dipakai CrashLogger.kt (lewat MediaStore, subsistem
-                        // BEDA dari SAF). Dua subsistem storage berbeda menulis
-                        // ke folder bernama sama di lokasi sama -> potensi
-                        // staleness silang tambahan. resolveCanonicalRootDirSaf
-                        // di FileSorter SUDAH menangani (konvergen otomatis kalau
-                        // sampai terjadi duplikat) -- ini cuma info pencegahan
-                        // supaya user TAHU opsinya, bukan blocking/error.
-                        if (isSafRootDocumentsFolder(safTreeUri)) {
-                            Text(
-                                stringResource(R.string.settings_saf_documents_warning),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.tertiary
+                                if (autoSortEnabled) stringResource(R.string.settings_autosort_desc_on) else stringResource(R.string.settings_autosort_desc_off),
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        // [fix audit P0 #1/#2, 2026-08-12] Sebelumnya akses hilang
-                        // cuma ketahuan diam-diam lewat Log setelah scan gagal --
-                        // sekarang ditampilkan LANGSUNG di kartu ini (dicek reaktif
-                        // di MainViewModel setiap URI berubah, termasuk saat app
-                        // baru dibuka) supaya user tahu SEBELUM scan berikutnya.
-                        if (safAccessLost) {
+                        HorizontalDivider(color = colors.outline, thickness = 1.dp)
+                        SectionHeader(
+                            title = stringResource(R.string.settings_interval_section_title),
+                            description = stringResource(R.string.settings_interval_section_desc),
+                            spacing = 4.dp
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsRepository.ALLOWED_INTERVALS.forEach { minutes ->
+                                FilterChip(
+                                    selected = minutes == currentIntervalMinutes,
+                                    onClick = { onIntervalSelected(minutes) },
+                                    label = {
+                                        Text(
+                                            if (minutes < 60) stringResource(R.string.settings_interval_unit_minutes_fmt, minutes)
+                                            else stringResource(R.string.settings_interval_unit_hours_fmt, minutes / 60)
+                                        )
+                                    },
+                                    colors = chipColors()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsGroup(stringResource(R.string.settings_group_move)) {
+                VaultCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeader(
+                            title = stringResource(R.string.settings_conflict_section_title),
+                            description = stringResource(R.string.settings_conflict_section_desc),
+                            spacing = 4.dp
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val conflictLabels = mapOf(
+                                ConflictStrategy.RENAME to stringResource(R.string.settings_conflict_rename),
+                                ConflictStrategy.SKIP to stringResource(R.string.settings_conflict_skip),
+                                ConflictStrategy.OVERWRITE to stringResource(R.string.settings_conflict_overwrite)
+                            )
+                            conflictLabels.forEach { (strategy, label) ->
+                                FilterChip(
+                                    selected = strategy == currentConflictStrategy,
+                                    onClick = { onConflictStrategySelected(strategy) },
+                                    label = { Text(label) },
+                                    colors = chipColors(dangerAccent = strategy == ConflictStrategy.OVERWRITE)
+                                )
+                            }
+                        }
+                        if (currentConflictStrategy == ConflictStrategy.OVERWRITE) {
                             Text(
-                                stringResource(R.string.settings_saf_access_lost_warning),
+                                stringResource(R.string.settings_conflict_overwrite_warning),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.error
                             )
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    }
+                }
+                VaultCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeader(
+                            title = stringResource(R.string.settings_saf_section_title),
+                            description = stringResource(R.string.settings_saf_section_desc)
+                        )
+                        if (safTreeUri != null) {
+                            Text(
+                                stringResource(R.string.settings_saf_active_folder_fmt, friendlySafFolderLabel(safTreeUri)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.primary
+                            )
+                            // [Baru 2026-08-17 v2, temuan user saat diskusi duplikat
+                            // root] Kalau folder yang dipilih adalah "Documents" ITU
+                            // SENDIRI (bukan subfolder di dalamnya) -- path fisiknya
+                            // SAMA PERSIS dengan "Documents/PromptVault/logs/" yang
+                            // dipakai CrashLogger.kt (lewat MediaStore, subsistem
+                            // BEDA dari SAF). Dua subsistem storage berbeda menulis
+                            // ke folder bernama sama di lokasi sama -> potensi
+                            // staleness silang tambahan. resolveCanonicalRootDirSaf
+                            // di FileSorter SUDAH menangani (konvergen otomatis kalau
+                            // sampai terjadi duplikat) -- ini cuma info pencegahan
+                            // supaya user TAHU opsinya, bukan blocking/error.
+                            if (isSafRootDocumentsFolder(safTreeUri)) {
+                                Text(
+                                    stringResource(R.string.settings_saf_documents_warning),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.tertiary
+                                )
+                            }
+                            // [fix audit P0 #1/#2, 2026-08-12] Sebelumnya akses hilang
+                            // cuma ketahuan diam-diam lewat Log setelah scan gagal --
+                            // sekarang ditampilkan LANGSUNG di kartu ini (dicek reaktif
+                            // di MainViewModel setiap URI berubah, termasuk saat app
+                            // baru dibuka) supaya user tahu SEBELUM scan berikutnya.
+                            if (safAccessLost) {
+                                Text(
+                                    stringResource(R.string.settings_saf_access_lost_warning),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.error
+                                )
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = onPickSafFolder,
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
+                                ) { Text(stringResource(R.string.settings_saf_change_folder)) }
+                                OutlinedButton(
+                                    onClick = onClearSafFolder,
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error)
+                                ) { Text(stringResource(R.string.settings_saf_reset_folder)) }
+                            }
+                        } else {
                             OutlinedButton(
                                 onClick = onPickSafFolder,
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                            ) { Text(stringResource(R.string.settings_saf_change_folder)) }
-                            OutlinedButton(
-                                onClick = onClearSafFolder,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error)
-                            ) { Text(stringResource(R.string.settings_saf_reset_folder)) }
+                            ) { Text(stringResource(R.string.settings_saf_pick_folder)) }
                         }
-                    } else {
-                        OutlinedButton(
-                            onClick = onPickSafFolder,
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                        ) { Text(stringResource(R.string.settings_saf_pick_folder)) }
                     }
                 }
             }
 
-            // [Batch 1.0.74] Pintu masuk ke halaman Shizuku (izin, path direktori tujuan, dumpsys). Dulu kartu ini memuat
-            // toggle + path + tombol izin sekaligus; dipisah supaya mengaktifkan izin tidak mewajibkan path.
-            VaultCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(
-                        title = stringResource(R.string.settings_shizuku_section_title),
-                        description = stringResource(R.string.settings_shizuku_section_desc)
-                    )
-                    OutlinedButton(
-                        onClick = onOpenShizuku,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                    ) { Text(stringResource(R.string.settings_shizuku_open_button)) }
-                }
-            }
-
-            VaultCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(
-                        title = stringResource(R.string.settings_backup_section_title),
-                        description = stringResource(R.string.settings_backup_section_desc)
-                    )
-                    OutlinedButton(
-                        onClick = { exportRulesLauncher.launch(RuleConfigFile.suggestedFileName(System.currentTimeMillis())) },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                    ) {
-                        Text(stringResource(R.string.settings_backup_export_file))
-                    }
-                }
-            }
-
-            VaultCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(
-                        title = stringResource(R.string.settings_import_section_title),
-                        description = stringResource(R.string.settings_import_section_desc)
-                    )
-                    OutlinedButton(
-                        onClick = { importRulesFileLauncher.launch(arrayOf(RuleConfigFile.ANY_MIME_TYPE)) },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                    ) { Text(stringResource(R.string.settings_import_pick_file)) }
-                    OutlinedTextField(
-                        value = importText,
-                        onValueChange = { importText = it },
-                        label = { Text(stringResource(R.string.settings_import_field_label)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Button(
-                        onClick = {
-                            onImportRequested(importText) { outcome ->
-                                importResult = fileImportResultUi(context, outcome)
-                                // Kosongkan field HANYA kalau ada rule yang masuk atau teksnya valid-kosong
-                                // (biar user bisa perbaiki teks yang salah tanpa ngetik ulang dari nol).
-                                if (outcome is RuleConfigFile.ImportFileOutcome.Imported ||
-                                    outcome == RuleConfigFile.ImportFileOutcome.EmptyFile
-                                ) {
-                                    importText = ""
-                                }
-                            }
-                        },
-                        enabled = importText.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
-                    ) { Text(stringResource(R.string.settings_import_button)) }
-                    importResult?.let { result ->
-                        Text(
-                            result.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = when (result) {
-                                is ImportResultUiState.Success -> colors.primary
-                                is ImportResultUiState.Warning -> colors.tertiary
-                                is ImportResultUiState.Error -> colors.error
-                            }
+            SettingsGroup(stringResource(R.string.settings_group_backup)) {
+                VaultCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeader(
+                            title = stringResource(R.string.settings_backup_section_title),
+                            description = stringResource(R.string.settings_backup_section_desc)
                         )
+                        OutlinedButton(
+                            onClick = { exportRulesLauncher.launch(RuleConfigFile.suggestedFileName(System.currentTimeMillis())) },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
+                        ) {
+                            Text(stringResource(R.string.settings_backup_export_file))
+                        }
                     }
                 }
-            }
-
-            // [Fitur baru 2026-08-19, Release Downloader Spec] Kartu updater --
-            // cek rilis terbaru GitHub + download APK streaming + trigger
-            // instal, lihat UpdateRepository.kt utk implementasi lengkap
-            // sesuai spec (Okio sink, timeout 15s/20s, followRedirects, header
-            // Authorization/Accept). Ditaruh PALING BAWAH (bukan urusan
-            // rutin sehari-hari spt interval/konflik di atas).
-            VaultCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = colors.primary)
-                        Text(stringResource(R.string.settings_update_section_title), style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(
-                        stringResource(R.string.settings_update_section_desc),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-
-                    // [Fitur baru 2026-08-20] UI input PAT GitHub -- titik ekstensi
-                    // yang sudah disiapkan sejak v8.5.0 (UpdateRepository.checkLatestRelease/
-                    // downloadApk sudah terima parameter githubToken: String? = null,
-                    // 0 baris diubah di UpdateRepository.kt batch ini). Opsional murni --
-                    // repo publik, rate-limit default 60/jam cukup utk pemakaian normal.
-                    // [Batch 1.0.66] Field token memakai API berbasis TextFieldState: kelas
-                    // VisualTransformation/PasswordVisualTransformation deprecated di Compose 1.13
-                    // (pengganti resmi: OutlinedSecureTextField). `remember(githubToken)` dipertahankan
-                    // agar isi field ter-reset saat token tersimpan berubah, seperti sebelumnya.
-                    val tokenState = remember(githubToken) { TextFieldState(githubToken.orEmpty()) }
-                    val tokenInput = tokenState.text.toString()
-                    var tokenVisible by remember { mutableStateOf(false) }
-                    OutlinedSecureTextField(
-                        state = tokenState,
-                        label = { Text(stringResource(R.string.settings_update_token_label)) },
-                        placeholder = { Text(stringResource(R.string.settings_update_token_placeholder)) },
-                        textObfuscationMode = if (tokenVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        trailingIcon = {
-                            IconButton(onClick = { tokenVisible = !tokenVisible }) {
-                                Icon(Icons.Filled.VpnKey, contentDescription = null, tint = colors.onSurfaceVariant)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        stringResource(R.string.settings_update_token_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                VaultCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeader(
+                            title = stringResource(R.string.settings_import_section_title),
+                            description = stringResource(R.string.settings_import_section_desc)
+                        )
                         OutlinedButton(
-                            onClick = { onGithubTokenChanged(tokenInput) },
-                            enabled = tokenInput.isNotBlank() && tokenInput != githubToken.orEmpty(),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
-                            modifier = Modifier.weight(1f)
-                        ) { Text(stringResource(R.string.action_save)) }
-                        if (!githubToken.isNullOrBlank()) {
-                            OutlinedButton(
-                                onClick = { tokenState.clearText(); onClearGithubToken() },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-                                modifier = Modifier.weight(1f)
-                            ) { Text(stringResource(R.string.action_delete)) }
-                        }
-                    }
-
-                    when (val state = updateCheckState) {
-                        null -> {
-                            OutlinedButton(
-                                onClick = onCheckForUpdate,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(stringResource(R.string.settings_update_check_button)) }
-                        }
-                        is UpdateCheckResult.Checking -> {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                Text(stringResource(R.string.settings_update_checking), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        is UpdateCheckResult.UpToDate -> {
-                            Text(
-                                stringResource(R.string.settings_update_uptodate_fmt, state.currentVersion),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.primary
-                            )
-                            OutlinedButton(onClick = onDismissUpdateCheck, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.settings_update_close))
-                            }
-                        }
-                        is UpdateCheckResult.NoApkAsset -> {
-                            Text(
-                                stringResource(R.string.settings_update_no_apk_fmt, state.latestVersion),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.tertiary
-                            )
-                            OutlinedButton(onClick = onDismissUpdateCheck, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.settings_update_close))
-                            }
-                        }
-                        is UpdateCheckResult.Error -> {
-                            Text(state.message, style = MaterialTheme.typography.bodySmall, color = colors.error)
-                            OutlinedButton(onClick = onCheckForUpdate, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.settings_update_retry))
-                            }
-                        }
-                        is UpdateCheckResult.UpdateAvailable -> {
-                            Text(
-                                stringResource(R.string.settings_update_available_fmt, state.latestVersion, state.currentVersion),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.primary
-                            )
-                            // Instruksi user 2026-08-21: jangan cuma banding
-                            // nomor versi -- tampilkan potongan `body` rilis
-                            // GitHub (`releaseNotes`, sudah ada di model sejak
-                            // awal tapi belum pernah dirender). Dibatasi
-                            // maxLines=4 (release notes markdown mentah bisa
-                            // panjang) + tautan buka rilis lengkap di browser.
-                            if (state.releaseNotes.isNotBlank()) {
-                                Text(
-                                    state.releaseNotes.trim(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant,
-                                    maxLines = 4,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                TextButton(onClick = { uriHandler.openUri(state.releaseUrl) }) {
-                                    Text(stringResource(R.string.settings_update_view_full_notes))
-                                }
-                            }
-                            when (val dl = downloadState) {
-                                is DownloadState.Idle -> {
-                                    Button(
-                                        onClick = { onDownloadUpdate(state.asset) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text(stringResource(R.string.settings_update_download_install)) }
-                                }
-                                is DownloadState.Downloading -> {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        if (dl.percent in 0..100) {
-                                            LinearProgressIndicator(
-                                                progress = { dl.percent / 100f },
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
-                                            Text(stringResource(R.string.settings_update_progress_percent_fmt, dl.percent, dl.bytesRead / 1024), style = MaterialTheme.typography.bodySmall)
-                                        } else {
-                                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                                            Text(stringResource(R.string.settings_update_progress_bytes_fmt, dl.bytesRead / 1024), style = MaterialTheme.typography.bodySmall)
-                                        }
+                            onClick = { importRulesFileLauncher.launch(arrayOf(RuleConfigFile.ANY_MIME_TYPE)) },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
+                        ) { Text(stringResource(R.string.settings_import_pick_file)) }
+                        OutlinedTextField(
+                            value = importText,
+                            onValueChange = { importText = it },
+                            label = { Text(stringResource(R.string.settings_import_field_label)) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                onImportRequested(importText) { outcome ->
+                                    importResult = fileImportResultUi(context, outcome)
+                                    // Kosongkan field HANYA kalau ada rule yang masuk atau teksnya valid-kosong
+                                    // (biar user bisa perbaiki teks yang salah tanpa ngetik ulang dari nol).
+                                    if (outcome is RuleConfigFile.ImportFileOutcome.Imported ||
+                                        outcome == RuleConfigFile.ImportFileOutcome.EmptyFile
+                                    ) {
+                                        importText = ""
                                     }
                                 }
-                                is DownloadState.Completed -> {
-                                    Button(
-                                        onClick = { onInstallUpdate(dl.filePath) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text(stringResource(R.string.settings_update_install_now)) }
+                            },
+                            enabled = importText.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+                        ) { Text(stringResource(R.string.settings_import_button)) }
+                        importResult?.let { result ->
+                            Text(
+                                result.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = when (result) {
+                                    is ImportResultUiState.Success -> colors.primary
+                                    is ImportResultUiState.Warning -> colors.tertiary
+                                    is ImportResultUiState.Error -> colors.error
                                 }
-                                is DownloadState.Failed -> {
-                                    Text(dl.message, style = MaterialTheme.typography.bodySmall, color = colors.error)
-                                    OutlinedButton(
-                                        onClick = { onDownloadUpdate(state.asset) },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text(stringResource(R.string.settings_update_retry_download)) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            SettingsGroup(stringResource(R.string.settings_group_advanced)) {
+                // [Technical debt #4, dieksekusi 2026-08-13] Dulu SCAN_CONCURRENCY hardcode 6 di FileSorter.kt. Configurable di sini,
+                // default tetap 6 (SettingsRepository.DEFAULT_SCAN_CONCURRENCY), jadi user yang tidak membuka kartu ini tidak terdampak.
+                VaultCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeader(
+                            title = stringResource(R.string.settings_concurrency_section_title),
+                            description = stringResource(R.string.settings_concurrency_section_desc),
+                            spacing = 4.dp
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsRepository.ALLOWED_SCAN_CONCURRENCY.forEach { value ->
+                                FilterChip(
+                                    selected = value == currentScanConcurrency,
+                                    onClick = { onScanConcurrencySelected(value) },
+                                    label = {
+                                        Text(
+                                            if (value == SettingsRepository.DEFAULT_SCAN_CONCURRENCY) stringResource(R.string.settings_concurrency_default_fmt, value)
+                                            else stringResource(R.string.settings_concurrency_value_fmt, value)
+                                        )
+                                    },
+                                    colors = chipColors()
+                                )
+                            }
+                        }
+                    }
+                }
+                // [Batch 1.0.74] Pintu masuk ke halaman Shizuku (izin, path direktori tujuan, dumpsys). Dulu kartu ini memuat
+                // toggle + path + tombol izin sekaligus; dipisah supaya mengaktifkan izin tidak mewajibkan path.
+                VaultCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeader(
+                            title = stringResource(R.string.settings_shizuku_section_title),
+                            description = stringResource(R.string.settings_shizuku_section_desc)
+                        )
+                        OutlinedButton(
+                            onClick = onOpenShizuku,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
+                        ) { Text(stringResource(R.string.settings_shizuku_open_button)) }
+                    }
+                }
+            }
+
+            SettingsGroup(stringResource(R.string.settings_group_help)) {
+                GroupedList(
+                    rows = listOf(
+                        { GroupedListRow(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.pandu_title), colors.tertiary, onOpenPanduan) }
+                    )
+                )
+                // [Fitur baru 2026-08-19, Release Downloader Spec] Kartu updater --
+                // cek rilis terbaru GitHub + download APK streaming + trigger
+                // instal, lihat UpdateRepository.kt utk implementasi lengkap
+                // sesuai spec (Okio sink, timeout 15s/20s, followRedirects, header
+                // Authorization/Accept). Ditaruh PALING BAWAH (bukan urusan
+                // rutin sehari-hari spt interval/konflik di atas).
+                VaultCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = colors.primary)
+                            Text(stringResource(R.string.settings_update_section_title), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            stringResource(R.string.settings_update_section_desc),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
+                        // [Fitur baru 2026-08-20] UI input PAT GitHub -- titik ekstensi
+                        // yang sudah disiapkan sejak v8.5.0 (UpdateRepository.checkLatestRelease/
+                        // downloadApk sudah terima parameter githubToken: String? = null,
+                        // 0 baris diubah di UpdateRepository.kt batch ini). Opsional murni --
+                        // repo publik, rate-limit default 60/jam cukup utk pemakaian normal.
+                        // [Batch 1.0.66] Field token memakai API berbasis TextFieldState: kelas
+                        // VisualTransformation/PasswordVisualTransformation deprecated di Compose 1.13
+                        // (pengganti resmi: OutlinedSecureTextField). `remember(githubToken)` dipertahankan
+                        // agar isi field ter-reset saat token tersimpan berubah, seperti sebelumnya.
+                        val tokenState = remember(githubToken) { TextFieldState(githubToken.orEmpty()) }
+                        val tokenInput = tokenState.text.toString()
+                        var tokenVisible by remember { mutableStateOf(false) }
+                        OutlinedSecureTextField(
+                            state = tokenState,
+                            label = { Text(stringResource(R.string.settings_update_token_label)) },
+                            placeholder = { Text(stringResource(R.string.settings_update_token_placeholder)) },
+                            textObfuscationMode = if (tokenVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                IconButton(onClick = { tokenVisible = !tokenVisible }) {
+                                    Icon(Icons.Filled.VpnKey, contentDescription = null, tint = colors.onSurfaceVariant)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            stringResource(R.string.settings_update_token_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { onGithubTokenChanged(tokenInput) },
+                                enabled = tokenInput.isNotBlank() && tokenInput != githubToken.orEmpty(),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
+                                modifier = Modifier.weight(1f)
+                            ) { Text(stringResource(R.string.action_save)) }
+                            if (!githubToken.isNullOrBlank()) {
+                                OutlinedButton(
+                                    onClick = { tokenState.clearText(); onClearGithubToken() },
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(stringResource(R.string.action_delete)) }
+                            }
+                        }
+
+                        when (val state = updateCheckState) {
+                            null -> {
+                                OutlinedButton(
+                                    onClick = onCheckForUpdate,
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(stringResource(R.string.settings_update_check_button)) }
+                            }
+                            is UpdateCheckResult.Checking -> {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Text(stringResource(R.string.settings_update_checking), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            is UpdateCheckResult.UpToDate -> {
+                                Text(
+                                    stringResource(R.string.settings_update_uptodate_fmt, state.currentVersion),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.primary
+                                )
+                                OutlinedButton(onClick = onDismissUpdateCheck, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.settings_update_close))
+                                }
+                            }
+                            is UpdateCheckResult.NoApkAsset -> {
+                                Text(
+                                    stringResource(R.string.settings_update_no_apk_fmt, state.latestVersion),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.tertiary
+                                )
+                                OutlinedButton(onClick = onDismissUpdateCheck, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.settings_update_close))
+                                }
+                            }
+                            is UpdateCheckResult.Error -> {
+                                Text(state.message, style = MaterialTheme.typography.bodySmall, color = colors.error)
+                                OutlinedButton(onClick = onCheckForUpdate, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.settings_update_retry))
+                                }
+                            }
+                            is UpdateCheckResult.UpdateAvailable -> {
+                                Text(
+                                    stringResource(R.string.settings_update_available_fmt, state.latestVersion, state.currentVersion),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.primary
+                                )
+                                // Instruksi user 2026-08-21: jangan cuma banding
+                                // nomor versi -- tampilkan potongan `body` rilis
+                                // GitHub (`releaseNotes`, sudah ada di model sejak
+                                // awal tapi belum pernah dirender). Dibatasi
+                                // maxLines=4 (release notes markdown mentah bisa
+                                // panjang) + tautan buka rilis lengkap di browser.
+                                if (state.releaseNotes.isNotBlank()) {
+                                    Text(
+                                        state.releaseNotes.trim(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    TextButton(onClick = { uriHandler.openUri(state.releaseUrl) }) {
+                                        Text(stringResource(R.string.settings_update_view_full_notes))
+                                    }
+                                }
+                                when (val dl = downloadState) {
+                                    is DownloadState.Idle -> {
+                                        Button(
+                                            onClick = { onDownloadUpdate(state.asset) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(stringResource(R.string.settings_update_download_install)) }
+                                    }
+                                    is DownloadState.Downloading -> {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (dl.percent in 0..100) {
+                                                LinearProgressIndicator(
+                                                    progress = { dl.percent / 100f },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                Text(stringResource(R.string.settings_update_progress_percent_fmt, dl.percent, dl.bytesRead / 1024), style = MaterialTheme.typography.bodySmall)
+                                            } else {
+                                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                                Text(stringResource(R.string.settings_update_progress_bytes_fmt, dl.bytesRead / 1024), style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
+                                    is DownloadState.Completed -> {
+                                        Button(
+                                            onClick = { onInstallUpdate(dl.filePath) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(stringResource(R.string.settings_update_install_now)) }
+                                    }
+                                    is DownloadState.Failed -> {
+                                        Text(dl.message, style = MaterialTheme.typography.bodySmall, color = colors.error)
+                                        OutlinedButton(
+                                            onClick = { onDownloadUpdate(state.asset) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(stringResource(R.string.settings_update_retry_download)) }
+                                    }
                                 }
                             }
                         }
@@ -629,6 +637,18 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * [Batch 1.0.81] Satu kelompok Pengaturan: [SectionLabel] di atas, lalu kartu-kartunya. Jarak 4dp + padding vertikal 4dp
+ * bawaan `VaultCard` = jarak tampak 8dp label -> kartu dan 12dp antar-kartu; jarak antar-kelompok 16dp + 4dp + 4dp = 24dp.
+ */
+@Composable
+private fun SettingsGroup(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SectionLabel(label)
+        content()
     }
 }
 

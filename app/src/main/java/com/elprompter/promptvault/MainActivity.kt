@@ -222,9 +222,6 @@ private const val NAV_POP_MS = 260
 /** Layar tujuan menunggu di -1/4 lebar layar lalu bergeser ke posisi akhir (paralaks ala iOS). */
 private const val NAV_POP_PARALLAX_DIVISOR = 4
 
-/** Nilai `BackEventCompat.EDGE_RIGHT` (sapuan back dari tepi kanan); `EDGE_LEFT` = 0. */
-private const val NAV_SWIPE_EDGE_RIGHT = 1
-
 @Composable
 private fun PromptVaultRoot(
     viewModel: MainViewModel,
@@ -355,21 +352,21 @@ private fun PromptVaultRoot(
         // transparan (latar digambar sekali di root): geseran biasa menumpuk isi dua layar. Penumpukan kini
         // dicegah di [PopSheet] (layar yang keluar karena back diberi latar sendiri). Gestur memakai LinearEasing
         // (posisi layar = progres sapuan), tombol back memakai FastOutSlowIn. Navigasi MAJU tidak diubah.
-        // Perilaku di HP NOT VERIFIED (sandbox tanpa device).
+        // [Batch 1.0.81] Arah back SELALU ke kanan (layar keluar ke kanan, layar tujuan masuk dari kiri), sama untuk tombol
+        // back, sapuan dari tepi kiri, DAN sapuan dari tepi kanan. Sebelumnya predictive back membalik arah menurut sisi
+        // sapuan (tepi kanan -> layar keluar ke kiri), jadi gestur kiri dan kanan saling berlawanan. Parameter sisi sapuan
+        // (`swipeEdge`) sengaja diabaikan; DILARANG dipakai lagi untuk membalik arah tanpa permintaan eksplisit user.
         popEnterTransition = {
             slideInHorizontally(tween(NAV_POP_MS, easing = FastOutSlowInEasing)) { -it / NAV_POP_PARALLAX_DIVISOR }
         },
         popExitTransition = {
             slideOutHorizontally(tween(NAV_POP_MS, easing = FastOutSlowInEasing)) { it }
         },
-        predictivePopEnterTransition = { swipeEdge ->
-            // Arah mengikuti sisi sapuan: dari tepi kanan layar keluar ke kiri, selain itu ke kanan.
-            val direction = if (swipeEdge == NAV_SWIPE_EDGE_RIGHT) -1 else 1
-            slideInHorizontally(tween(NAV_POP_MS, easing = LinearEasing)) { -it / NAV_POP_PARALLAX_DIVISOR * direction }
+        predictivePopEnterTransition = { _ ->
+            slideInHorizontally(tween(NAV_POP_MS, easing = LinearEasing)) { -it / NAV_POP_PARALLAX_DIVISOR }
         },
-        predictivePopExitTransition = { swipeEdge ->
-            val direction = if (swipeEdge == NAV_SWIPE_EDGE_RIGHT) -1 else 1
-            slideOutHorizontally(tween(NAV_POP_MS, easing = LinearEasing)) { it * direction }
+        predictivePopExitTransition = { _ ->
+            slideOutHorizontally(tween(NAV_POP_MS, easing = LinearEasing)) { it }
         }
     ) {
         vaultComposable(navController, Routes.HOME) {
@@ -591,9 +588,13 @@ private fun NavGraphBuilder.vaultComposable(
 /**
  * Layar yang sedang KELUAR karena back (gestur atau tombol) menggambar latar temanya sendiri di bawah isinya, jadi
  * opak saat bergeser: isi layar tujuan di baliknya tidak tembus (tidak ada teks dobel). Hanya untuk Cosmic Orange dan
- * Midnight Forest (latar `colorScheme.background` transparan); tema lain sudah opak lewat `Scaffold`. Navigasi maju
- * tidak terkena: layar yang keluar karena maju masih ada di back stack dan bukan yang teratas. Latar disalin
+ * Midnight Forest (latar `colorScheme.background` transparan); tema lain sudah opak lewat `Scaffold`. Latar disalin
  * hanya selama layar keluar (satu layer offscreen tambahan, dirender sekali), bukan di tiap layar.
+ *
+ * [Batch 1.0.81] Pembeda maju vs back memakai `NavController.previousBackStackEntry` (API publik), bukan
+ * `currentBackStack.value` (API terbatas `RestrictedApi` + `StateFlowValueCalledInComposition`, 2 error lint run 84).
+ * Layar yang keluar karena navigasi MAJU selalu persis entri sebelum yang teratas, jadi bukan "keluar karena back".
+ * Layar yang keluar karena back bukan entri itu: saat gestur masih berjalan ia teratas, setelah pop ia sudah tidak ada.
  */
 @Composable
 private fun PopSheet(
@@ -603,9 +604,7 @@ private fun PopSheet(
     content: @Composable () -> Unit
 ) {
     val leaving = animatedScope.transition.targetState == EnterExitState.PostExit
-    val leavingByBack = leaving && navController.currentBackStack.value.let { stack ->
-        stack.lastOrNull() == entry || stack.none { it == entry }
-    }
+    val leavingByBack = leaving && entry != navController.previousBackStackEntry
     val themeStyle = LocalThemeStyle.current
     Box(modifier = Modifier.fillMaxSize()) {
         if (leavingByBack) {

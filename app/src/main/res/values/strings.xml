@@ -112,7 +112,6 @@
     <string name="settings_restore_message">Folder \"%1$s\" ini sudah pernah dipakai Sortify sebelumnya (backup tersimpan %2$s): %3$d rule, %4$d log aktivitas, %5$d riwayat pemindahan. Root folder ini TIDAK akan dibuat ulang/duplikat — kalau kamu baru saja install ulang app, pulihkan konfigurasi lamanya di sini.</string>
     <string name="settings_restore_confirm">Pulihkan Konfigurasi Lama</string>
     <string name="settings_restore_dismiss">Mulai Kosong Saja</string>
-    <string name="settings_open_guide">Buka Panduan Penggunaan</string>
     <!-- [Fix Auto-Sort ON/OFF, 2026-08-21] Master switch scheduler background. -->
     <string name="settings_autosort_title">Auto-Sort</string>
     <string name="settings_autosort_desc_on">Otomatis memindai Downloads di latar belakang dan menjalankan Rule aktif sesuai interval.</string>
@@ -128,7 +127,12 @@
     <string name="settings_conflict_skip">Lewati</string>
     <string name="settings_conflict_overwrite">Timpa</string>
     <string name="settings_conflict_overwrite_warning">Perhatian: file lama di tujuan akan tertimpa permanen dan tidak bisa di-undo.</string>
-    <string name="settings_concurrency_section_title">Kecepatan Scan (Lanjutan)</string>
+    <string name="settings_group_automation">Otomatisasi</string>
+    <string name="settings_group_move">Pemindahan File</string>
+    <string name="settings_group_backup">Cadangan &amp; Pemulihan</string>
+    <string name="settings_group_advanced">Lanjutan</string>
+    <string name="settings_group_help">Bantuan &amp; Pembaruan</string>
+    <string name="settings_concurrency_section_title">Kecepatan Scan</string>
     <string name="settings_concurrency_section_desc">Jumlah file yang diproses BERSAMAAN saat scan. Lebih tinggi = scan lebih cepat di Downloads berisi banyak file, tapi lebih berat di HP kelas bawah. 6 adalah nilai default yang aman untuk kebanyakan HP.</string>
     <string name="settings_concurrency_default_fmt">%1$d (default)</string>
     <string name="settings_concurrency_value_fmt">%1$d</string>
@@ -140,7 +144,7 @@
     <string name="settings_saf_change_folder">Ganti Folder</string>
     <string name="settings_saf_reset_folder">Kembali ke Downloads</string>
     <string name="settings_saf_pick_folder">Pilih Folder</string>
-    <string name="settings_shizuku_section_title">Shizuku (Lanjutan)</string>
+    <string name="settings_shizuku_section_title">Shizuku</string>
     <string name="settings_shizuku_section_desc">Izin Shizuku dan path direktori tujuan lewat Shizuku dipisah ke halaman Shizuku sendiri. Tidak ada yang berubah pada cara sortir sampai kamu mengaktifkannya di sana.</string>
     <string name="settings_shizuku_open_button">Buka Halaman Shizuku</string>
     <string name="settings_shizuku_status_binding">Menyambungkan…</string>
@@ -263,15 +267,13 @@
     <string name="pandu_footer">Panduan ini bisa dibuka lagi kapan saja lewat menu Home atau kartu di Pengaturan. Konten mengikuti versi app yang sedang kamu pakai.</string>
     <string name="home_subtitle">Rapikan otomatis file di Downloads kamu sesuai rule.</string>
     <string name="home_stat_rule_active">Rule aktif</string>
-    <string name="home_stat_autoscan">Auto-scan</string>
-    <string name="home_stat_autoscan_interval_fmt">tiap %1$d menit</string>
+    <string name="home_stat_autoscan_interval_fmt">Auto-Sort aktif · tiap %1$d menit</string>
     <!-- [Fix Auto-Sort ON/OFF, 2026-08-21] -->
-    <string name="home_stat_autoscan_off">OFF</string>
+    <string name="home_stat_autoscan_off">Auto-Sort nonaktif</string>
 
     <!-- [Roadmap Fase 1.4, 2026-08-21] Statistik ringkas Home. -->
-    <string name="home_stat_sorted_week_label">Tersortir minggu ini</string>
-    <string name="home_stat_sorted_month_label">Tersortir bulan ini</string>
-    <string name="home_stat_sorted_value_fmt">%1$d file</string>
+    <string name="home_stat_sorted_week_label">File minggu ini</string>
+    <string name="home_stat_sorted_month_label">File bulan ini</string>
     <string name="home_skipped_files_button"> Lihat detail file yang dilewati</string>
     <string name="home_scan_now_button">Scan Sekarang</string>
     <string name="home_menu_riwayat">Riwayat Aktivitas &amp; Undo</string>

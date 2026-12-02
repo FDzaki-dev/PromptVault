@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX + UI] Back selalu ke kanan, fix lint run 84, hierarki UI -- Batch 1.0.81 (2026-12-03)
+
+Laporan user: gestur back saling lawan arah (kenapa tidak geser ke kanan semua), dan minta hierarki UI dirombak agar profesional dan ramah pengguna. Laporan CI run 84 membawa 2 error lint dari Batch 1.0.80.
+
+- Akar arah back (`MainActivity.kt`): `predictivePopEnter/ExitTransition` membalik arah menurut `swipeEdge` (sapuan dari tepi kanan = layar keluar ke kiri, tepi kiri = ke kanan). Kini `swipeEdge` diabaikan: tombol back, sapuan tepi kiri, dan sapuan tepi kanan SAMA-SAMA menggeser layar keluar ke kanan, layar tujuan masuk paralaks dari kiri. Konstanta `NAV_SWIPE_EDGE_RIGHT` dihapus.
+- Fix lint run 84 (`MainActivity.kt`, `PopSheet`): `navController.currentBackStack.value` (RestrictedApi + StateFlowValueCalledInComposition) diganti `entry != navController.previousBackStackEntry`. `previousBackStackEntry` publik (diverifikasi dari sumber androidx-main). Semantik tetap: layar yang keluar karena maju selalu persis entri sebelum teratas; keluar karena back = teratas (gestur berjalan) atau sudah tidak ada di back stack (setelah pop).
+- `VaultTopBar.kt`: judul layar dalam memakai `titleLarge` huruf biasa, satu baris + elipsis (dulu `titleMedium` HURUF KAPITAL).
+- `SectionHeader.kt`: `SectionLabel` BARU (label kelompok aksen `primary`, `heading()` untuk TalkBack).
+- `HomeScreen.kt`: hierarki 3 tingkat. Kartu ringkasan = 3 angka besar sejajar (rule aktif, file minggu ini, file bulan ini) + 1 baris status Auto-Sort (ikon aksen saat aktif, netral saat nonaktif; menggantikan 4 baris ikon+label+nilai dengan ikon History ganda); CTA "Scan Sekarang" kini berikon; menu dipecah 2 kartu: fitur utama (Rule, Riwayat & Undo, Statistik) berwarna, sistem/bantuan (Pengaturan, Panduan, Diagnostik) netral. Diagnostik tidak lagi merah (merah dicadangkan untuk bahaya/galat). Anggaran tinggi PERKIRAAN ~10dp lebih pendek dari 1.0.79 (belum diukur di HP).
+- `SettingsScreen.kt`: 5 kelompok berlabel (Otomatisasi, Pemindahan File, Cadangan & Pemulihan, Lanjutan, Bantuan & Pembaruan), tiap kontrol lepas dibungkus kartu; Panduan pindah dari tombol paling atas menjadi baris di kelompok Bantuan. Semua kontrol dan callback tidak berubah. Helper privat `SettingsGroup`.
+- `strings.xml`: +5 label kelompok; judul "Kecepatan Scan" dan "Shizuku" tanpa "(Lanjutan)"; teks status Beranda ("Auto-Sort aktif · tiap N menit" / "Auto-Sort nonaktif"); label angka "File minggu ini/bulan ini"; kunci tak terpakai dihapus (`settings_open_guide`, `home_stat_autoscan`, `home_stat_sorted_value_fmt`) agar lint `UnusedResources` tidak bertambah.
+- Verifikasi: kotlinc 2.2.21 parse 5 berkas = 0 error sintaks; `scripts/preflight_check.sh` hijau. Gradle, lint, tes, dan tampilan di HP NOT VERIFIED.
+
 ## [FIX UI] Gestur back geser ala iOS, bukan fade -- Batch 1.0.80 (2026-12-02)
 
 Laporan user: transisi sudah bagus ala iOS, tetapi gestur back malah fade yang aneh.

@@ -2,10 +2,13 @@ package com.elprompter.promptvault.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -45,4 +48,22 @@ fun SectionHeader(
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(description, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/**
+ * [Batch 1.0.81] Label kelompok (level 2 hierarki layar, di atas kartu): teks aksen `primary` kecil yang menamai
+ * sekelompok kartu terkait, mis. "Otomatisasi" di Pengaturan. Berdiri di atas latar layar (bukan di dalam kartu), jadi
+ * warna `primary` (kontras tinggi di semua tema gelap) dipakai, bukan teks sekunder. Ditandai `heading()` supaya TalkBack
+ * bisa melompat antar kelompok. Beda dengan [SectionHeader]: itu judul + deskripsi DI DALAM satu kartu.
+ */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .padding(horizontal = 4.dp)
+            .semantics { heading() }
+    )
 }

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.automirrored.filled.Rule
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +48,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.ThemeStyleOption
@@ -154,6 +156,12 @@ fun HomeScreen(
         // 4dp di sekeliling tiap `VaultCard` (2 kartu di sini = +16dp) sementara jarak antar-elemen tetap 16dp, sehingga total tinggi
         // melewati layar ~8dp. Kini jarak antar-elemen 12dp + padding kartu 4dp = jarak tampak antar-kartu TETAP 16dp (sama dgn sebelum 1.0.70);
         // celah judul -> subjudul -> tab menyempit 16 -> 12dp, dan padding bawah 16 -> 12dp (+4dp padding kartu terakhir = 16dp tampak).
+        //
+        // [Batch 1.0.81] Hierarki Beranda 3 tingkat: (1) ringkasan = 3 angka besar (rule aktif, file minggu ini, file bulan ini) + 1 baris status
+        // Auto-Sort, lalu CTA "Scan Sekarang"; (2) menu fitur utama (Rule, Riwayat & Undo, Statistik) berwarna aksen; (3) menu sistem/bantuan
+        // (Pengaturan, Panduan, Diagnostik) dalam kartu terpisah dan berwarna netral. Anggaran tinggi (PERKIRAAN dari struktur, belum diukur di HP):
+        // kartu ringkasan 142 -> 112dp (4 baris teks jadi 1 baris angka + 1 baris status), kartu menu kedua +20dp (8dp padding kartu + 12dp jarak),
+        // jadi total sekitar 10dp LEBIH PENDEK dari Batch 1.0.79. Jangan menambah baris/label di Beranda tanpa menghitung ulang.
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -188,11 +196,18 @@ fun HomeScreen(
             // kt`), jadi pemanggilan `TactileSurface` langsung khusus di
             // sini (batch sebelumnya) sudah tidak perlu lagi.
             VaultCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ManifestRow(icon = Icons.AutoMirrored.Filled.Rule, tint = colors.primary, label = stringResource(R.string.home_stat_rule_active), value = "$ruleCount")
-                    ManifestRow(icon = Icons.Filled.Schedule, tint = colors.tertiary, label = stringResource(R.string.home_stat_autoscan), value = if (autoSortEnabled) stringResource(R.string.home_stat_autoscan_interval_fmt, intervalMinutes) else stringResource(R.string.home_stat_autoscan_off))
-                    ManifestRow(icon = Icons.Filled.History, tint = colors.tertiary, label = stringResource(R.string.home_stat_sorted_week_label), value = stringResource(R.string.home_stat_sorted_value_fmt, homeStats.thisWeek))
-                    ManifestRow(icon = Icons.Filled.History, tint = colors.tertiary, label = stringResource(R.string.home_stat_sorted_month_label), value = stringResource(R.string.home_stat_sorted_value_fmt, homeStats.thisMonth))
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // [Batch 1.0.81] Level 1: tiga angka besar sejajar (mudah dipindai) menggantikan 4 baris ikon + label + nilai.
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricCell(value = "$ruleCount", label = stringResource(R.string.home_stat_rule_active), modifier = Modifier.weight(1f))
+                        MetricCell(value = "${homeStats.thisWeek}", label = stringResource(R.string.home_stat_sorted_week_label), modifier = Modifier.weight(1f))
+                        MetricCell(value = "${homeStats.thisMonth}", label = stringResource(R.string.home_stat_sorted_month_label), modifier = Modifier.weight(1f))
+                    }
+                    // Status Auto-Sort: aksen primary saat aktif, netral saat nonaktif (dulu hanya tulisan "OFF").
+                    StatusRow(
+                        active = autoSortEnabled,
+                        text = if (autoSortEnabled) stringResource(R.string.home_stat_autoscan_interval_fmt, intervalMinutes) else stringResource(R.string.home_stat_autoscan_off)
+                    )
                     if (lastScanSummary != null) {
                         Text(lastScanSummary, style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
                     }
@@ -253,26 +268,33 @@ fun HomeScreen(
                     if (isScanning) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ctaContentColor)
                     } else {
-                        Text(stringResource(R.string.home_scan_now_button), color = ctaContentColor, style = MaterialTheme.typography.titleMedium)
+                        // [Batch 1.0.81] Ikon + label (tinggi baris tetap 24dp = lineHeight titleMedium): aksi utama lebih jelas sebagai tombol.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = ctaContentColor, modifier = Modifier.size(20.dp))
+                            Text(stringResource(R.string.home_scan_now_button), color = ctaContentColor, style = MaterialTheme.typography.titleMedium)
+                        }
                     }
                 }
             }
 
             val extraColors = VaultTheme.extraColors
+            // [Batch 1.0.81] Level 2: fitur utama (aksen berwarna). Tint tetap dalam sistem 4 aksen
+            // (primary/tertiary/error/slate, lihat Color.kt & EmptyState.kt); aksen ke-5 DILARANG.
             GroupedList(
                 rows = listOf(
                     { GroupedListRow(Icons.AutoMirrored.Filled.Rule, stringResource(R.string.rule_list_title), colors.primary, onOpenRules) },
-                    // [Fitur baru, batch "Panduan User Baru" 2026-08-17] Tint
-                    // pakai colors.tertiary (Amber) -- SENGAJA reuse aksen yang
-                    // sama dgn "Riwayat Aktivitas" di bawah, BUKAN aksen ke-5
-                    // baru. Sistem warna app dibatasi 4 aksen (primary/
-                    // tertiary/error/slate, lihat Color.kt & EmptyState.kt),
-                    // menambah aksen ke-5 melanggar standar itu.
-                    { GroupedListRow(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.pandu_title), colors.tertiary, onOpenPanduan) },
                     { GroupedListRow(Icons.Filled.History, stringResource(R.string.home_menu_riwayat), colors.tertiary, onOpenLog) },
-                    { GroupedListRow(Icons.Filled.BarChart, stringResource(R.string.home_menu_statistik), colors.primary, onOpenStatistics) },
+                    { GroupedListRow(Icons.Filled.BarChart, stringResource(R.string.home_menu_statistik), colors.primary, onOpenStatistics) }
+                )
+            )
+            // [Batch 1.0.81] Level 3: sistem dan bantuan, kartu terpisah dan netral (slate) supaya tidak bersaing dengan fitur utama.
+            // Diagnostik dulu memakai `colors.error` (merah): merah dicadangkan untuk bahaya/galat, bukan alat bantu. Panduan tetap
+            // tertiary (Amber, reuse aksen "Riwayat") supaya pengguna baru mudah menemukannya.
+            GroupedList(
+                rows = listOf(
                     { GroupedListRow(Icons.Filled.Settings, stringResource(R.string.settings_title), extraColors.slate, onOpenSettings) },
-                    { GroupedListRow(Icons.Filled.BugReport, stringResource(R.string.diag_title), colors.error, onOpenDiagnostics) }
+                    { GroupedListRow(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.pandu_title), colors.tertiary, onOpenPanduan) },
+                    { GroupedListRow(Icons.Filled.BugReport, stringResource(R.string.diag_title), extraColors.slate, onOpenDiagnostics) }
                 )
             )
             }
@@ -281,25 +303,33 @@ fun HomeScreen(
     }
 }
 
+/**
+ * [Batch 1.0.81] Satu angka ringkasan: nilai besar (`headlineSmall`) di atas label kecil (`labelMedium`, maks 2 baris supaya aman di
+ * layar sempit/font besar). Digabung jadi satu elemen TalkBack ("12, Rule aktif"). [modifier] dipasang di elemen root.
+ */
 @Composable
-private fun ManifestRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, label: String, value: String) {
-    // UI-16 fix: alignment label/value sebelumnya mengandalkan spasi literal
-    // di dalam string ("  $label   $value") -- rawan tidak konsisten lintas
-    // font/locale/rendering. Sekarang pakai Row + Spacer eksplisit berbasis
-    // layout, bukan whitespace.
+private fun MetricCell(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+    }
+}
+
+/**
+ * [Batch 1.0.81] Baris status Auto-Sort: ikon jam berwarna `primary` saat aktif, `onSurfaceVariant` (netral) saat nonaktif.
+ * Alignment memakai Row + Spacer berbasis layout, bukan spasi literal (UI-16).
+ */
+@Composable
+private fun StatusRow(active: Boolean, text: String) {
+    val colors = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+        Icon(
+            Icons.Filled.Schedule,
+            contentDescription = null,
+            tint = if (active) colors.primary else colors.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
         androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }
 }
