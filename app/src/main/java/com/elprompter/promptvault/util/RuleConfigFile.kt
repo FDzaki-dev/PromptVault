@@ -3,6 +3,7 @@ package com.elprompter.promptvault.util
 import android.content.ContentResolver
 import android.net.Uri
 import com.elprompter.promptvault.data.Rule
+import com.elprompter.promptvault.data.SettingsSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -67,7 +68,9 @@ object RuleConfigFile {
         val exportedAtEpochMillis: Long,
         val appVersionName: String,
         val ruleCount: Int,
-        val rules: List<Rule>
+        val rules: List<Rule>,
+        /** [Batch 1.0.75] Seluruh pengaturan (lihat [SettingsSnapshot]); `null` pada file lama. Skema tetap 1 (aditif). */
+        val settings: SettingsSnapshot? = null
     )
 
     sealed class ParseResult {
@@ -99,12 +102,43 @@ object RuleConfigFile {
         data object Failed : ImportFileOutcome()
     }
 
-    fun buildEnvelope(rules: List<Rule>, appVersionName: String, nowMillis: Long): Envelope = Envelope(
+    fun buildEnvelope(
+        rules: List<Rule>,
+        appVersionName: String,
+        nowMillis: Long,
+        settings: SettingsSnapshot? = null
+    ): Envelope = Envelope(
         exportedAtEpochMillis = nowMillis,
         appVersionName = appVersionName,
         ruleCount = rules.size,
-        rules = rules
+        rules = rules,
+        settings = settings
     )
+
+    /**
+     * [Batch 1.0.75] Ambil pengaturan dari kunci `settings` amplop. `null` bila kunci tidak ada (file lama / array
+     * polos) atau tidak terbaca; pengaturan yang tidak dikenal diabaikan (`ignoreUnknownKeys`).
+     */
+    fun parseSettingsElement(root: JsonElement): SettingsSnapshot? {
+        val element = (root as? JsonObject)?.get("settings") as? JsonObject ?: return null
+        return runCatching { json.decodeFromJsonElement(SettingsSnapshot.serializer(), element) }.getOrNull()
+    }
+
+    /** Versi teks dari [parseSettingsElement] (impor tempel). Teks bukan JSON valid = `null`. */
+    fun parseSettingsText(text: String): SettingsSnapshot? =
+        runCatching { json.parseToJsonElement(text) }.getOrNull()?.let { parseSettingsElement(it) }
+
+    /** Baca pengaturan dari file di [uri] (batas [MAX_FILE_BYTES]); gagal baca / bukan JSON valid / tanpa kunci = `null`. */
+    @OptIn(ExperimentalSerializationApi::class)
+    suspend fun readSettingsFromUri(resolver: ContentResolver, uri: Uri): SettingsSnapshot? = withContext(Dispatchers.IO) {
+        val root = runCatching {
+            val input = resolver.openInputStream(uri) ?: return@runCatching null
+            BufferedInputStream(LimitedInputStream(input, MAX_FILE_BYTES)).use { buffered ->
+                json.decodeFromStream(JsonElement.serializer(), buffered)
+            }
+        }.getOrNull()
+        root?.let { parseSettingsElement(it) }
+    }
 
     /** Nama file saran untuk dialog simpan, mis. `sortify_rules_20261129_0712.json`. */
     fun suggestedFileName(nowMillis: Long): String =

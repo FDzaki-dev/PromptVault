@@ -5,6 +5,8 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import com.elprompter.promptvault.data.SettingsSnapshot
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -182,5 +184,42 @@ class RuleConfigFileTest {
         val parsed = RuleConfigFile.parseElement(envelope, lenient = true)
         assertTrue(parsed is RuleConfigFile.ParseResult.Success)
         assertEquals(2, (parsed as RuleConfigFile.ParseResult.Success).rules.size)
+    }
+
+    // [Batch 1.0.75] Seluruh pengaturan ikut di file ekspor (kunci `settings`).
+    private val sampleSettings = SettingsSnapshot(
+        intervalMinutes = 30,
+        conflictStrategy = "RENAME",
+        scanConcurrency = 8,
+        themeStyle = "MATERIAL3",
+        autoSortEnabled = false,
+        useShizuku = true,
+        shizukuDestPath = "/storage/emulated/0/Tujuan"
+    )
+
+    @Test
+    fun `settings survive envelope roundtrip and rules still parse`() {
+        val text = encoder.encodeToString(
+            RuleConfigFile.Envelope.serializer(),
+            RuleConfigFile.buildEnvelope(sampleRules, "1.0.75", 5L, sampleSettings)
+        )
+        assertEquals(sampleSettings, RuleConfigFile.parseSettingsText(text))
+        val parsed = RuleConfigFile.parseText(text)
+        assertTrue(parsed is RuleConfigFile.ParseResult.Success)
+        assertEquals(sampleRules, (parsed as RuleConfigFile.ParseResult.Success).rules)
+    }
+
+    @Test
+    fun `file without settings key or legacy array gives null settings`() {
+        assertNull(RuleConfigFile.parseSettingsText(encode(sampleRules)))
+        val legacy = Json { prettyPrint = true }.encodeToString(ListSerializer(Rule.serializer()), sampleRules)
+        assertNull(RuleConfigFile.parseSettingsText(legacy))
+        assertNull(RuleConfigFile.parseSettingsText("bukan json"))
+    }
+
+    @Test
+    fun `unknown settings keys are ignored and known ones are kept`() {
+        val text = "{\"format\":\"sortify-rules\",\"schemaVersion\":1,\"rules\":[],\"settings\":{\"themeStyle\":\"COSMIC_ORANGE\",\"kunciMasaDepan\":1}}"
+        assertEquals(SettingsSnapshot(themeStyle = "COSMIC_ORANGE"), RuleConfigFile.parseSettingsText(text))
     }
 }

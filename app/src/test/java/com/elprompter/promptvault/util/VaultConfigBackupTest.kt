@@ -3,6 +3,7 @@ package com.elprompter.promptvault.util
 import com.elprompter.promptvault.data.ActivityLogEntry
 import com.elprompter.promptvault.data.LogLevel
 import com.elprompter.promptvault.data.MoveHistoryEntry
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -72,5 +73,32 @@ class VaultConfigBackupTest {
         assertEquals(200, built.activityLog.size)
         // Terbaru (timestamp tertinggi) yang dipertahankan, bukan yang tertua.
         assertEquals(250L, built.activityLog.first().timestampMillis)
+    }
+
+    // [Batch 1.0.75] Tema + Auto-Sort ikut cadangan vault; cadangan lama (tanpa dua field itu) tetap terbaca.
+    @Test
+    fun `buildPayload carries theme and auto sort`() {
+        val withNew = VaultConfigBackup.buildPayload(
+            appVersionName = "1.0.75",
+            rulesJson = "[]",
+            intervalMinutes = 30,
+            conflictStrategy = "RENAME",
+            scanConcurrency = 6,
+            log = emptyList(),
+            history = emptyList(),
+            themeStyle = "MIDNIGHT_FOREST",
+            autoSortEnabled = false
+        )
+        assertEquals("MIDNIGHT_FOREST", withNew.settings.themeStyle)
+        assertEquals(false, withNew.settings.autoSortEnabled)
+    }
+
+    @Test
+    fun `old backup settings without theme and auto sort decode with null`() {
+        val old = "{\"intervalMinutes\":15,\"conflictStrategy\":\"RENAME\",\"scanConcurrency\":6}"
+        val decoded = Json { ignoreUnknownKeys = true }.decodeFromString(VaultConfigBackup.Settings.serializer(), old)
+        assertEquals(15, decoded.intervalMinutes)
+        assertEquals(null, decoded.themeStyle)
+        assertEquals(null, decoded.autoSortEnabled)
     }
 }

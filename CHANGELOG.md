@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FITUR] Cadangan JSON memuat SELURUH pengaturan (tema, Auto-Sort, Shizuku, interval, konflik, konkurensi) -- Batch 1.0.75 (2026-12-02)
+
+Laporan user: setelah data aplikasi hilang, pengaturan kembali default (tujuan jatuh ke Download/PromptVault) dan backup JSON hanya memulihkan rule. Hasil pemeriksaan sumber (bukan asumsi): ekspor manual (`RuleConfigFile.Envelope`) hanya rule; cadangan vault SAF (`.promptvault_config_backup.json`) rule + 200 log + 200 riwayat + 3 pengaturan; `BackupManager` rule/log/riwayat; tema, Auto-Sort, toggle + path Shizuku tidak tercadang di mana pun. Penyebab reset itu sendiri belum terbukti (R8 tidak mengubah kunci DataStore; reset khas = data aplikasi terhapus).
+
+- `data/SettingsRepository.kt`: `SettingsSnapshot` (7 field, semua nullable) + `snapshot()` + `applySnapshot()` lewat setter bervalidasi yang sudah ada; nilai tidak valid (opsi tema/strategi yang sudah dihapus, angka di luar daftar) dilewati; path Shizuku ditulis sebelum toggle.
+- `util/RuleConfigFile.kt`: `Envelope.settings` opsional (skema tetap 1, aditif); `parseSettingsText/Element`, `readSettingsFromUri`. File lama tanpa `settings` tidak mengubah pengaturan.
+- `util/VaultConfigBackup.kt` + `util/FileSorter.kt`: cadangan vault SAF memuat juga `themeStyle` dan `autoSortEnabled` (nullable, cadangan lama tetap terbaca). Shizuku tidak ikut di jalur SAF (mode eksklusif).
+- `ui/MainViewModel.kt`: ekspor menyertakan `snapshot()`; impor file/tempel menerapkan pengaturan, menyelaraskan WorkManager (`WorkScheduler.syncFromSavedSettings`), dan mencatat 1 baris INFO di Log Aktivitas; restore vault SAF juga menyelaraskan scheduler.
+- SENGAJA tidak dicadangkan: token GitHub (rahasia), URI folder SAF (izin dicabut Android saat uninstall), ringkasan widget + cache SAF, penanda onboarding/izin notifikasi.
+- Tes +5 (`RuleConfigFileTest` 3, `VaultConfigBackupTest` 2); harapan 222.
+
+NOT VERIFIED (hanya CI/HP): kompilasi, 222 tes, perilaku impor di HP, mode Shizuku setelah restore (izin Shizuku harus diberikan ulang). Rollback: 5 berkas kode ke Batch 1.0.74; file ekspor baru tetap terbaca versi lama (kunci `settings` diabaikan).
+
 ## [FITUR+FIX] Halaman Shizuku terpisah (izin, path direktori, dumpsys); Mode Shizuku tanpa path = sortir langsung -- Batch 1.0.74 (2026-12-02)
 
 Laporan user (uji HP setelah R8 Batch 1.0.73): sortir yang dulu langsung kini minta path folder penyimpanan manual karena izin Shizuku aktif; minta halaman Shizuku khusus path direktori dan perizinan dumpsys. Laporan CI run 77 (commit 1e530b5 = Batch 1.0.73, sisi debug): hijau (tes 217, ArchUnit 8/0, SpotBugs 0, detekt 0, lint 0 error / 2 warning).

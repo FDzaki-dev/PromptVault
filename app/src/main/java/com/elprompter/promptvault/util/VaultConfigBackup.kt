@@ -62,11 +62,18 @@ object VaultConfigBackup {
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
+    /**
+     * [Batch 1.0.75] `themeStyle` dan `autoSortEnabled` ditambahkan (nullable: file cadangan lama tidak
+     * memuatnya = tidak disentuh saat restore). Pengaturan Shizuku SENGAJA tidak ada di sini (mode SAF dan
+     * Shizuku saling eksklusif); cadangan lengkap semua mode = ekspor manual ([RuleConfigFile]).
+     */
     @Serializable
     data class Settings(
         val intervalMinutes: Int,
         val conflictStrategy: String,
-        val scanConcurrency: Int
+        val scanConcurrency: Int,
+        val themeStyle: String? = null,
+        val autoSortEnabled: Boolean? = null
     )
 
     @Serializable
@@ -87,12 +94,14 @@ object VaultConfigBackup {
         conflictStrategy: String,
         scanConcurrency: Int,
         log: List<ActivityLogEntry>,
-        history: List<MoveHistoryEntry>
+        history: List<MoveHistoryEntry>,
+        themeStyle: String? = null,
+        autoSortEnabled: Boolean? = null
     ): Payload = Payload(
         savedAtEpochMillis = System.currentTimeMillis(),
         appVersionName = appVersionName,
         rulesJson = rulesJson,
-        settings = Settings(intervalMinutes, conflictStrategy, scanConcurrency),
+        settings = Settings(intervalMinutes, conflictStrategy, scanConcurrency, themeStyle, autoSortEnabled),
         activityLog = log.sortedByDescending { it.timestampMillis }.take(MAX_LOG_ENTRIES_IN_BACKUP),
         moveHistory = history.sortedByDescending { it.timestampMillis }.take(MAX_HISTORY_ENTRIES_IN_BACKUP)
     )

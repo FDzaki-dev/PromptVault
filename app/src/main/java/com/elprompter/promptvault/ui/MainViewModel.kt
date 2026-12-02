@@ -18,6 +18,7 @@ import com.elprompter.promptvault.data.RuleRepository
 import com.elprompter.promptvault.data.RuleRestorePlan
 import com.elprompter.promptvault.data.SaveRuleCheck
 import com.elprompter.promptvault.data.SettingsRepository
+import com.elprompter.promptvault.data.SettingsSnapshot
 import com.elprompter.promptvault.data.ThemeStyleOption
 import com.elprompter.promptvault.shizuku.ShizukuManager
 import com.elprompter.promptvault.update.DownloadState
@@ -527,6 +528,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val payload = pendingVaultRestorePayload ?: return
         viewModelScope.launch {
             fileSorter.applyVaultRestore(payload)
+            // [Batch 1.0.75] Interval + Auto-Sort hasil restore harus diselaraskan ke WorkManager (util dilarang memakai worker).
+            WorkScheduler.syncFromSavedSettings(getApplication())
             pendingVaultRestorePayload = null
             _vaultRestoreOffer.value = null
         }
@@ -607,6 +610,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * (SAF `CreateDocument`), bukan teks di clipboard. Setelah ditulis, file dibaca ulang dan
      * jumlah rule dicocokkan; `onDone(jumlah)` HANYA bila cocok, `onDone(null)` bila gagal
      * (kegagalan dicatat mentah ke Log Aktivitas).
+     * [Batch 1.0.75] File juga memuat SELURUH pengaturan ([SettingsSnapshot]) di kunci `settings`; token GitHub dan
+     * folder SAF sengaja tidak ikut.
      */
     fun exportRulesToFile(uri: Uri, onDone: (Int?) -> Unit) {
         viewModelScope.launch {
@@ -614,7 +619,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 withContext(Dispatchers.IO) {
                     val resolver = getApplication<Application>().contentResolver
                     val rules = ruleRepository.getRules()
-                    val envelope = RuleConfigFile.buildEnvelope(rules, currentVersionName(), System.currentTimeMillis())
+                    val envelope = RuleConfigFile.buildEnvelope(
+                        rules,
+                        currentVersionName(),
+                        System.currentTimeMillis(),
+                        settingsRepository.snapshot()
+                    )
                     RuleConfigFile.writeToUri(resolver, uri, envelope)
                     val check = RuleConfigFile.readFromUri(resolver, uri)
                     if (check is RuleConfigFile.ParseResult.Success && check.rules.size == rules.size) {
@@ -647,7 +657,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val outcome: RuleConfigFile.ImportFileOutcome = try {
                 withContext(Dispatchers.IO) {
                     val resolver = getApplication<Application>().contentResolver
-                    importParsedRules(RuleConfigFile.readFromUri(resolver, uri))
+                    val imported = importParsedRules(RuleConfigFile.readFromUri(resolver, uri))
+                    if (imported is RuleConfigFile.ImportFileOutcome.Imported || imported == RuleConfigFile.ImportFileOutcome.EmptyFile) {
+                        restoreImportedSettings(RuleConfigFile.readSettingsFromUri(resolver, uri))
+                    }
+                    imported
                 }
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
@@ -665,7 +679,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun importRulesJson(text: String, onDone: (RuleConfigFile.ImportFileOutcome) -> Unit) {
         viewModelScope.launch {
             val outcome: RuleConfigFile.ImportFileOutcome = try {
-                withContext(Dispatchers.IO) { importParsedRules(RuleConfigFile.parseText(text)) }
+                withContext(Dispatchers.IO) {
+                    val imported = importParsedRules(RuleConfigFile.parseText(text))
+                    if (imported is RuleConfigFile.ImportFileOutcome.Imported || imported == RuleConfigFile.ImportFileOutcome.EmptyFile) {
+                        restoreImportedSettings(RuleConfigFile.parseSettingsText(text))
+                    }
+                    imported
+                }
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 activityLogRepository.add(LogLevel.ERROR, "Import rule dari teks gagal: $e")
@@ -683,6 +703,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is RuleConfigFile.ParseResult.UnsupportedVersion -> RuleConfigFile.ImportFileOutcome.UnsupportedVersion(parsed.version)
             RuleConfigFile.ParseResult.Invalid -> RuleConfigFile.ImportFileOutcome.Invalid
         }
+
+    /**
+     * [Batch 1.0.75] Terapkan pengaturan dari file impor (null = file lama tanpa pengaturan, tidak ada yang berubah),
+     * lalu selaraskan scheduler (interval / Auto-Sort) dan catat ke Log Aktivitas apa saja yang dipulihkan.
+     */
+    private suspend fun restoreImportedSettings(snapshot: SettingsSnapshot?) {
+        if (snapshot == null) return
+        val applied = settingsRepository.applySnapshot(snapshot)
+        if (applied.isEmpty()) return
+        WorkScheduler.syncFromSavedSettings(getApplication())
+        val shizukuNote = if (snapshot.useShizuku == true) {
+            " Mode Shizuku ikut dipulihkan: berikan ulang izin Shizuku bila scan berhenti."
+        } else {
+            ""
+        }
+        activityLogRepository.add(LogLevel.INFO, "Pengaturan dipulihkan dari file konfigurasi: ${applied.joinToString(", ")}.$shizukuNote")
+    }
 
     private suspend fun importRuleList(rules: List<Rule>, recoveredFromDamage: Boolean): RuleConfigFile.ImportFileOutcome {
         if (rules.isEmpty()) return RuleConfigFile.ImportFileOutcome.EmptyFile

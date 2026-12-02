@@ -16,6 +16,7 @@ import com.elprompter.promptvault.data.MoveHistoryRepository
 import com.elprompter.promptvault.data.Rule
 import com.elprompter.promptvault.data.RuleRepository
 import com.elprompter.promptvault.data.SettingsRepository
+import com.elprompter.promptvault.data.SettingsSnapshot
 import com.elprompter.promptvault.shizuku.IFileOpsService
 import com.elprompter.promptvault.shizuku.ShizukuManager
 import kotlinx.coroutines.Dispatchers
@@ -1311,7 +1312,9 @@ class FileSorter(
         conflictStrategy = settingsRepository.getConflictStrategy().name,
         scanConcurrency = settingsRepository.getScanConcurrency(),
         log = activityLogRepository.logFlow.first(),
-        history = moveHistoryRepository.historyFlow.first()
+        history = moveHistoryRepository.historyFlow.first(),
+        themeStyle = settingsRepository.getThemeStyle().name,
+        autoSortEnabled = settingsRepository.getAutoSortEnabled()
     )
 
     /**
@@ -1417,6 +1420,11 @@ class FileSorter(
             .getOrNull()
             ?.let { settingsRepository.setConflictStrategy(it) }
         settingsRepository.setScanConcurrency(payload.settings.scanConcurrency)
+        // [Batch 1.0.75] Tema + Auto-Sort ikut dipulihkan (null pada cadangan lama = tidak disentuh). Scheduler
+        // diselaraskan oleh pemanggil (MainViewModel.confirmVaultRestore), bukan di sini (util dilarang memakai worker).
+        settingsRepository.applySnapshot(
+            SettingsSnapshot(themeStyle = payload.settings.themeStyle, autoSortEnabled = payload.settings.autoSortEnabled)
+        )
         activityLogRepository.restoreEntries(payload.activityLog)
         moveHistoryRepository.restoreEntries(payload.moveHistory)
         activityLogRepository.add(

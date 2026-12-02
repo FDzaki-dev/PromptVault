@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
 
 /** Apa yang terjadi kalau file tujuan sudah ada nama yang sama persis. */
 enum class ConflictStrategy {
@@ -56,6 +57,27 @@ enum class ConflictStrategy {
  * ornamen khas, tanpa membebani GPU). Kompatibel mundur dengan alasan yang sama.
  */
 enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE, MIDNIGHT_FOREST }
+
+/**
+ * [Batch 1.0.75] Cuplikan SELURUH pengaturan pengguna yang ikut dicadangkan ke file JSON (ekspor manual
+ * [com.elprompter.promptvault.util.RuleConfigFile.Envelope] dan cadangan konfigurasi vault
+ * [com.elprompter.promptvault.util.VaultConfigBackup]). Semua field nullable: `null` = tidak ada di file
+ * (file versi lama) sehingga pengaturan itu TIDAK disentuh saat pemulihan.
+ *
+ * SENGAJA TIDAK termasuk: token GitHub (rahasia), URI folder SAF (izin URI dicabut Android saat uninstall,
+ * tidak portabel), ringkasan widget dan cache folder SAF (data turunan), penanda onboarding / izin
+ * notifikasi (state, bukan konfigurasi).
+ */
+@Serializable
+data class SettingsSnapshot(
+    val intervalMinutes: Int? = null,
+    val conflictStrategy: String? = null,
+    val scanConcurrency: Int? = null,
+    val themeStyle: String? = null,
+    val autoSortEnabled: Boolean? = null,
+    val useShizuku: Boolean? = null,
+    val shizukuDestPath: String? = null
+)
 
 /**
  * Menyimpan interval auto-scan dan strategi konflik nama file.
@@ -307,6 +329,60 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun clearShizukuDestPath() {
         context.promptVaultDataStore.edit { prefs -> prefs.remove(shizukuDestPathKey) }
+    }
+
+    /**
+     * [Batch 1.0.75] Baca seluruh pengaturan yang dicadangkan ([SettingsSnapshot]). [includeShizuku] = false
+     * mengosongkan field Shizuku (dipakai cadangan vault SAF: mode SAF dan Shizuku saling eksklusif).
+     */
+    suspend fun snapshot(includeShizuku: Boolean = true): SettingsSnapshot = SettingsSnapshot(
+        intervalMinutes = getIntervalMinutes(),
+        conflictStrategy = getConflictStrategy().name,
+        scanConcurrency = getScanConcurrency(),
+        themeStyle = getThemeStyle().name,
+        autoSortEnabled = getAutoSortEnabled(),
+        useShizuku = if (includeShizuku) getUseShizuku() else null,
+        shizukuDestPath = if (includeShizuku) getShizukuDestPath()?.takeIf { it.isNotBlank() } else null
+    )
+
+    /**
+     * [Batch 1.0.75] Terapkan [snapshot] lewat setter bervalidasi yang SUDAH ADA. Field `null` atau bernilai tidak
+     * valid (opsi tema/strategi yang sudah dihapus, angka di luar daftar izin) dilewati, tidak melempar.
+     * Path Shizuku ditulis SEBELUM toggle supaya toggle ON tidak pernah sempat membaca path kosong. Mengembalikan
+     * label pengaturan yang benar-benar diterapkan; pemanggil WAJIB menyelaraskan scheduler
+     * (`WorkScheduler.syncFromSavedSettings`) bila daftar tidak kosong.
+     */
+    suspend fun applySnapshot(snapshot: SettingsSnapshot): List<String> {
+        val applied = mutableListOf<String>()
+        snapshot.intervalMinutes?.takeIf { it in ALLOWED_INTERVALS }?.let {
+            setIntervalMinutes(it)
+            applied += "interval scan"
+        }
+        snapshot.conflictStrategy?.let { name -> runCatching { ConflictStrategy.valueOf(name) }.getOrNull() }?.let {
+            setConflictStrategy(it)
+            applied += "strategi konflik"
+        }
+        snapshot.scanConcurrency?.takeIf { it in ALLOWED_SCAN_CONCURRENCY }?.let {
+            setScanConcurrency(it)
+            applied += "konkurensi scan"
+        }
+        snapshot.themeStyle?.let { name -> runCatching { ThemeStyleOption.valueOf(name) }.getOrNull() }?.let {
+            setThemeStyle(it)
+            applied += "tema"
+        }
+        snapshot.autoSortEnabled?.let {
+            setAutoSortEnabled(it)
+            applied += "Auto-Sort"
+        }
+        snapshot.shizukuDestPath?.takeIf { it.isNotBlank() }?.let {
+            setShizukuDestPath(it)
+            applied += "path Shizuku"
+        }
+        snapshot.useShizuku?.let {
+            setUseShizuku(it)
+            applied += "mode Shizuku"
+        }
+        return applied
     }
 
     /** `true` = tujuan kustom lewat Shizuku aktif (mengesampingkan cabang SAF lama sepenuhnya). Default `false`, nol regresi untuk user yang tidak pernah menyentuh fitur ini. */
