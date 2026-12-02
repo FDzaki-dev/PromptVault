@@ -82,26 +82,16 @@ android {
 
     buildTypes {
         release {
-            // [ROLLBACK 2026-08-27] v8.34.0 mengaktifkan isMinifyEnabled/
-            // isShrinkResources -- user laporkan REGRESI BESAR di APK
-            // release setelahnya. Sandbox kerja Claude TIDAK punya akses
-            // ./gradlew/device asli utk mendiagnosis root cause spesifik
-            // dari laporan tanpa crash log/stack trace terlampir -- sesuai
-            // STABILITY WINS (prioritas #1 di atas kecepatan/fitur), jalan
-            // paling aman & terverifikasi 100% adalah balik ke state SEBELUM
-            // v8.34.0 (false permanen sejak awal project, TERBUKTI stabil
-            // sepanjang riwayat) -- BUKAN menebak tambahan keep rule lain
-            // tanpa bukti konkret area mana yang gagal. Ini pola yang SAMA
-            // dgn rollback-rollback lain di riwayat project ini (v8.22.15,
-            // v8.22.21, v8.26.0) saat sebuah fitur terverifikasi regresi
-            // nyata & tidak bisa diverifikasi ulang blind di sandbox ini.
-            // `proguard-rules.pro` SENGAJA TIDAK dihapus/disentuh -- 3 blok
-            // keep rule di dalamnya tetap tersimpan dorman, siap dipakai
-            // lagi kalau fitur ini diaktifkan ulang nanti dgn crash log
-            // asli utk diagnosis bertarget (bukan diulang blind spt sesi
-            // v8.34.0).
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // [Batch 1.0.73] R8 (shrink + optimize) dan resource shrinking AKTIF di release atas permintaan eksplisit user
+            // ("jangan sampai merusak logika"). Pengaman: (1) obfuscation DIMATIKAN lewat `-dontobfuscate` di proguard-rules.pro, jadi
+            // nama kelas/anggota tidak berubah (enum disimpan per nama, nama worker tersimpan di WorkManager, kelas Shizuku UserService,
+            // nama kelas di pesan error/CrashLogger tetap utuh; stacktrace mentah terbaca tanpa mapping.txt); (2) keep rule
+            // serialization/WorkManager/Shizuku/enum di proguard-rules.pro; (3) `debug` TIDAK diminify. Catatan lama: v8.34.0 mengaktifkan R8
+            // lalu v8.34.1 (2026-08-27) me-rollback atas laporan regresi TANPA crash log; penyebabnya TIDAK pernah terbukti.
+            // R8 hanya terbukti di `build.yml` (`assembleRelease`); perilaku di HP NOT VERIFIED.
+            // Rollback: `isMinifyEnabled = false` dan `isShrinkResources = false` (proguard-rules.pro boleh dibiarkan).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }

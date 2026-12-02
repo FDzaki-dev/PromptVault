@@ -1,4 +1,23 @@
 # Add project specific ProGuard rules here.
+# [Batch 1.0.73] R8 + shrinkResources AKTIF di release (app/build.gradle.kts). Blok A-C di bawah baru; blok lama (data.** dan 3 area
+# v8.34.0) tidak diubah.
+#
+# A) OBFUSCATION DIMATIKAN (shrink + optimize tetap jalan). Alasan: kegagalan R8 yang paling sulit dilacak = nama berubah padahal
+# dipakai sebagai string: enum disimpan per nama (ConflictStrategy/ThemeStyleOption/LogLevel lewat valueOf), nama kelas worker tersimpan
+# di database WorkManager lintas update, nama kelas UserService Shizuku, pesan error memuat nama kelas. Tanpa penggantian nama, seluruh
+# kelas risiko itu hilang; ukuran hanya naik tipis, dan stacktrace CrashLogger terbaca langsung (tanpa mapping.txt).
+# Rollback bagian ini (nyalakan obfuscation): hapus baris -dontobfuscate, lalu unggah mapping.txt tiap rilis.
+-dontobfuscate
+
+# B) Stacktrace mentah tetap punya nama berkas + nomor baris (CrashLogger menyimpan stacktrace apa adanya).
+-keepattributes SourceFile,LineNumberTable,Signature,Exceptions
+
+# C) Enum yang disimpan/dibaca per NAMA (DataStore, Room, JSON): valueOf()/values() tidak boleh dihapus atau di-unbox R8.
+-keepclassmembers enum com.elprompter.promptvault.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 -keep class com.elprompter.promptvault.data.** { *; }
 
 # [Fitur baru 2026-08-26, "pangkas ukuran aplikasi", minify diaktifkan di

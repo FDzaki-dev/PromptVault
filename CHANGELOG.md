@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [BUILD] R8 minify + shrinkResources release AKTIF -- Batch 1.0.73 (2026-12-02)
+
+Permintaan user: "Aktifkan R8/shrinking. Tapi jangan sampai merusak logika!!". Laporan CI run 76 (commit 88663b5 = Batch 1.0.72) TIDAK dapat dipakai: semua tugas gagal saat konfigurasi karena Maven Central membalas 429 (Too Many Requests) pada `kotlin-stdlib:2.4.21` (infrastruktur, bukan kode); filter SpotBugs 1.0.72 tetap NOT VERIFIED.
+
+- `app/build.gradle.kts`: buildType `release` `isMinifyEnabled = true` dan `isShrinkResources = true` (komentar rollback 2026-08-27 diganti). `debug` tetap tanpa minify. Menutup lint `NotShrinkingResources`.
+- `app/proguard-rules.pro`: + `-dontobfuscate` (shrink + optimize jalan, NAMA tidak berubah: enum disimpan per nama, nama worker tersimpan di WorkManager, kelas UserService Shizuku, nama kelas di pesan error; stacktrace CrashLogger terbaca tanpa mapping.txt), + `-keepattributes SourceFile,LineNumberTable,Signature,Exceptions`, + keep `values()`/`valueOf()` semua enum app. Blok lama (data.**, serialization, WorkManager, Shizuku) tidak diubah.
+- Audit sumber (grep): tanpa `Class.forName`, `getIdentifier`, `Parcelable`, `java.io.Serializable`; nama-kelas-sebagai-string hanya `ShizukuManager` (`FileOpsUserService::class.java.name`) = tercakup keep `shizuku.**`; JSON `@Serializable` lewat `serializer()` statis/reified = tercakup keep `$$serializer` + aturan bawaan pustaka; manifest-kept: Activity, 2 receiver, 2 provider, service. Dokumen AGP: `proguard-android-optimize.txt` tetap didukung di AGP 9, resource shrinking optimized otomatis aktif bersama `isShrinkResources = true`.
+- Berubah: 2 berkas kode/konfigurasi + 2 dokumen. Kode Kotlin, tes, workflow tidak berubah.
+
+NOT VERIFIED: `:app:minifyReleaseWithR8` (hanya `build.yml` yang menjalankannya; sandbox tanpa Gradle/R8, Maven Google tak terjangkau), seluruh perilaku APK release di HP (v8.34.0 pernah aktif lalu di-rollback karena laporan regresi tanpa crash log, penyebab tidak terbukti). Harapan: `build.yml` hijau, `lintDebug` 3 -> 2 (`NotShrinkingResources` hilang). Uji HP: PROJECT_STATE > Risiko #18. Bila `build.yml` merah "Missing class": kirim artifact `log_fail_*-release-run*`.
+Rollback: `isMinifyEnabled`/`isShrinkResources` = false di `app/build.gradle.kts`.
+
 ## [TRIASE] SpotBugs NP_NULL Depth.kt x12 disaring per metode -- Batch 1.0.72 (2026-12-02)
 
 Laporan CI run 75 (commit 82baa0d = Batch 1.0.71) HIJAU dan SESUAI harapan: semua exit Gradle 0, tes unit 217 LULUS, ArchUnit 8 aturan LULUS, detekt 0, detekt typed 0, peringatan kompilator 2 (diterima). `lintDebug` 5 -> 3 isu (`UseKtx` x2 TUTUP, TERBUKTI): tersisa `OldTargetApi` (targetSdk 36 sengaja), `NotShrinkingResources` (R8/shrink mati, terkunci), `NewerVersionAvailable` kotlinx-serialization-json 1.13.0 (butuh Kotlin >= 2.3). SpotBugs 15 -> 12: `ST_WRITE_TO_STATIC` x3 hilang (TERBUKTI), tersisa 12x `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` dan kini laporan memuat nama metode per titik: `DepthCard` (949 x2), `DepthChip` (996 x2), `DepthIconButton` (1038 x2), `DepthSwitch` (1126 x2), `DepthSlider` (1222, 1228), `GpuCachedLayer` (224), lambda `depthPressInput` `invokeSuspend` (450).
