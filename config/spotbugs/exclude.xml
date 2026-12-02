@@ -207,10 +207,33 @@
          (:728), `evictions` (:729), `directDraws` (:746) yang hanya diubah di `request()`/`noteDirectDraw()`; KDoc keduanya menyatakan
          "hanya dipanggil dari utas utama", dan semua pemanggil (Depth.kt:799/812/827/861/897) berada di jalur komposisi/gambar. Hasil bake yang
          ditulis dari utas latar adalah `BakeSlot.image` = state Compose (`mutableStateOf`), bukan field static. Pola sama dengan F2 (ShizukuManager).
-         Dibatasi ke kelasnya: tulisan static dari kelas lain tetap tampil. 12x NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE run 74 SENGAJA TIDAK
-         disaring (belum terbukti; laporan CI kini memuat nama metode per titik). -->
+         Dibatasi ke kelasnya: tulisan static dari kelas lain tetap tampil. TERBUKTI run 75: 3x hilang. NP_NULL run 74: blok berikut
+         (Batch 1.0.72). -->
     <Match>
         <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
         <Class name="~com\.elprompter\.promptvault\.ui\.theme\.DepthBakery(\$.*)?"/>
+    </Match>
+
+    <!-- Batch 1.0.72 (laporan CI run 75, Batch 1.0.71, laporan kini memuat nama metode): NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE (12x, Depth.kt).
+         Titik: DepthCard (949 x2), DepthChip (996 x2), DepthIconButton (1038 x2), DepthSwitch (1126 x2), DepthSlider (1222, 1228),
+         GpuCachedLayer (224), lambda `depthPressInput` `invokeSuspend` (450). Bukti sumber (bukan bytecode): (1) `Depth.kt` tidak punya `!!`
+         maupun cast `as`; (2) kedua belas baris hanya memanggil API Kotlin bertipe non-null (`rememberDepthPress`, `animateFloatAsState`,
+         `Modifier.graphicsLayer/onSizeChanged`, `firstOrNull ... ?: break`), tanpa tipe platform Java (satu-satunya API Java di berkas ini,
+         `SystemClock.uptimeMillis()`/`android.graphics.*`, berada di `DepthPressState` dan kit gambar, bukan di titik-titik ini), jadi null tidak
+         bisa lolos menurut sistem tipe Kotlin. Penyebab tepat di bytecode NOT VERIFIED (callee tampil `#?` di SARIF): dugaan = Compose
+         (`Composer.rememberedValue()` bertipe `Any?` dan state mesin coroutine). Dibatasi per METODE (6 composable + 1 lambda): temuan baru di
+         metode/kelas lain tetap tampil; kode BARU di 6 composable itu juga ikut tersaring, jadi tinjau manual saat mengubahnya. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Or>
+            <And>
+                <Class name="com.elprompter.promptvault.ui.theme.DepthKt"/>
+                <Method name="~(DepthCard|DepthChip|DepthIconButton|DepthSwitch|DepthSlider|GpuCachedLayer)(-[A-Za-z0-9_]+)?"/>
+            </And>
+            <And>
+                <Class name="~com\.elprompter\.promptvault\.ui\.theme\.DepthKt\$depthPressInput\$.*"/>
+                <Method name="invokeSuspend"/>
+            </And>
+        </Or>
     </Match>
 </FindBugsFilter>

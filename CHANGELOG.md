@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TRIASE] SpotBugs NP_NULL Depth.kt x12 disaring per metode -- Batch 1.0.72 (2026-12-02)
+
+Laporan CI run 75 (commit 82baa0d = Batch 1.0.71) HIJAU dan SESUAI harapan: semua exit Gradle 0, tes unit 217 LULUS, ArchUnit 8 aturan LULUS, detekt 0, detekt typed 0, peringatan kompilator 2 (diterima). `lintDebug` 5 -> 3 isu (`UseKtx` x2 TUTUP, TERBUKTI): tersisa `OldTargetApi` (targetSdk 36 sengaja), `NotShrinkingResources` (R8/shrink mati, terkunci), `NewerVersionAvailable` kotlinx-serialization-json 1.13.0 (butuh Kotlin >= 2.3). SpotBugs 15 -> 12: `ST_WRITE_TO_STATIC` x3 hilang (TERBUKTI), tersisa 12x `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` dan kini laporan memuat nama metode per titik: `DepthCard` (949 x2), `DepthChip` (996 x2), `DepthIconButton` (1038 x2), `DepthSwitch` (1126 x2), `DepthSlider` (1222, 1228), `GpuCachedLayer` (224), lambda `depthPressInput` `invokeSuspend` (450).
+
+- Triase dengan bukti sumber: `Depth.kt` tidak memiliki `!!` maupun cast `as`; dua belas baris itu hanya memanggil API Kotlin bertipe non-null (`rememberDepthPress`, `animateFloatAsState`, `Modifier.graphicsLayer/onSizeChanged`, `firstOrNull ... ?: break`) tanpa tipe platform Java; API Java di berkas ini (`SystemClock`, `android.graphics.*`) hanya di `DepthPressState` dan kit gambar. Jadi null tidak bisa lolos menurut sistem tipe Kotlin: bukan bug nyata. Penyebab tepat di bytecode NOT VERIFIED (callee `#?` di SARIF; dugaan: `Composer.rememberedValue()` bertipe `Any?` dan state mesin coroutine).
+- Dikerjakan: SATU Match di `config/spotbugs/exclude.xml`, dibatasi per METODE (6 composable + 1 lambda), bukan seluruh kelas: temuan NP_NULL baru di metode/kelas lain (mis. `File.listFiles`) tetap tampil; kode baru di 6 composable itu ikut tersaring, jadi tinjau manual saat mengubahnya. Regex nama metode/kelas diuji lokal terhadap 6 nama termangkel + lambda yang dilaporkan.
+- Berubah: hanya `config/spotbugs/exclude.xml` dan dokumen. Kode app, tes, workflow tidak berubah (217).
+
+NOT VERIFIED: filter SpotBugs bekerja (sintaks `<Or><And>` + regex nama metode; XML valid, regex diuji di Python, tapi SpotBugs belum menjalankannya), perilaku 6 tema di HP. Harapan laporan CI: SpotBugs 0, lain tetap (217 tes, `lintDebug` 3). Bila SpotBugs masih 12: regex tidak cocok dengan nama bytecode; temuan tetap tampil (tidak ada yang tersembunyi), rollback = hapus Match.
+Rollback: hapus blok Match Batch 1.0.72 di `exclude.xml`.
+
 ## [TRIASE] Temuan CI run 74 (Batch 1.0.70): UseKtx x2, SpotBugs ST_WRITE, laporan + nama metode -- Batch 1.0.71 (2026-12-02)
 
 Permintaan user: lanjutkan progres terkini. Laporan CI run 74 (commit 262c9c2 = Batch 1.0.70, mesin kedalaman `Depth.kt`): semua exit Gradle 0 (kompilasi penuh `Depth.kt` TERBUKTI), tes unit 217 LULUS (209 -> 217 = `DepthTokensTest`), ArchUnit 8 aturan LULUS, detekt 0, detekt typed 0, peringatan kompilator 2 (diterima: `StrongSkipping`, `Project.android(...)`). Temuan BARU semuanya di `Depth.kt`: SpotBugs 15 (12x `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, 3x `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD`; run 72 = 0) dan `lintDebug` 5 isu (3 lama + 2x `UseKtx` di `Depth.kt:542/579`). Perilaku 6 tema di HP tetap NOT VERIFIED.
