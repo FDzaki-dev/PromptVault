@@ -34,9 +34,6 @@ interface IFileOpsService {
     // dihapus (user hanya mau satu tombol logcat).
     String collectLogcat(int pid, int maxLines, String packageName);
 
-    // Batch 1.0.74, tab Shizuku: snapshot perizinan app (SEKALI JALAN, baca-saja) = `dumpsys package <paket>`
-    // lalu `cmd appops get <paket>`. Ditaruh PALING AKHIR (nomor transaksi method lama tidak bergeser).
-    // Perintah di-hardcode di service (whitelist), hanya argumen nama paket yang divalidasi regex.
-    // null = nama paket tidak valid. Kegagalan tak terduga dikembalikan sebagai stacktrace mentah.
-    String collectPermissionDump(String packageName);
+    // Batch 1.0.76: collectPermissionDump (dumpsys perizinan, Batch 1.0.74) dihapus atas permintaan user (hanya butuh
+    // indikator izin Shizuku di layar). Method itu method TERAKHIR, jadi nomor transaksi method lain tidak bergeser.
 }

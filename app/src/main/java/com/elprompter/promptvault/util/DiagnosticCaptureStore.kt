@@ -22,8 +22,9 @@ import java.util.UUID
  *
  * Penyimpanan: MediaStore.Files, `Documents/PromptVault/diagnostics/diag_logcat_<waktu>_<uuid8>.txt`
  * (pola sama dengan [CrashLogger], tanpa izin storage legacy). Retensi FIFO: maksimal [MAX_CAPTURES]
- * file `diag_*.txt` (logcat + perizinan); yang tertua dihapus saat file baru tersimpan. Batch 1.0.74: `diag_perm_*`
- * (dumpsys perizinan) kembali, dipicu dari tab Shizuku (bukan tab Diagnostik, yang tetap satu tombol logcat).
+ * file `diag_*.txt`; yang tertua dihapus saat file baru tersimpan. Batch 1.0.76: pengumpulan perizinan
+ * (`diag_perm_*`, dumpsys; Batch 1.0.74) dihapus lagi atas permintaan user. File `diag_perm_*.txt` lama di Documents
+ * TIDAK dihapus otomatis: tetap tampil di daftar Diagnostik dan ikut retensi FIFO.
  */
 object DiagnosticCaptureStore {
 
@@ -43,14 +44,7 @@ object DiagnosticCaptureStore {
     const val PREVIEW_MAX_CHARS = 12_000
 
     private const val FILE_PREFIX = "diag_logcat_"
-    private const val PERMISSION_FILE_PREFIX = "diag_perm_"
     private const val FILE_PATTERN = "diag_%.txt"
-
-    /** Jenis hasil: awalan nama file. Keduanya memakai folder, pola FIFO, dan daftar yang sama. */
-    enum class Kind(val filePrefix: String) {
-        LOGCAT(FILE_PREFIX),
-        PERMISSIONS(PERMISSION_FILE_PREFIX)
-    }
 
     enum class Outcome { SAVED, SHIZUKU_NOT_READY, REJECTED, SERVICE_ERROR, STORAGE_FAILED }
 
@@ -66,11 +60,9 @@ object DiagnosticCaptureStore {
     data class Preview(val text: String, val truncated: Boolean)
 
     /**
-     * `diag_logcat_<yyyyMMdd_HHmmss>_<id8>.txt` (atau `diag_perm_...` untuk [Kind.PERMISSIONS]); cocok dengan
-     * [FILE_PATTERN] untuk query dan retensi.
+     * `diag_logcat_<yyyyMMdd_HHmmss>_<id8>.txt`; cocok dengan [FILE_PATTERN] untuk query dan retensi.
      */
-    fun buildFileName(timestamp: String, shortId: String, kind: Kind = Kind.LOGCAT): String =
-        "${kind.filePrefix}${timestamp}_$shortId.txt"
+    fun buildFileName(timestamp: String, shortId: String): String = "$FILE_PREFIX${timestamp}_$shortId.txt"
 
     /** Jumlah file tertua yang harus dihapus agar total tersisa <= [max]. */
     fun excessCount(total: Int, max: Int = MAX_CAPTURES): Int = (total - max).coerceAtLeast(0)
@@ -101,32 +93,14 @@ object DiagnosticCaptureStore {
         }
         failure?.let { return CaptureResult(Outcome.SERVICE_ERROR, detail = it.message ?: it.javaClass.simpleName) }
         if (raw == null) return CaptureResult(Outcome.REJECTED)
-        return store(appContext, Kind.LOGCAT, raw)
+        return store(appContext, raw)
     }
 
-    /**
-     * Batch 1.0.74 (tab Shizuku): kumpulkan SATU snapshot perizinan app (`dumpsys package` + `cmd appops get`, baca-saja)
-     * lewat Shizuku lalu simpan sebagai `diag_perm_*.txt`. BLOCKING (menunggu service sampai ~20 detik, 2 perintah x
-     * timeout 10 detik): WAJIB dipanggil dari Dispatchers.IO. Tanpa percobaan ulang: balasan terbatas ~520 KB di service.
-     */
-    fun capturePermissions(context: Context): CaptureResult {
-        val service = ShizukuManager.service ?: return CaptureResult(Outcome.SHIZUKU_NOT_READY)
-        val appContext = context.applicationContext
-        val raw = try {
-            service.collectPermissionDump(appContext.packageName)
-        } catch (e: Exception) {
-            return CaptureResult(Outcome.SERVICE_ERROR, detail = e.message ?: e.javaClass.simpleName)
-        }
-        if (raw == null) return CaptureResult(Outcome.REJECTED)
-        return store(appContext, Kind.PERMISSIONS, raw)
-    }
-
-    /** Simpan [body] (diawali header meta) ke Documents, lalu terapkan retensi FIFO. Dipakai kedua jenis hasil. */
-    private fun store(appContext: Context, kind: Kind, body: String): CaptureResult {
+    /** Simpan [body] (diawali header meta) ke Documents, lalu terapkan retensi FIFO. */
+    private fun store(appContext: Context, body: String): CaptureResult {
         val fileName = buildFileName(
             timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()),
-            shortId = UUID.randomUUID().toString().substring(0, 8),
-            kind = kind
+            shortId = UUID.randomUUID().toString().substring(0, 8)
         )
         return if (save(appContext, fileName, metaHeader(appContext, Process.myPid()) + body)) {
             enforceRetention(appContext)

@@ -46,9 +46,22 @@ class ActivityLogRepository(context: Context) {
     val logFlow: Flow<List<ActivityLogEntry>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
     suspend fun add(level: LogLevel, message: String) {
+        insert(UUID.randomUUID().toString(), level, message)
+    }
+
+    /**
+     * [Batch 1.0.76] Catat pesan PEMULIHAN RULE (pemindaian, pemulihan, impor, perbaikan teks rule, restore vault): tabel
+     * dan batas 500 baris sama dengan [add], hanya `id`-nya diawali [RECOVERY_LOG_ID_PREFIX] supaya muncul di tab
+     * "Pemulihan", bukan di tab "Log" (log sortir file). Lihat [isRecovery].
+     */
+    suspend fun addRecovery(level: LogLevel, message: String) {
+        insert(RECOVERY_LOG_ID_PREFIX + UUID.randomUUID().toString(), level, message)
+    }
+
+    private suspend fun insert(id: String, level: LogLevel, message: String) {
         dao.insert(
             ActivityLogEntity(
-                id = UUID.randomUUID().toString(),
+                id = id,
                 timestampMillis = System.currentTimeMillis(),
                 level = level,
                 message = message

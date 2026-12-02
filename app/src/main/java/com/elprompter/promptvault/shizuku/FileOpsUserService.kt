@@ -117,49 +117,8 @@ class FileOpsUserService : IFileOpsService.Stub() {
         }
     }
 
-    /**
-     * Batch 1.0.74 (tab Shizuku): snapshot perizinan app untuk [packageName] -- `dumpsys package <paket>` lalu
-     * `cmd appops get <paket>`, baca-saja, baris PERTAMA yang dipertahankan, tiap perintah timeout 10 detik
-     * ([DiagnosticCommands.run]). Perintah di-hardcode (whitelist); satu-satunya argumen dari app = nama paket,
-     * divalidasi regex. `null` = nama paket tidak valid. Kegagalan tak terduga = stacktrace mentah, bukan
-     * exception lewat Binder. Total maks ~260.000 karakter UTF-16 (~520 KB), di bawah buffer transaksi Binder.
-     */
-    override fun collectPermissionDump(packageName: String?): String? {
-        if (!DiagnosticCommands.isValidPackageName(packageName)) return null
-        val pkg = packageName.orEmpty()
-        return try {
-            DiagnosticCommands.header("permissions") +
-                DiagnosticCommands.runSection(
-                    command = listOf(DUMPSYS_BIN, "package", pkg),
-                    maxLines = PERMISSION_DUMPSYS_MAX_LINES,
-                    maxChars = PERMISSION_DUMPSYS_MAX_CHARS,
-                    keepTail = false
-                ) +
-                DiagnosticCommands.runSection(
-                    command = listOf(CMD_BIN, "appops", "get", pkg),
-                    maxLines = PERMISSION_APPOPS_MAX_LINES,
-                    maxChars = PERMISSION_APPOPS_MAX_CHARS,
-                    keepTail = false
-                )
-        } catch (e: Exception) {
-            DiagnosticCommands.header("permissions") + "# EXCEPTION\n" + e.stackTraceToString()
-        }
-    }
-
     /** Dipanggil ShizukuManager saat unbind -- matikan proses ini sendiri, jangan jadi proses menggantung. */
     override fun destroy() {
         System.exit(0)
-    }
-
-    private companion object {
-        const val DUMPSYS_BIN = "/system/bin/dumpsys"
-        const val CMD_BIN = "/system/bin/cmd"
-
-        // Uji device Batch 1.0.40: `dumpsys package` ~405 baris + `cmd appops get` ~56 baris; batas di bawah memberi ruang
-        // lega tanpa melewati buffer Binder (~1 MB): (200.000 + 60.000) karakter x 2 byte = ~520 KB.
-        const val PERMISSION_DUMPSYS_MAX_LINES = 3_000
-        const val PERMISSION_DUMPSYS_MAX_CHARS = 200_000
-        const val PERMISSION_APPOPS_MAX_LINES = 1_000
-        const val PERMISSION_APPOPS_MAX_CHARS = 60_000
     }
 }

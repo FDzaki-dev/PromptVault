@@ -335,15 +335,22 @@ class SettingsRepository(private val context: Context) {
      * [Batch 1.0.75] Baca seluruh pengaturan yang dicadangkan ([SettingsSnapshot]). [includeShizuku] = false
      * mengosongkan field Shizuku (dipakai cadangan vault SAF: mode SAF dan Shizuku saling eksklusif).
      */
-    suspend fun snapshot(includeShizuku: Boolean = true): SettingsSnapshot = SettingsSnapshot(
-        intervalMinutes = getIntervalMinutes(),
-        conflictStrategy = getConflictStrategy().name,
-        scanConcurrency = getScanConcurrency(),
-        themeStyle = getThemeStyle().name,
-        autoSortEnabled = getAutoSortEnabled(),
-        useShizuku = if (includeShizuku) getUseShizuku() else null,
-        shizukuDestPath = if (includeShizuku) getShizukuDestPath()?.takeIf { it.isNotBlank() } else null
-    )
+    suspend fun snapshot(includeShizuku: Boolean = true): SettingsSnapshot {
+        // [Batch 1.0.76] Dua enum dibaca ke variabel lokal dulu, baru `.name`. Bentuk lama (`getX().name` langsung di dalam
+        // argumen konstruktor) memicu SpotBugs NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE x2 (run 79: baris 340 dan 342). Perilaku
+        // sama: kedua getter bertipe non-null (`getOrDefault`), tidak ada nilai null yang bisa lolos.
+        val conflict = getConflictStrategy()
+        val theme = getThemeStyle()
+        return SettingsSnapshot(
+            intervalMinutes = getIntervalMinutes(),
+            conflictStrategy = conflict.name,
+            scanConcurrency = getScanConcurrency(),
+            themeStyle = theme.name,
+            autoSortEnabled = getAutoSortEnabled(),
+            useShizuku = if (includeShizuku) getUseShizuku() else null,
+            shizukuDestPath = if (includeShizuku) getShizukuDestPath()?.takeIf { it.isNotBlank() } else null
+        )
+    }
 
     /**
      * [Batch 1.0.75] Terapkan [snapshot] lewat setter bervalidasi yang SUDAH ADA. Field `null` atau bernilai tidak

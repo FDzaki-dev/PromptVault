@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FITUR+FIX] Tab Pemulihan terpisah dari Log, indikator izin Shizuku (dumpsys dihapus), SpotBugs snapshot() -- Batch 1.0.76 (2026-12-02)
+
+Permintaan user: (1) pisahkan riwayat pesan pemulihan rule dari tab Log sortir file; (2) tidak butuh log `diag_perm`, hanya indikator izin Shizuku diberikan/tidak; (3) bereskan temuan SpotBugs. Laporan CI run 79 (Batch 1.0.75): semua exit 0, 222 tes, ArchUnit 8/0, SpotBugs 3, lint 3 warning.
+
+- Log: `ActivityLogRepository.addRecovery` (id diawali `rec-`, tabel + batas 500 sama) dipakai 10 titik pemulihan/impor (`MainViewModel` 9, `FileSorter.applyVaultRestore` 1). `ActivityLogEntry.isRecovery` = awalan id ATAU awalan pesan lama (daftar tertutup, untuk baris sebelum batch ini). Skema Room tidak berubah; klasifikasi ikut terbawa di cadangan vault SAF. `ActivityLogScreen`: segmen ketiga "Pemulihan" (daftar dipindah ke `LogEntryList`, dipakai tab Log dan Pemulihan); tombol salin menyalin tab yang terbuka; "Undo Pemindahan" -> "Undo" supaya 3 segmen muat. Pesan ekspor rule tetap di Log.
+- Shizuku: dihapus `collectPermissionDump` (AIDL, `FileOpsUserService`), `DiagnosticCaptureStore.capturePermissions`/`Kind`, kartu dumpsys, 4 string dumpsys + 3 string tak terpakai. User-service versi 5 -> 6. Kartu status menampilkan "Izin Shizuku: Diberikan / Belum diberikan / Tidak diketahui" (`ShizukuManager.Status.permissionGranted`); status disegarkan saat halaman dibuka. File `diag_perm_*.txt` lama tidak dihapus.
+- SpotBugs: `SettingsRepository.snapshot()` membaca dua enum ke variabel lokal sebelum `.name` (NP_NULL baris 340/342); temuan `ShizukuScreen.kt:82` hilang bersama lambda dumpsys. Bentuk lama direproduksi dan perbaikan diuji di SpotBugs 4.8.6 lokal (repro kecil, bukan build penuh).
+- Tes +10 (harapan 232). NOT VERIFIED: kompilasi penuh, tes, SpotBugs di CI, perilaku tab/indikator di HP. Rollback: Batch 1.0.75.
+
 ## [FITUR] Cadangan JSON memuat SELURUH pengaturan (tema, Auto-Sort, Shizuku, interval, konflik, konkurensi) -- Batch 1.0.75 (2026-12-02)
 
 Laporan user: setelah data aplikasi hilang, pengaturan kembali default (tujuan jatuh ke Download/PromptVault) dan backup JSON hanya memulihkan rule. Hasil pemeriksaan sumber (bukan asumsi): ekspor manual (`RuleConfigFile.Envelope`) hanya rule; cadangan vault SAF (`.promptvault_config_backup.json`) rule + 200 log + 200 riwayat + 3 pengaturan; `BackupManager` rule/log/riwayat; tema, Auto-Sort, toggle + path Shizuku tidak tercadang di mana pun. Penyebab reset itu sendiri belum terbukti (R8 tidak mengubah kunci DataStore; reset khas = data aplikasi terhapus).

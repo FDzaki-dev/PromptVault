@@ -141,11 +141,9 @@
     <string name="settings_saf_reset_folder">Kembali ke Downloads</string>
     <string name="settings_saf_pick_folder">Pilih Folder</string>
     <string name="settings_shizuku_section_title">Shizuku (Lanjutan)</string>
-    <string name="settings_shizuku_section_desc">Izin Shizuku, path direktori tujuan lewat Shizuku, dan snapshot perizinan (dumpsys) dipisah ke halaman Shizuku sendiri. Tidak ada yang berubah pada cara sortir sampai kamu mengaktifkannya di sana.</string>
+    <string name="settings_shizuku_section_desc">Izin Shizuku dan path direktori tujuan lewat Shizuku dipisah ke halaman Shizuku sendiri. Tidak ada yang berubah pada cara sortir sampai kamu mengaktifkannya di sana.</string>
     <string name="settings_shizuku_open_button">Buka Halaman Shizuku</string>
-    <string name="settings_shizuku_status_ready">Siap digunakan</string>
     <string name="settings_shizuku_status_binding">Menyambungkan…</string>
-    <string name="settings_shizuku_status_permission_denied">Izin belum diberikan</string>
     <string name="settings_shizuku_status_not_running">Shizuku belum jalan / belum terpasang</string>
     <string name="settings_shizuku_status_not_installed">Status belum dicek</string>
     <string name="settings_shizuku_status_error">Gagal menyambung ke Shizuku</string>
@@ -159,16 +157,15 @@
     <string name="shizuku_title">Shizuku</string>
     <string name="shizuku_intro">Semua pengaturan Shizuku ada di halaman ini, terpisah dari Pengaturan umum. Izin Shizuku TIDAK mengubah cara sortir: file tetap langsung disortir ke folder tujuan biasa sampai kamu sendiri mengaktifkan folder tujuan Shizuku dan menyimpan path-nya.</string>
     <string name="shizuku_perm_title">Status &amp; Izin</string>
-    <string name="shizuku_perm_desc">Izin ini dipakai untuk Diagnostik (logcat), snapshot perizinan di bawah, dan folder tujuan Shizuku bila diaktifkan. Butuh aplikasi Shizuku terpasang &amp; jalan (root ATAU wireless debugging/adb).</string>
-    <string name="shizuku_dest_title">Path Direktori Tujuan</string>
+    <string name="shizuku_perm_indicator_fmt">Izin Shizuku: %1$s</string>
+    <string name="shizuku_perm_granted">Diberikan</string>
+    <string name="shizuku_perm_denied">Belum diberikan</string>
+    <string name="shizuku_perm_unknown">Tidak diketahui</string>
+    <string name="shizuku_perm_desc">Izin ini dipakai untuk Diagnostik (logcat) dan folder tujuan Shizuku bila diaktifkan. Butuh aplikasi Shizuku terpasang &amp; jalan (root ATAU wireless debugging/adb).</string>
     <string name="shizuku_dest_toggle">Pakai folder tujuan lewat Shizuku</string>
     <string name="shizuku_dest_state_off">Nonaktif: sortir langsung ke folder tujuan biasa (Downloads/PromptVault atau folder SAF).</string>
     <string name="shizuku_dest_state_blank">Path masih kosong: sortir tetap langsung ke folder tujuan biasa sampai path diisi dan disimpan.</string>
     <string name="shizuku_dest_state_on_fmt">Aktif: file dipindah ke %1$s/&lt;nama rule&gt;/ lewat Shizuku.</string>
-    <string name="shizuku_dump_title">Perizinan (dumpsys)</string>
-    <string name="shizuku_dump_desc">Snapshot sekali jalan, baca-saja: dumpsys package dan appops untuk Sortify. Tersimpan di Documents/PromptVault/diagnostics/ sebagai diag_perm_*.txt dan ikut tampil di daftar halaman Diagnostik.</string>
-    <string name="shizuku_dump_button">Kumpulkan Perizinan (dumpsys)</string>
-    <string name="shizuku_dump_not_ready">Shizuku belum siap. Jalankan Shizuku lalu beri izin lewat kartu Status &amp; Izin di atas.</string>
     <string name="settings_backup_section_title">Backup / Export Rule</string>
     <string name="settings_backup_section_desc">Simpan semua rule kamu ke file konfigurasi (.json) di lokasi pilihanmu, biar bisa dipulihkan lagi kapan saja — termasuk kalau app di-uninstall atau di-reset.</string>
     <string name="settings_backup_export_file">Ekspor ke file konfigurasi</string>
@@ -341,7 +338,10 @@
     <string name="activitylog_batch_undo_success_fmt">%1$d file berhasil dikembalikan</string>
     <string name="activitylog_batch_undo_partial_fmt">%1$d berhasil, %2$d gagal — lihat tab Log untuk detail</string>
     <string name="activitylog_tab_log">Log</string>
-    <string name="activitylog_tab_undo">Undo Pemindahan</string>
+    <string name="activitylog_tab_undo">Undo</string>
+    <string name="activitylog_tab_recovery">Pemulihan</string>
+    <string name="activitylog_empty_recovery_title">Belum ada riwayat pemulihan</string>
+    <string name="activitylog_empty_recovery_message">Pesan pemindaian, pemulihan, dan impor rule muncul di sini, terpisah dari Log sortir file.</string>
 
     <!-- [Roadmap Fase 2.1, 2026-08-21] Search di ActivityLogScreen. -->
     <string name="activitylog_search_label">Cari pesan log / nama file</string>

@@ -28,8 +28,22 @@ import rikka.shizuku.Shizuku
  */
 object ShizukuManager {
 
-    /** Status yang ditampilkan ke user di kartu "Mode Shizuku" (SettingsScreen). */
-    enum class Status { NOT_INSTALLED, NOT_RUNNING, PERMISSION_DENIED, BINDING, READY, ERROR }
+    /** Status yang ditampilkan ke user di halaman Shizuku ([com.elprompter.promptvault.ui.screens.ShizukuScreen]). */
+    enum class Status {
+        NOT_INSTALLED, NOT_RUNNING, PERMISSION_DENIED, BINDING, READY, ERROR;
+
+        /**
+         * [Batch 1.0.76] Indikator izin Shizuku untuk UI: `true` = sudah diberikan, `false` = belum, `null` = tidak bisa
+         * diketahui (Shizuku tidak jalan / belum terpasang / belum dicek). [BINDING] dan [ERROR] hanya bisa tercapai
+         * SETELAH izin terbukti diberikan (`bindService()` dipanggil dari jalur izin-granted), jadi keduanya `true`.
+         */
+        val permissionGranted: Boolean?
+            get() = when (this) {
+                READY, BINDING, ERROR -> true
+                PERMISSION_DENIED -> false
+                NOT_RUNNING, NOT_INSTALLED -> null
+            }
+    }
 
     private const val REQUEST_CODE = 9100
 
@@ -58,7 +72,8 @@ object ShizukuManager {
             // dipakai ulang. Batch 1.0.40: 1 -> 2 (collectLogcat/collectPermissionDump ditambah).
             // Batch 1.0.42: 3 -> 4 karena batas baris/karakter logcat di service naik (kontrak AIDL tetap).
             // Batch 1.0.74: 4 -> 5 karena collectPermissionDump ditambah di AIDL (tab Shizuku).
-            .version(5)
+            // Batch 1.0.76: 5 -> 6 karena collectPermissionDump dihapus lagi dari AIDL; proses user-service lama tidak dipakai ulang.
+            .version(6)
     }
 
     private val serviceConnection = object : ServiceConnection {

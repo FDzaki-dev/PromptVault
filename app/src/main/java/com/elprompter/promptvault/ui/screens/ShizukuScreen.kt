@@ -16,13 +16,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
@@ -32,10 +31,6 @@ import com.elprompter.promptvault.ui.components.ToggleRow
 import com.elprompter.promptvault.ui.components.VaultCard
 import com.elprompter.promptvault.ui.components.VaultTopBar
 import com.elprompter.promptvault.ui.components.WarningBanner
-import com.elprompter.promptvault.util.DiagnosticCaptureStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Nama rute layar Shizuku. Dideklarasikan di sini (bukan di `Routes`, Navigation.kt) supaya batch 1.0.74 tetap di
@@ -44,11 +39,13 @@ import kotlinx.coroutines.withContext
 const val ROUTE_SHIZUKU = "shizuku"
 
 /**
- * [Batch 1.0.74] Halaman Shizuku TERPISAH dari Pengaturan umum. Isi: (1) status + izin Shizuku, (2) path direktori
- * tujuan Shizuku (toggle + path), (3) snapshot perizinan `dumpsys` (sekali jalan, baca-saja). Sebelumnya (1) dan (2)
- * satu kartu di Pengaturan: tombol izin berdampingan dengan toggle yang mewajibkan path, sehingga mengaktifkan izin
- * mudah berujung mode path aktif. Kini izin berdiri sendiri; toggle path tidak berefek sebelum path disimpan
- * (lihat `FileSorter.scanAndSort`).
+ * [Batch 1.0.74] Halaman Shizuku TERPISAH dari Pengaturan umum. Isi: (1) indikator izin Shizuku, (2) path direktori
+ * tujuan Shizuku (toggle + path). Sebelumnya (1) dan (2) satu kartu di Pengaturan: tombol izin berdampingan dengan
+ * toggle yang mewajibkan path, sehingga mengaktifkan izin mudah berujung mode path aktif. Kini izin berdiri sendiri;
+ * toggle path tidak berefek sebelum path disimpan (lihat `FileSorter.scanAndSort`).
+ *
+ * [Batch 1.0.76] Kartu snapshot perizinan `dumpsys` (log `diag_perm_*`) dihapus atas permintaan user; kartu status
+ * kini menampilkan indikator izin Diberikan / Belum diberikan / Tidak diketahui ([ShizukuManager.Status.permissionGranted]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -63,32 +60,9 @@ fun ShizukuScreen(
     onBack: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
-    var dumpBusy by remember { mutableStateOf(false) }
-    var dumpStatus by remember { mutableStateOf("") }
-    val runningText = stringResource(id = R.string.diag_capture_running)
-    val savedFmt = stringResource(id = R.string.diag_capture_saved_fmt)
-    val notReadyText = stringResource(id = R.string.diag_capture_err_not_ready)
-    val rejectedText = stringResource(id = R.string.diag_capture_err_rejected)
-    val serviceFmt = stringResource(id = R.string.diag_capture_err_service_fmt)
-    val storageText = stringResource(id = R.string.diag_capture_err_storage)
-    val onCollectPermissions: () -> Unit = {
-        scope.launch {
-            dumpBusy = true
-            dumpStatus = runningText
-            val result = withContext(Dispatchers.IO) { DiagnosticCaptureStore.capturePermissions(context) }
-            dumpStatus = when (result.outcome) {
-                DiagnosticCaptureStore.Outcome.SAVED -> String.format(savedFmt, result.fileName.orEmpty())
-                DiagnosticCaptureStore.Outcome.SHIZUKU_NOT_READY -> notReadyText
-                DiagnosticCaptureStore.Outcome.REJECTED -> rejectedText
-                DiagnosticCaptureStore.Outcome.SERVICE_ERROR -> String.format(serviceFmt, result.detail.orEmpty())
-                DiagnosticCaptureStore.Outcome.STORAGE_FAILED -> storageText
-            }
-            dumpBusy = false
-        }
-    }
+    // Segarkan status saat halaman dibuka supaya indikator izin tidak basi (aman: sama dengan tombol "Cek Ulang Status").
+    LaunchedEffect(Unit) { onRefreshStatus() }
 
     Scaffold(
         topBar = { VaultTopBar(title = stringResource(id = R.string.shizuku_title), onBack = onBack) }
@@ -103,28 +77,40 @@ fun ShizukuScreen(
         ) {
             Text(stringResource(id = R.string.shizuku_intro), style = MaterialTheme.typography.bodyMedium)
 
-            // (1) Status & izin -- berdiri sendiri, TIDAK mengubah mode sortir.
+            // (1) Indikator izin -- berdiri sendiri, TIDAK mengubah mode sortir.
             VaultCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionHeader(
                         title = stringResource(id = R.string.shizuku_perm_title),
                         description = stringResource(id = R.string.shizuku_perm_desc)
                     )
-                    val (statusLabel, statusColor) = when (shizukuStatus) {
-                        ShizukuManager.Status.READY -> stringResource(R.string.settings_shizuku_status_ready) to colors.primary
-                        ShizukuManager.Status.BINDING -> stringResource(R.string.settings_shizuku_status_binding) to colors.tertiary
-                        ShizukuManager.Status.PERMISSION_DENIED -> stringResource(R.string.settings_shizuku_status_permission_denied) to colors.error
-                        ShizukuManager.Status.NOT_RUNNING -> stringResource(R.string.settings_shizuku_status_not_running) to colors.error
-                        ShizukuManager.Status.NOT_INSTALLED -> stringResource(R.string.settings_shizuku_status_not_installed) to colors.onSurfaceVariant
-                        ShizukuManager.Status.ERROR -> stringResource(R.string.settings_shizuku_status_error) to colors.error
+                    val (permLabel, permColor) = when (shizukuStatus.permissionGranted) {
+                        true -> stringResource(R.string.shizuku_perm_granted) to colors.primary
+                        false -> stringResource(R.string.shizuku_perm_denied) to colors.error
+                        null -> stringResource(R.string.shizuku_perm_unknown) to colors.onSurfaceVariant
                     }
                     Text(
-                        stringResource(R.string.settings_shizuku_status_fmt, statusLabel),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = statusColor
+                        stringResource(R.string.shizuku_perm_indicator_fmt, permLabel),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = permColor
                     )
+                    // Rincian koneksi hanya bila ada yang perlu diketahui (READY dan izin-ditolak sudah jelas dari indikator).
+                    val detailLabel: String? = when (shizukuStatus) {
+                        ShizukuManager.Status.READY, ShizukuManager.Status.PERMISSION_DENIED -> null
+                        ShizukuManager.Status.BINDING -> stringResource(R.string.settings_shizuku_status_binding)
+                        ShizukuManager.Status.NOT_RUNNING -> stringResource(R.string.settings_shizuku_status_not_running)
+                        ShizukuManager.Status.NOT_INSTALLED -> stringResource(R.string.settings_shizuku_status_not_installed)
+                        ShizukuManager.Status.ERROR -> stringResource(R.string.settings_shizuku_status_error)
+                    }
+                    if (detailLabel != null) {
+                        Text(
+                            stringResource(R.string.settings_shizuku_status_fmt, detailLabel),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (shizukuStatus != ShizukuManager.Status.READY) {
+                        if (shizukuStatus.permissionGranted != true) {
                             OutlinedButton(
                                 onClick = onRequestPermission,
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
@@ -169,33 +155,6 @@ fun ShizukuScreen(
                         onClick = { onShizukuDestPathChanged(pathText) },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
                     ) { Text(stringResource(R.string.settings_shizuku_save_path)) }
-                }
-            }
-
-            // (3) Perizinan dumpsys -- snapshot sekali jalan lewat service Shizuku (hanya saat READY).
-            VaultCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(
-                        title = stringResource(id = R.string.shizuku_dump_title),
-                        description = stringResource(id = R.string.shizuku_dump_desc)
-                    )
-                    val ready = shizukuStatus == ShizukuManager.Status.READY
-                    if (!ready) {
-                        Text(
-                            stringResource(id = R.string.shizuku_dump_not_ready),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.error
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = onCollectPermissions,
-                        enabled = ready && !dumpBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                    ) { Text(stringResource(id = R.string.shizuku_dump_button)) }
-                    if (dumpStatus.isNotEmpty()) {
-                        Text(dumpStatus, style = MaterialTheme.typography.bodySmall)
-                    }
                 }
             }
         }

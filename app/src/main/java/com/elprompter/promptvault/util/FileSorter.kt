@@ -1427,7 +1427,7 @@ class FileSorter(
         )
         activityLogRepository.restoreEntries(payload.activityLog)
         moveHistoryRepository.restoreEntries(payload.moveHistory)
-        activityLogRepository.add(
+        activityLogRepository.addRecovery(
             LogLevel.SUCCESS,
             "Konfigurasi lama dipulihkan dari folder tujuan kustom (${VaultConfigBackup.BACKUP_FILE_NAME}): " +
                 "${ruleOutcome.importedCount} rule, ${payload.activityLog.size} log, ${payload.moveHistory.size} riwayat pemindahan."

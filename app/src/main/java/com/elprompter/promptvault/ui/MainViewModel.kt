@@ -665,7 +665,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
-                activityLogRepository.add(LogLevel.ERROR, "Import rule dari file gagal: $e")
+                activityLogRepository.addRecovery(LogLevel.ERROR, "Import rule dari file gagal: $e")
                 RuleConfigFile.ImportFileOutcome.Failed
             }
             onDone(outcome)
@@ -688,7 +688,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
-                activityLogRepository.add(LogLevel.ERROR, "Import rule dari teks gagal: $e")
+                activityLogRepository.addRecovery(LogLevel.ERROR, "Import rule dari teks gagal: $e")
                 RuleConfigFile.ImportFileOutcome.Failed
             }
             onDone(outcome)
@@ -718,7 +718,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             ""
         }
-        activityLogRepository.add(LogLevel.INFO, "Pengaturan dipulihkan dari file konfigurasi: ${applied.joinToString(", ")}.$shizukuNote")
+        activityLogRepository.addRecovery(LogLevel.INFO, "Pengaturan dipulihkan dari file konfigurasi: ${applied.joinToString(", ")}.$shizukuNote")
     }
 
     private suspend fun importRuleList(rules: List<Rule>, recoveredFromDamage: Boolean): RuleConfigFile.ImportFileOutcome {
@@ -779,14 +779,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             source(getApplication<Application>())
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            activityLogRepository.add(LogLevel.ERROR, "Pemindaian rule di penyimpanan gagal: $e")
+            activityLogRepository.addRecovery(LogLevel.ERROR, "Pemindaian rule di penyimpanan gagal: $e")
             null
         }
         if (result != null) {
             // [Batch 1.0.32] Rincian per file (berapa rule terbaca, rusak, tidak terbaca) supaya jumlah rule yang ditemukan bisa dijelaskan.
             // Best-effort: gagal menulis log TIDAK boleh membuat status pemindaian tersangkut.
             try {
-                activityLogRepository.add(LogLevel.INFO, RuleRecoveryScanner.describe(result))
+                activityLogRepository.addRecovery(LogLevel.INFO, RuleRecoveryScanner.describe(result))
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
             }
@@ -812,7 +812,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val plan: RuleRestorePlan? = try {
                 val chosen = _ruleRecovery.value.result?.candidates.orEmpty().filter { it.rule.id in selectedIds }
                 val outcome = withContext(Dispatchers.IO) { ruleRepository.restoreMissingRules(chosen.map { it.rule }) }
-                activityLogRepository.add(
+                activityLogRepository.addRecovery(
                     LogLevel.INFO,
                     "Pemulihan rule dari file di penyimpanan: ${outcome.toAdd.size} rule ditambahkan tanpa menimpa rule yang ada, " +
                         "${outcome.skippedExisting} sudah ada, ${outcome.skippedInvalid} tidak valid."
@@ -824,7 +824,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 outcome
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
-                activityLogRepository.add(LogLevel.ERROR, "Pemulihan rule dari file di penyimpanan gagal: $e")
+                activityLogRepository.addRecovery(LogLevel.ERROR, "Pemulihan rule dari file di penyimpanan gagal: $e")
                 null
             }
             onDone(plan)
@@ -899,11 +899,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         "Teks rule tersimpan terdeteksi rusak dan tidak ada rule utuh yang bisa dipulihkan; teks mentah dibiarkan utuh (tidak ditimpa)."
                     }
-                    activityLogRepository.add(if (heal.healed) LogLevel.WARNING else LogLevel.ERROR, message)
+                    activityLogRepository.addRecovery(if (heal.healed) LogLevel.WARNING else LogLevel.ERROR, message)
                 }
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
-                activityLogRepository.add(LogLevel.ERROR, "Pemeriksaan teks rule tersimpan gagal: $e")
+                activityLogRepository.addRecovery(LogLevel.ERROR, "Pemeriksaan teks rule tersimpan gagal: $e")
             }
             // [Batch 1.0.31] Setelah pemeriksaan di atas (rule tersimpan sudah dipulihkan semaksimal mungkin):
             // cari rule di Documents yang belum ada di aplikasi. Hanya membaca; hasilnya jadi banner di Kelola Rule.

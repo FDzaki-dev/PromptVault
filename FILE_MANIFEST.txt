@@ -100,8 +100,10 @@ app/src/main/res/xml/backup_rules.xml
 app/src/main/res/xml/data_extraction_rules.xml
 app/src/main/res/xml/file_paths.xml
 app/src/main/res/xml/widget_scan_info.xml
+app/src/test/java/com/elprompter/promptvault/data/ActivityLogEntryTest.kt
 app/src/test/java/com/elprompter/promptvault/data/RuleRepositoryPureLogicTest.kt
 app/src/test/java/com/elprompter/promptvault/data/SettingsRepositoryConstantsTest.kt
+app/src/test/java/com/elprompter/promptvault/shizuku/ShizukuStatusPermissionTest.kt
 app/src/test/java/com/elprompter/promptvault/util/ExcludePatternTest.kt
 app/src/test/java/com/elprompter/promptvault/util/FileSorterPureLogicTest.kt
 app/src/test/java/com/elprompter/promptvault/util/GlobMatcherTest.kt

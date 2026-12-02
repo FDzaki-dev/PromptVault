@@ -53,6 +53,7 @@ import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.ActivityLogEntry
 import com.elprompter.promptvault.data.LogLevel
 import com.elprompter.promptvault.data.MoveHistoryEntry
+import com.elprompter.promptvault.data.isRecovery
 import com.elprompter.promptvault.ui.components.EmptyState
 import com.elprompter.promptvault.ui.components.VaultActionSheet
 import com.elprompter.promptvault.ui.components.SortedStamp
@@ -61,6 +62,11 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/** [Batch 1.0.76] Indeks segmen: Log (sortir file), Undo Pemindahan, Pemulihan (rule). Urutan = urutan di SegmentedControl. */
+private const val TAB_LOG = 0
+private const val TAB_UNDO = 1
+private const val TAB_RECOVERY = 2
 
 /**
  * [Fitur baru 2026-08-17 -- "sweep-select to undo", permintaan eksplisit
@@ -102,7 +108,9 @@ fun ActivityLogScreen(
     onUndoMultiple: suspend (List<MoveHistoryEntry>) -> Pair<Int, Int>,
     onBack: () -> Unit
 ) {
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(TAB_LOG) }
+    // [Batch 1.0.76] Pesan pemulihan rule dipisah dari log sortir file; sumber tetap SATU tabel (lihat ActivityLogEntry.isRecovery).
+    val (recoveryEntries, sortLogEntries) = remember(logEntries) { logEntries.partition { it.isRecovery } }
     // [Roadmap Fase 2.1, 2026-08-21] Search lintas 2 tab (Log & Undo) --
     // 1 field dipakai bersama (bukan per-tab terpisah, biar tidak nambah
     // state), filter kolom BEDA per tab (message vs fileName) di titik
@@ -154,7 +162,7 @@ fun ActivityLogScreen(
                             },
                             enabled = selectedIds.isNotEmpty() && !undoInFlight
                         ) { Text(stringResource(R.string.activitylog_undo_selected_fmt, selectedIds.size)) }
-                    } else if (tab == 0) {
+                    } else if (tab != TAB_UNDO) {
                         // Batch fix (2026-08-06): user butuh cara cepat ekspor log utk
                         // analisis bug tanpa ADB/Logcat -- copy SEMUA entri log
                         // (bukan cuma yg kelihatan di layar) sbg teks plain ke clipboard,
@@ -164,10 +172,12 @@ fun ActivityLogScreen(
                         // placeholder, bukan disable, biar konsisten & tidak butuh state
                         // tambahan.
                         IconButton(onClick = {
-                            val text = if (logEntries.isEmpty()) {
+                            // [Batch 1.0.76] Salin isi tab yang sedang terbuka (Log atau Pemulihan).
+                            val copyEntries = if (tab == TAB_RECOVERY) recoveryEntries else sortLogEntries
+                            val text = if (copyEntries.isEmpty()) {
                                 resources.getString(R.string.activitylog_no_log_placeholder)
                             } else {
-                                logEntries.joinToString("\n") { entry ->
+                                copyEntries.joinToString("\n") { entry ->
                                     resources.getString(
                                         R.string.activitylog_log_export_fmt,
                                         logExportFormatter.format(Date(entry.timestampMillis)),
@@ -195,7 +205,11 @@ fun ActivityLogScreen(
     ) { padding ->
     Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
         com.elprompter.promptvault.ui.components.SegmentedControl(
-            options = listOf(stringResource(R.string.activitylog_tab_log), stringResource(R.string.activitylog_tab_undo)),
+            options = listOf(
+                stringResource(R.string.activitylog_tab_log),
+                stringResource(R.string.activitylog_tab_undo),
+                stringResource(R.string.activitylog_tab_recovery)
+            ),
             selectedIndex = tab,
             onSelect = {
                 tab = it
@@ -216,57 +230,22 @@ fun ActivityLogScreen(
             )
         }
 
-        if (tab == 0) {
-            val filteredLogEntries = remember(logEntries, query) {
-                if (query.isBlank()) logEntries
-                else logEntries.filter { it.message.contains(query, ignoreCase = true) }
-            }
-            Crossfade(targetState = filteredLogEntries.isEmpty(), label = "activityLogEmptyState", animationSpec = tween(220)) { isEmpty ->
-                if (isEmpty) {
-                    if (logEntries.isEmpty()) {
-                        EmptyState(
-                            icon = Icons.Filled.History,
-                            title = stringResource(R.string.activitylog_empty_log_title),
-                            message = stringResource(R.string.activitylog_empty_log_message),
-                            accentColor = colors.tertiary,
-                            accentContainerColor = colors.tertiaryContainer
-                        )
-                    } else {
-                        EmptyState(
-                            icon = Icons.Filled.SearchOff,
-                            title = stringResource(R.string.activitylog_no_results_title),
-                            message = stringResource(R.string.activitylog_no_results_message_fmt, query),
-                            accentColor = colors.tertiary,
-                            accentContainerColor = colors.tertiaryContainer
-                        )
-                    }
-                } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        items(filteredLogEntries, key = { it.id }) { entry ->
-                            val entryColor = when (entry.level) {
-                                LogLevel.SUCCESS -> colors.primary
-                                LogLevel.WARNING -> colors.tertiary
-                                LogLevel.ERROR -> colors.error
-                                LogLevel.INFO -> colors.onSurfaceVariant
-                            }
-                            VaultCard(modifier = Modifier.fillMaxWidth().animateItem(fadeInSpec = null, fadeOutSpec = null)) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(formatter.format(Date(entry.timestampMillis)), style = MaterialTheme.typography.labelSmall)
-                                        Text(entry.message, color = entryColor, style = MaterialTheme.typography.bodyMedium)
-                                    }
-                                    if (entry.level == LogLevel.SUCCESS && entry.message.contains("->")) {
-                                        SortedStamp()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        if (tab == TAB_LOG) {
+            LogEntryList(
+                entries = sortLogEntries,
+                query = query,
+                emptyTitle = stringResource(R.string.activitylog_empty_log_title),
+                emptyMessage = stringResource(R.string.activitylog_empty_log_message),
+                formatter = formatter
+            )
+        } else if (tab == TAB_RECOVERY) {
+            LogEntryList(
+                entries = recoveryEntries,
+                query = query,
+                emptyTitle = stringResource(R.string.activitylog_empty_recovery_title),
+                emptyMessage = stringResource(R.string.activitylog_empty_recovery_message),
+                formatter = formatter
+            )
         } else {
             // Fitur UNDO: file yang salah pindah bisa dikembalikan dari dalam app,
             // tanpa perlu file manager manual. Selesai & jalan penuh (bukan lagi TODO) --
@@ -495,5 +474,72 @@ fun ActivityLogScreen(
             },
             onDismiss = { pendingBatchUndo = null }
         )
+    }
+}
+
+/**
+ * [Batch 1.0.76] Daftar pesan log + empty state + pencarian, dipakai DUA tab: "Log" (sortir file) dan "Pemulihan"
+ * (pemindaian/pemulihan/impor rule). Isi dipindah apa adanya dari blok tab Log lama; hanya sumber [entries] dan teks
+ * empty state yang jadi parameter.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LogEntryList(
+    entries: List<ActivityLogEntry>,
+    query: String,
+    emptyTitle: String,
+    emptyMessage: String,
+    formatter: SimpleDateFormat
+) {
+    val colors = MaterialTheme.colorScheme
+    val filteredLogEntries = remember(entries, query) {
+        if (query.isBlank()) entries
+        else entries.filter { it.message.contains(query, ignoreCase = true) }
+    }
+    Crossfade(targetState = filteredLogEntries.isEmpty(), label = "activityLogEmptyState", animationSpec = tween(220)) { isEmpty ->
+        if (isEmpty) {
+            if (entries.isEmpty()) {
+                EmptyState(
+                    icon = Icons.Filled.History,
+                    title = emptyTitle,
+                    message = emptyMessage,
+                    accentColor = colors.tertiary,
+                    accentContainerColor = colors.tertiaryContainer
+                )
+            } else {
+                EmptyState(
+                    icon = Icons.Filled.SearchOff,
+                    title = stringResource(R.string.activitylog_no_results_title),
+                    message = stringResource(R.string.activitylog_no_results_message_fmt, query),
+                    accentColor = colors.tertiary,
+                    accentContainerColor = colors.tertiaryContainer
+                )
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
+                items(filteredLogEntries, key = { it.id }) { entry ->
+                    val entryColor = when (entry.level) {
+                        LogLevel.SUCCESS -> colors.primary
+                        LogLevel.WARNING -> colors.tertiary
+                        LogLevel.ERROR -> colors.error
+                        LogLevel.INFO -> colors.onSurfaceVariant
+                    }
+                    VaultCard(modifier = Modifier.fillMaxWidth().animateItem(fadeInSpec = null, fadeOutSpec = null)) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(formatter.format(Date(entry.timestampMillis)), style = MaterialTheme.typography.labelSmall)
+                                Text(entry.message, color = entryColor, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (entry.level == LogLevel.SUCCESS && entry.message.contains("->")) {
+                                SortedStamp()
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
