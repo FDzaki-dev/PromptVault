@@ -3,6 +3,20 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FITUR+FIX] Halaman Shizuku terpisah (izin, path direktori, dumpsys); Mode Shizuku tanpa path = sortir langsung -- Batch 1.0.74 (2026-12-02)
+
+Laporan user (uji HP setelah R8 Batch 1.0.73): sortir yang dulu langsung kini minta path folder penyimpanan manual karena izin Shizuku aktif; minta halaman Shizuku khusus path direktori dan perizinan dumpsys. Laporan CI run 77 (commit 1e530b5 = Batch 1.0.73, sisi debug): hijau (tes 217, ArchUnit 8/0, SpotBugs 0, detekt 0, lint 0 error / 2 warning).
+
+Akar masalah dari sumber (bukan asumsi): (a) path hanya diwajibkan lewat cabang `FileSorter.scanAndSort` -> `getUseShizuku()` = true -> `scanAndSortViaShizuku`, yang menolak scan bila path kosong; (b) tidak ada kode yang menyalakan toggle saat izin diberikan: satu-satunya penulis `use_shizuku` = toggle di kartu "Mode Shizuku" yang SATU KARTU dengan tombol "Minta Izin Shizuku" (Diagnostik juga mengarahkan user ke kartu itu untuk memberi izin); (c) R8 tidak menyentuh nilai DataStore (kunci string, `data.**` di-keep): sebab R8 -> regresi TIDAK terbukti dari sumber; penyebab pasti di HP NOT VERIFIED (dugaan: toggle sempat ON dari uji sebelumnya).
+
+- Halaman baru `ShizukuScreen` (rute `shizuku`, dari Pengaturan > "Buka Halaman Shizuku"): kartu (1) status + izin (berdiri sendiri, tidak mengubah mode sortir), (2) toggle + path direktori tujuan, (3) "Kumpulkan Perizinan (dumpsys)". Kartu Mode Shizuku lama di Pengaturan diganti kartu tautan.
+- `FileSorter.scanAndSort`: jalur Shizuku hanya bila toggle ON DAN path tersimpan tak kosong. Toggle ON + path kosong = sortir langsung ke tujuan biasa (analog SAF NotConfigured). Path terisi tapi folder tidak ada tetap menghentikan scan; root tidak dibuat otomatis (aturan 2026-08-17 tidak berubah). Teks pesan di Log dan string layar diarahkan ke "Pengaturan > Shizuku".
+- Dumpsys kembali (dihapus dari Diagnostik di 1.0.41 atas permintaan satu tombol; kini di halaman Shizuku): kontrak IPC `collectPermissionDump(packageName)` (ditaruh paling akhir), service menjalankan `dumpsys package <paket>` lalu `cmd appops get <paket>` (baca-saja, hardcode, nama paket divalidasi regex, timeout 10 detik per perintah, total maks ~520 KB di bawah buffer Binder). `DiagnosticCaptureStore.capturePermissions` menyimpan `diag_perm_*.txt` (folder + FIFO 50 sama dengan logcat). User-service Shizuku versi 4 -> 5. Diagnostik tetap SATU tombol logcat.
+- Berubah (8 berkas kode + `strings.xml`; pembenaran >5 berkas: kontrak AIDL berubah): `IFileOpsService.aidl`, `FileOpsUserService.kt`, `ShizukuManager.kt`, `DiagnosticCaptureStore.kt`, `FileSorter.kt`, `ShizukuScreen.kt` (BARU), `SettingsScreen.kt`, `MainActivity.kt`. Konstanta rute di `ShizukuScreen.kt` (bukan `Routes`) demi batas 8 berkas. Tanpa tes baru (batas 8 berkas).
+
+Terverifikasi: kotlinc 2.1.20 0 parse error di 7 berkas; selisih error vs baseline hanya referensi pustaka (tanpa classpath Android); `strings.xml` valid XML. NOT VERIFIED: build penuh (CI), perilaku di HP, `dumpsys`/`cmd appops` lewat Shizuku di Android 12+, R8 release (`minifyReleaseWithR8` hanya di build.yml).
+Rollback: 8 berkas kode di atas + `strings.xml` ke Batch 1.0.73.
+
 ## [BUILD] R8 minify + shrinkResources release AKTIF -- Batch 1.0.73 (2026-12-02)
 
 Permintaan user: "Aktifkan R8/shrinking. Tapi jangan sampai merusak logika!!". Laporan CI run 76 (commit 88663b5 = Batch 1.0.72) TIDAK dapat dipakai: semua tugas gagal saat konfigurasi karena Maven Central membalas 429 (Too Many Requests) pada `kotlin-stdlib:2.4.21` (infrastruktur, bukan kode); filter SpotBugs 1.0.72 tetap NOT VERIFIED.

@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.ConflictStrategy
 import com.elprompter.promptvault.data.SettingsRepository
-import com.elprompter.promptvault.shizuku.ShizukuManager
 import com.elprompter.promptvault.ui.MainViewModel
 import com.elprompter.promptvault.update.DownloadState
 import com.elprompter.promptvault.update.GithubAssetDto
@@ -71,7 +70,6 @@ import com.elprompter.promptvault.ui.components.ToggleRow
 import com.elprompter.promptvault.ui.components.VaultActionSheet
 import com.elprompter.promptvault.ui.components.VaultCard
 import com.elprompter.promptvault.ui.components.VaultTopBar
-import com.elprompter.promptvault.ui.components.WarningBanner
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -104,14 +102,9 @@ fun SettingsScreen(
     vaultRestoreOffer: MainViewModel.VaultRestoreOfferUi?,
     onConfirmVaultRestore: () -> Unit,
     onDismissVaultRestore: () -> Unit,
-    // [Fitur baru 2026-08-17, integrasi Shizuku]
-    shizukuStatus: ShizukuManager.Status,
-    shizukuDestPath: String?,
-    useShizuku: Boolean,
-    onUseShizukuChanged: (Boolean) -> Unit,
-    onShizukuDestPathChanged: (String) -> Unit,
-    onRequestShizukuPermission: () -> Unit,
-    onRefreshShizukuStatus: () -> Unit,
+    // [Batch 1.0.74] Seluruh pengaturan Shizuku (izin, path direktori, dumpsys) pindah ke ShizukuScreen; di sini
+    // tinggal pintu masuknya.
+    onOpenShizuku: () -> Unit,
     // [Fitur baru, batch "Panduan User Baru" 2026-08-17] Entry point kedua ke
     // PanduanScreen (yang pertama ada di grouped menu Home) -- ditaruh di
     // sini juga krn Pengaturan adalah layar yang paling sering dibuka user
@@ -391,75 +384,18 @@ fun SettingsScreen(
                 }
             }
 
-            // [Fitur baru 2026-08-17, integrasi Shizuku -- permintaan eksplisit
-            // user] Alternatif folder tujuan kustom yang bypass SAF/Scoped
-            // Storage sepenuhnya lewat proses privileged Shizuku (lihat
-            // shizuku/ShizukuManager.kt & FileSorter.scanAndSortViaShizuku).
-            // SALING EKSKLUSIF dengan kartu SAF di atas -- kalau `useShizuku`
-            // aktif, FileSorter TIDAK menyentuh cabang SAF sama sekali.
+            // [Batch 1.0.74] Pintu masuk ke halaman Shizuku (izin, path direktori tujuan, dumpsys). Dulu kartu ini memuat
+            // toggle + path + tombol izin sekaligus; dipisah supaya mengaktifkan izin tidak mewajibkan path.
             VaultCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // [Refactor rapi-rapi 2026-08-27, tanpa ubah behavior]
-                    // diekstrak jadi `ToggleRow` bersama, lihat KDoc-nya.
-                    ToggleRow(
-                        label = stringResource(R.string.settings_shizuku_section_title),
-                        checked = useShizuku,
-                        onCheckedChange = onUseShizukuChanged,
-                        style = MaterialTheme.typography.titleMedium,
-                        accentColor = colors.primary
+                    SectionHeader(
+                        title = stringResource(R.string.settings_shizuku_section_title),
+                        description = stringResource(R.string.settings_shizuku_section_desc)
                     )
-                    Text(
-                        stringResource(R.string.settings_shizuku_section_desc),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-
-                    val (statusLabel, statusColor) = when (shizukuStatus) {
-                        ShizukuManager.Status.READY -> stringResource(R.string.settings_shizuku_status_ready) to colors.primary
-                        ShizukuManager.Status.BINDING -> stringResource(R.string.settings_shizuku_status_binding) to colors.tertiary
-                        ShizukuManager.Status.PERMISSION_DENIED -> stringResource(R.string.settings_shizuku_status_permission_denied) to colors.error
-                        ShizukuManager.Status.NOT_RUNNING -> stringResource(R.string.settings_shizuku_status_not_running) to colors.error
-                        ShizukuManager.Status.NOT_INSTALLED -> stringResource(R.string.settings_shizuku_status_not_installed) to colors.onSurfaceVariant
-                        ShizukuManager.Status.ERROR -> stringResource(R.string.settings_shizuku_status_error) to colors.error
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.settings_shizuku_status_fmt, statusLabel), style = MaterialTheme.typography.bodySmall, color = statusColor)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (shizukuStatus != ShizukuManager.Status.READY) {
-                            OutlinedButton(
-                                onClick = onRequestShizukuPermission,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                            ) { Text(stringResource(R.string.settings_shizuku_request_permission)) }
-                        }
-                        OutlinedButton(
-                            onClick = onRefreshShizukuStatus,
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurfaceVariant)
-                        ) { Text(stringResource(R.string.settings_shizuku_recheck_status)) }
-                    }
-
-                    if (useShizuku) {
-                        // [Fitur baru 2026-08-17, permintaan eksplisit user --
-                        // "berikan warning sejelas-jelasnya"] Sama seperti
-                        // kartu SAF di atas: SATU peringatan yang TIDAK BOLEH
-                        // terlewat -- root folder Shizuku juga TIDAK PERNAH
-                        // dibuat otomatis (lihat FileSorter.scanAndSortViaShizuku,
-                        // yang MENOLAK scan kalau root belum ada, bukan
-                        // membuatnya diam-diam).
-                        WarningBanner(stringResource(R.string.settings_shizuku_path_warning))
-                        var pathText by remember(shizukuDestPath) { mutableStateOf(shizukuDestPath.orEmpty()) }
-                        OutlinedTextField(
-                            value = pathText,
-                            onValueChange = { pathText = it },
-                            label = { Text(stringResource(R.string.settings_shizuku_path_label)) },
-                            placeholder = { Text(stringResource(R.string.settings_shizuku_path_placeholder)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedButton(
-                            onClick = { onShizukuDestPathChanged(pathText) },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                        ) { Text(stringResource(R.string.settings_shizuku_save_path)) }
-                    }
+                    OutlinedButton(
+                        onClick = onOpenShizuku,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
+                    ) { Text(stringResource(R.string.settings_shizuku_open_button)) }
                 }
             }
 

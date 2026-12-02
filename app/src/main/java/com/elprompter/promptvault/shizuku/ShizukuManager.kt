@@ -57,7 +57,8 @@ object ShizukuManager {
             // collectPermissionDump dihapus; proses user-service lama (kontrak/penyaring lama) tidak boleh
             // dipakai ulang. Batch 1.0.40: 1 -> 2 (collectLogcat/collectPermissionDump ditambah).
             // Batch 1.0.42: 3 -> 4 karena batas baris/karakter logcat di service naik (kontrak AIDL tetap).
-            .version(4)
+            // Batch 1.0.74: 4 -> 5 karena collectPermissionDump ditambah di AIDL (tab Shizuku).
+            .version(5)
     }
 
     private val serviceConnection = object : ServiceConnection {

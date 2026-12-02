@@ -33,4 +33,10 @@ interface IFileOpsService {
     // tidak valid). Batch 1.0.41: parameter packageName ditambah, collectPermissionDump
     // dihapus (user hanya mau satu tombol logcat).
     String collectLogcat(int pid, int maxLines, String packageName);
+
+    // Batch 1.0.74, tab Shizuku: snapshot perizinan app (SEKALI JALAN, baca-saja) = `dumpsys package <paket>`
+    // lalu `cmd appops get <paket>`. Ditaruh PALING AKHIR (nomor transaksi method lama tidak bergeser).
+    // Perintah di-hardcode di service (whitelist), hanya argumen nama paket yang divalidasi regex.
+    // null = nama paket tidak valid. Kegagalan tak terduga dikembalikan sebagai stacktrace mentah.
+    String collectPermissionDump(String packageName);
 }

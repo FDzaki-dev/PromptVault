@@ -77,6 +77,8 @@ import com.elprompter.promptvault.ui.Routes
 import com.elprompter.promptvault.ui.screens.ActivityLogScreen
 import com.elprompter.promptvault.ui.screens.AddEditRuleScreen
 import com.elprompter.promptvault.ui.screens.DiagnosticsScreen
+import com.elprompter.promptvault.ui.screens.ROUTE_SHIZUKU
+import com.elprompter.promptvault.ui.screens.ShizukuScreen
 import com.elprompter.promptvault.ui.screens.HomeScreen
 import com.elprompter.promptvault.ui.screens.OnboardingScreen
 import com.elprompter.promptvault.ui.screens.PanduanScreen
@@ -483,9 +485,6 @@ private fun PromptVaultRoot(
             val safAccessLost by viewModel.safAccessLost.collectAsStateWithLifecycle()
             // [Fitur baru 2026-08-18, "selamatkan uninstall"] lihat KDoc lengkap di MainViewModel.
             val vaultRestoreOffer by viewModel.vaultRestoreOffer.collectAsStateWithLifecycle()
-            val shizukuStatus by viewModel.shizukuStatus.collectAsStateWithLifecycle()
-            val shizukuDestPath by viewModel.shizukuDestPath.collectAsStateWithLifecycle()
-            val useShizuku by viewModel.useShizuku.collectAsStateWithLifecycle()
             // [Fitur baru 2026-08-19, Release Downloader Spec]
             val updateCheckState by viewModel.updateCheckState.collectAsStateWithLifecycle()
             val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
@@ -510,13 +509,7 @@ private fun PromptVaultRoot(
                 vaultRestoreOffer = vaultRestoreOffer,
                 onConfirmVaultRestore = { viewModel.confirmVaultRestore() },
                 onDismissVaultRestore = { viewModel.dismissVaultRestoreOffer() },
-                shizukuStatus = shizukuStatus,
-                shizukuDestPath = shizukuDestPath,
-                useShizuku = useShizuku,
-                onUseShizukuChanged = { viewModel.setUseShizuku(it) },
-                onShizukuDestPathChanged = { viewModel.setShizukuDestPath(it) },
-                onRequestShizukuPermission = { viewModel.requestShizukuPermission() },
-                onRefreshShizukuStatus = { viewModel.refreshShizukuStatus() },
+                onOpenShizuku = { navController.navigate(ROUTE_SHIZUKU) },
                 onOpenPanduan = { navController.navigate(Routes.PANDUAN) },
                 updateCheckState = updateCheckState,
                 downloadState = downloadState,
@@ -527,6 +520,21 @@ private fun PromptVaultRoot(
                 githubToken = githubToken,
                 onGithubTokenChanged = { viewModel.setGithubToken(it) },
                 onClearGithubToken = { viewModel.clearGithubToken() },
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(ROUTE_SHIZUKU) {
+            val shizukuStatus by viewModel.shizukuStatus.collectAsStateWithLifecycle()
+            val shizukuDestPath by viewModel.shizukuDestPath.collectAsStateWithLifecycle()
+            val useShizuku by viewModel.useShizuku.collectAsStateWithLifecycle()
+            ShizukuScreen(
+                shizukuStatus = shizukuStatus,
+                useShizuku = useShizuku,
+                shizukuDestPath = shizukuDestPath,
+                onUseShizukuChanged = { viewModel.setUseShizuku(it) },
+                onShizukuDestPathChanged = { viewModel.setShizukuDestPath(it) },
+                onRequestPermission = { viewModel.requestShizukuPermission() },
+                onRefreshStatus = { viewModel.refreshShizukuStatus() },
                 onBack = { navController.popBackStack() }
             )
         }

@@ -405,7 +405,12 @@ class FileSorter(
         // SettingsRepository.useShizukuFlow). Kalau aktif, cabang SAF di
         // bawah SAMA SEKALI tidak dieksekusi -- tidak ada campur logika 2
         // mode custom-destination dalam 1 scan.
-        if (settingsRepository.getUseShizuku()) {
+        //
+        // [Batch 1.0.74] Mode Shizuku hanya berlaku bila path folder tujuan SUDAH diisi. Toggle ON + path kosong =
+        // "belum dikonfigurasi" (analog SAF NotConfigured): sortir tetap LANGSUNG ke tujuan biasa, TIDAK dihentikan
+        // dengan error "wajib isi path". Path yang SUDAH diisi tapi foldernya tidak ada tetap MENGHENTIKAN scan
+        // (scanAndSortViaShizuku, aturan lama tidak berubah: tidak fallback diam-diam, root tidak dibuat otomatis).
+        if (settingsRepository.getUseShizuku() && !settingsRepository.getShizukuDestPath().isNullOrBlank()) {
             return@withLock scanAndSortViaShizuku()
         }
         // Titik cabang TUNGGAL untuk resolusi folder TUJUAN kustom -- AMAN
@@ -521,14 +526,14 @@ class FileSorter(
             activityLogRepository.add(
                 LogLevel.ERROR,
                 "Mode Shizuku aktif tapi service belum siap (Shizuku belum jalan / izin belum diberikan / masih proses menyambung). " +
-                    "Buka Pengaturan > Mode Shizuku untuk cek status & minta izin."
+                    "Buka Pengaturan > Shizuku untuk cek status & minta izin."
             )
             return@withContext ScanResult(0, 0, foldersUnreadable = false, overlapWarnings = emptyList(), shizukuNotReady = true)
         }
 
         val rootPath = settingsRepository.getShizukuDestPath()
         if (rootPath.isNullOrBlank()) {
-            activityLogRepository.add(LogLevel.ERROR, "Mode Shizuku aktif tapi folder tujuan belum diisi di Pengaturan.")
+            activityLogRepository.add(LogLevel.ERROR, "Mode Shizuku aktif tapi folder tujuan belum diisi (Pengaturan > Shizuku).")
             return@withContext ScanResult(0, 0, foldersUnreadable = false, overlapWarnings = emptyList(), shizukuNotReady = true)
         }
 
@@ -543,13 +548,13 @@ class FileSorter(
                 LogLevel.ERROR,
                 "Folder tujuan Shizuku \"$rootPath\" TIDAK DITEMUKAN. Aplikasi ini TIDAK PERNAH membuat folder root " +
                     "secara otomatis -- buat folder itu sendiri lewat file manager dulu (persis path yang kamu isi di " +
-                    "Pengaturan), baru scan lagi. Scan DIHENTIKAN, tidak fallback ke Downloads."
+                    "Pengaturan > Shizuku), baru scan lagi. Scan DIHENTIKAN, tidak fallback ke Downloads."
             )
             return@withContext ScanResult(0, 0, foldersUnreadable = false, overlapWarnings = emptyList(), shizukuRootMissing = true)
         }
         val rootIsDir = try { service.isDirectory(rootPath) } catch (e: Exception) { false }
         if (!rootIsDir) {
-            activityLogRepository.add(LogLevel.ERROR, "Folder tujuan Shizuku \"$rootPath\" ada, tapi itu FILE, bukan folder. Perbaiki path di Pengaturan.")
+            activityLogRepository.add(LogLevel.ERROR, "Folder tujuan Shizuku \"$rootPath\" ada, tapi itu FILE, bukan folder. Perbaiki path di Pengaturan > Shizuku.")
             return@withContext ScanResult(0, 0, foldersUnreadable = false, overlapWarnings = emptyList(), shizukuRootMissing = true)
         }
 
@@ -782,7 +787,7 @@ class FileSorter(
     private suspend fun undoShizuku(entry: MoveHistoryEntry): Boolean {
         val service = shizukuServiceProvider()
         if (service == null) {
-            activityLogRepository.add(LogLevel.ERROR, "Undo gagal: service Shizuku belum siap. Buka Pengaturan > Mode Shizuku, pastikan status Siap, lalu coba lagi.")
+            activityLogRepository.add(LogLevel.ERROR, "Undo gagal: service Shizuku belum siap. Buka Pengaturan > Shizuku, pastikan status Siap, lalu coba lagi.")
             return false
         }
         return try {
