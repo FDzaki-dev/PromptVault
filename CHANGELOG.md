@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX UI] Gestur back geser ala iOS, bukan fade -- Batch 1.0.80 (2026-12-02)
+
+Laporan user: transisi sudah bagus ala iOS, tetapi gestur back malah fade yang aneh.
+
+- Akar, dari sumber + NavHost androidx-main: Batch 1.0.69 menjadikan back (tombol dan predictive back) fade-through berurutan (layar keluar memudar 70 ms, layar tujuan memudar masuk 150 ms tertunda). Saat gestur progres sapuan menyapu timeline itu: layar keluar sudah lenyap pada ~1/3 sapuan, layar kosong, baru layar tujuan muncul memudar. Fade-through dulu dipilih karena layar Cosmic Orange/Midnight Forest transparan (latar digambar sekali di root), sehingga geseran biasa menumpuk isi dua layar.
+- `MainActivity.kt`, transisi: `popEnter/popExit` + `predictivePopEnter/predictivePopExit` = geser 260 ms tanpa fade dan tanpa scale. Layar keluar bergeser penuh ke tepi (`slideOutHorizontally { it }`), layar tujuan paralaks dari -1/4 lebar. Gestur memakai `LinearEasing` (posisi layar mengikuti jari), tombol back `FastOutSlowInEasing`; arah mengikuti sisi sapuan (tepi kanan -> ke kiri). Konstanta `NAV_POP_OUT_MS`/`NAV_POP_IN_MS`/`NAV_POP_TOTAL_MS` diganti `NAV_POP_MS` + `NAV_POP_PARALLAX_DIVISOR`. Navigasi MAJU tidak diubah.
+- `MainActivity.kt`, `vaultComposable` + `PopSheet` (BARU, privat): semua 10 tujuan NavHost kini lewat pembungkus ini. Layar yang sedang keluar karena back (state keluar DAN teratas di `currentBackStack` saat gestur, atau sudah tidak ada di back stack setelah pop) menggambar `cosmicBackdrop()`/`forestBackdrop()` sendiri di bawah isinya, jadi opak saat bergeser dan teks layar tujuan di baliknya tidak tembus. Hanya untuk dua tema berlatar transparan; tema lain sudah opak lewat `Scaffold`. Layar yang keluar karena navigasi maju masih ada di back stack dan bukan yang teratas, jadi tidak terkena. Biaya: satu layer offscreen tambahan hanya selama layar keluar karena back.
+- Dari sumber NavHost: back prediktif memakai `SeekableTransitionState.seekTo(progress, entriPrevious)` dan back stack baru dipop saat commit; layar tujuan ber-zIndex satu tingkat di bawah layar keluar, jadi layar keluar selalu di atas.
+- 1 berkas kode, tanpa tes baru (harapan CI tetap 237). `FILE_MANIFEST.txt` diregenerasi dari isi disk (daftar lama kurang 32 berkas; daftar berkas ZIP tidak berubah dari Batch 1.0.79).
+
+NOT VERIFIED (hanya CI/device): kompilasi (sandbox tanpa Gradle/SDK; hanya `preflight_check.sh` dan parse sintaks kotlinc 2.2.21 yang lolos), kemulusan frame pertama gestur (layer latar baru dirender saat gestur mulai), kecocokan easing saat gestur di-commit, tampilan di Midnight Forest dan Cosmic Orange. Cek di HP: sapuan back dari tepi kiri dan kanan, batalkan sapuan di tengah, tombol back, navigasi maju tetap seperti sebelumnya.
+Rollback: `MainActivity.kt` ke Batch 1.0.79.
+
 ## [FIX UI] Beranda muat satu layar lagi + lekuk baris menu tampak pada ketukan biasa -- Batch 1.0.79 (2026-12-02)
 
 Laporan user (screenshot Beranda): (1) dulu tab Beranda muat satu layar, kini menu Diagnostik baru terjangkau setelah menggulir sedikit; (2) efek sumur/lekuk pada kartu hanya tampak saat ditekan-tahan, pada ketukan biasa tidak terlihat.

@@ -1,6 +1,7 @@
 # FILE_MANIFEST.txt -- Sortify (dulu PromptVault)
-# Regenerasi otomatis dari isi disk aktual (find), v8.30.5, 2026-08-24
+# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.80, 2026-12-02
 
+.github/workflows/android-artifact.yml
 .github/workflows/build.yml
 .gitignore
 CHANGELOG.md
@@ -11,6 +12,7 @@ README.md
 ROADMAP.md
 TROUBLESHOOTING.md
 app/build.gradle.kts
+app/lint.xml
 app/proguard-rules.pro
 app/src/main/AndroidManifest.xml
 app/src/main/aidl/com/elprompter/promptvault/shizuku/IFileOpsService.aidl
@@ -32,14 +34,17 @@ app/src/main/java/com/elprompter/promptvault/data/db/AppDatabase.kt
 app/src/main/java/com/elprompter/promptvault/data/db/Converters.kt
 app/src/main/java/com/elprompter/promptvault/data/db/MoveHistoryDao.kt
 app/src/main/java/com/elprompter/promptvault/data/db/MoveHistoryEntity.kt
+app/src/main/java/com/elprompter/promptvault/shizuku/DiagnosticCommands.kt
 app/src/main/java/com/elprompter/promptvault/shizuku/FileOpsUserService.kt
 app/src/main/java/com/elprompter/promptvault/shizuku/ShizukuManager.kt
 app/src/main/java/com/elprompter/promptvault/ui/MainViewModel.kt
 app/src/main/java/com/elprompter/promptvault/ui/Navigation.kt
 app/src/main/java/com/elprompter/promptvault/ui/components/EmptyState.kt
 app/src/main/java/com/elprompter/promptvault/ui/components/GroupedListRow.kt
+app/src/main/java/com/elprompter/promptvault/ui/components/InsetWell.kt
 app/src/main/java/com/elprompter/promptvault/ui/components/PressScale.kt
 app/src/main/java/com/elprompter/promptvault/ui/components/RuleCard.kt
+app/src/main/java/com/elprompter/promptvault/ui/components/RuleRecoveryUi.kt
 app/src/main/java/com/elprompter/promptvault/ui/components/SectionHeader.kt
 app/src/main/java/com/elprompter/promptvault/ui/components/SegmentedControl.kt
 app/src/main/java/com/elprompter/promptvault/ui/components/SortedStamp.kt
@@ -64,8 +69,13 @@ app/src/main/java/com/elprompter/promptvault/ui/screens/ShizukuScreen.kt
 app/src/main/java/com/elprompter/promptvault/ui/screens/SkippedFilesScreen.kt
 app/src/main/java/com/elprompter/promptvault/ui/screens/StatisticsScreen.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/Color.kt
+app/src/main/java/com/elprompter/promptvault/ui/theme/CosmicTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/CupertinoTokens.kt
+app/src/main/java/com/elprompter/promptvault/ui/theme/Depth.kt
+app/src/main/java/com/elprompter/promptvault/ui/theme/ForestTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/GlassTokens.kt
+app/src/main/java/com/elprompter/promptvault/ui/theme/InsetWellTokens.kt
+app/src/main/java/com/elprompter/promptvault/ui/theme/Material3Tokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/NeumorphTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/Shapes.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/TactileTokens.kt
@@ -74,10 +84,14 @@ app/src/main/java/com/elprompter/promptvault/ui/theme/Type.kt
 app/src/main/java/com/elprompter/promptvault/update/UpdateModels.kt
 app/src/main/java/com/elprompter/promptvault/update/UpdateRepository.kt
 app/src/main/java/com/elprompter/promptvault/util/CrashLogger.kt
+app/src/main/java/com/elprompter/promptvault/util/DiagnosticCaptureStore.kt
 app/src/main/java/com/elprompter/promptvault/util/FileSorter.kt
 app/src/main/java/com/elprompter/promptvault/util/GlobMatcher.kt
+app/src/main/java/com/elprompter/promptvault/util/RuleConfigFile.kt
 app/src/main/java/com/elprompter/promptvault/util/RuleFolderNameValidator.kt
+app/src/main/java/com/elprompter/promptvault/util/RuleJsonSalvage.kt
 app/src/main/java/com/elprompter/promptvault/util/RuleOverlapChecker.kt
+app/src/main/java/com/elprompter/promptvault/util/RuleRecoveryScanner.kt
 app/src/main/java/com/elprompter/promptvault/util/VaultConfigBackup.kt
 app/src/main/java/com/elprompter/promptvault/widget/ScanWidgetProvider.kt
 app/src/main/java/com/elprompter/promptvault/worker/AutoSortLifecycleLogic.kt
@@ -89,10 +103,10 @@ app/src/main/java/com/elprompter/promptvault/worker/ScanExecution.kt
 app/src/main/java/com/elprompter/promptvault/worker/WorkScheduler.kt
 app/src/main/res/drawable-v31/widget_scan_background.xml
 app/src/main/res/drawable/ic_launcher_foreground.xml
+app/src/main/res/drawable/ic_launcher_monochrome.xml
 app/src/main/res/drawable/widget_scan_background.xml
 app/src/main/res/layout/widget_scan.xml
-app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+app/src/main/res/mipmap-anydpi/ic_launcher.xml
 app/src/main/res/values/colors.xml
 app/src/main/res/values/strings.xml
 app/src/main/res/values/themes.xml
@@ -100,21 +114,37 @@ app/src/main/res/xml/backup_rules.xml
 app/src/main/res/xml/data_extraction_rules.xml
 app/src/main/res/xml/file_paths.xml
 app/src/main/res/xml/widget_scan_info.xml
+app/src/test/java/com/elprompter/promptvault/ArchitectureTest.kt
 app/src/test/java/com/elprompter/promptvault/data/ActivityLogEntryTest.kt
 app/src/test/java/com/elprompter/promptvault/data/RuleRepositoryPureLogicTest.kt
 app/src/test/java/com/elprompter/promptvault/data/SettingsRepositoryConstantsTest.kt
+app/src/test/java/com/elprompter/promptvault/shizuku/DiagnosticCommandsTest.kt
 app/src/test/java/com/elprompter/promptvault/shizuku/ShizukuStatusPermissionTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/CosmicTokensTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/DepthTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/ForestPaletteContrastTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/ForestTokensTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/InsetWellTokensTest.kt
+app/src/test/java/com/elprompter/promptvault/util/DiagnosticCaptureStoreTest.kt
 app/src/test/java/com/elprompter/promptvault/util/ExcludePatternTest.kt
 app/src/test/java/com/elprompter/promptvault/util/FileSorterPureLogicTest.kt
 app/src/test/java/com/elprompter/promptvault/util/GlobMatcherTest.kt
 app/src/test/java/com/elprompter/promptvault/util/MimeTypeForFileNameTest.kt
 app/src/test/java/com/elprompter/promptvault/util/MultiPatternAndSizeTest.kt
+app/src/test/java/com/elprompter/promptvault/util/RuleConfigFileTest.kt
 app/src/test/java/com/elprompter/promptvault/util/RuleFolderNameValidatorTest.kt
+app/src/test/java/com/elprompter/promptvault/util/RuleJsonSalvageTest.kt
 app/src/test/java/com/elprompter/promptvault/util/RuleOverlapCheckerTest.kt
+app/src/test/java/com/elprompter/promptvault/util/RuleRecoveryScannerTest.kt
 app/src/test/java/com/elprompter/promptvault/util/VaultConfigBackupTest.kt
 app/src/test/java/com/elprompter/promptvault/worker/AutoSortLifecycleLogicTest.kt
 build.gradle.kts
+config/detekt/detekt-typed.yml
+config/detekt/detekt.yml
+config/spotbugs/exclude.xml
+config/spotbugs/spotbugs.gradle.kts
+docs/archive/PROJECT_STATE_ARCHIVE.md
+docs/archive/RIWAYAT_PROJECT_STATE.md
 gradle.properties
 scripts/preflight_check.sh
 settings.gradle.kts

@@ -16,6 +16,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -65,6 +69,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -86,6 +94,7 @@ import com.elprompter.promptvault.ui.screens.RuleListScreen
 import com.elprompter.promptvault.ui.screens.SettingsScreen
 import com.elprompter.promptvault.ui.screens.SkippedFilesScreen
 import com.elprompter.promptvault.ui.theme.AppBackground
+import com.elprompter.promptvault.ui.theme.LocalThemeStyle
 import com.elprompter.promptvault.ui.theme.PromptVaultTheme
 import com.elprompter.promptvault.ui.theme.cosmicBackdrop
 import com.elprompter.promptvault.ui.theme.forestBackdrop
@@ -207,14 +216,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Durasi fase "layar keluar memudar" pada transisi back (ms). */
-private const val NAV_POP_OUT_MS = 70
+/** Durasi transisi back (ms): layar keluar bergeser penuh ke tepi, layar tujuan bergeser paralaks dari belakangnya. */
+private const val NAV_POP_MS = 260
 
-/** Durasi fase "layar tujuan memudar masuk" pada transisi back (ms); mulai SETELAH fase keluar selesai. */
-private const val NAV_POP_IN_MS = 150
-
-/** Total timeline transisi back (ms) = keluar + masuk; dipakai juga untuk geser tipis layar keluar. */
-private const val NAV_POP_TOTAL_MS = NAV_POP_OUT_MS + NAV_POP_IN_MS
+/** Layar tujuan menunggu di -1/4 lebar layar lalu bergeser ke posisi akhir (paralaks ala iOS). */
+private const val NAV_POP_PARALLAX_DIVISOR = 4
 
 /** Nilai `BackEventCompat.EDGE_RIGHT` (sapuan back dari tepi kanan); `EDGE_LEFT` = 0. */
 private const val NAV_SWIPE_EDGE_RIGHT = 1
@@ -341,28 +347,32 @@ private fun PromptVaultRoot(
         // konvensi umum: masuk dari kanan, keluar (pop/back) ke kanan.
         enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 10 } },
         exitTransition = { fadeOut(tween(180)) },
-        // [Batch 1.0.69] Transisi BACK (tombol/gestur) dirombak jadi "fade through" berurutan, bukan cross-fade.
-        // Akar masalah (video user, Android 16): (1) `predictivePopExitTransition` TIDAK pernah diisi, jadi
-        // Navigation Compose memakai default `scaleOut(targetScale = 0.7f)` (DefaultNavTransitions.android.kt):
-        // layar yang keluar mengecil jadi kartu kecil saat gestur back. (2) Semua layar app TRANSPARAN
-        // (`colorScheme.background` = Transparent; latar kosmik digambar SEKALI di root, lihat `cosmicBackdrop`),
-        // jadi layar keluar + layar masuk yang sama-sama setengah transparan tampak menumpuk (teks dobel).
-        // Sekarang: layar keluar memudar dulu ([NAV_POP_OUT_MS]) sambil geser tipis, BARU layar tujuan memudar
-        // masuk ([NAV_POP_IN_MS], tertunda [NAV_POP_OUT_MS]); keduanya tidak pernah tampil bersamaan. Gestur
-        // predictive back memakai spesifikasi yang sama (progres jari menyapu timeline ini), tanpa scale.
-        // Navigasi MAJU tidak diubah. Perilaku di HP NOT VERIFIED (sandbox tanpa device).
-        popEnterTransition = { fadeIn(tween(NAV_POP_IN_MS, delayMillis = NAV_POP_OUT_MS)) },
-        popExitTransition = {
-            fadeOut(tween(NAV_POP_OUT_MS)) + slideOutHorizontally(tween(NAV_POP_TOTAL_MS)) { it / 10 }
+        // [Batch 1.0.80] Transisi BACK (tombol + gestur) = geser ala iOS: layar keluar bergeser penuh ke tepi
+        // (mengikuti jari saat predictive back), layar tujuan bergeser paralaks dari -1/4 lebar. TANPA fade/scale.
+        // Akar masalah (video user, Android 16): Batch 1.0.69 membuat back jadi fade-through berurutan (keluar 70 ms,
+        // masuk 150 ms tertunda), sehingga saat gestur layar keluar sudah lenyap pada ~1/3 sapuan, layar kosong,
+        // baru layar tujuan memudar masuk. Fade-through itu dulu dipakai karena layar Cosmic/Midnight Forest
+        // transparan (latar digambar sekali di root): geseran biasa menumpuk isi dua layar. Penumpukan kini
+        // dicegah di [PopSheet] (layar yang keluar karena back diberi latar sendiri). Gestur memakai LinearEasing
+        // (posisi layar = progres sapuan), tombol back memakai FastOutSlowIn. Navigasi MAJU tidak diubah.
+        // Perilaku di HP NOT VERIFIED (sandbox tanpa device).
+        popEnterTransition = {
+            slideInHorizontally(tween(NAV_POP_MS, easing = FastOutSlowInEasing)) { -it / NAV_POP_PARALLAX_DIVISOR }
         },
-        predictivePopEnterTransition = { _ -> fadeIn(tween(NAV_POP_IN_MS, delayMillis = NAV_POP_OUT_MS)) },
-        predictivePopExitTransition = { swipeEdge ->
-            // Geser mengikuti sisi sapuan: dari tepi kanan layar bergeser ke kiri, selain itu ke kanan.
+        popExitTransition = {
+            slideOutHorizontally(tween(NAV_POP_MS, easing = FastOutSlowInEasing)) { it }
+        },
+        predictivePopEnterTransition = { swipeEdge ->
+            // Arah mengikuti sisi sapuan: dari tepi kanan layar keluar ke kiri, selain itu ke kanan.
             val direction = if (swipeEdge == NAV_SWIPE_EDGE_RIGHT) -1 else 1
-            fadeOut(tween(NAV_POP_OUT_MS)) + slideOutHorizontally(tween(NAV_POP_TOTAL_MS)) { it / 10 * direction }
+            slideInHorizontally(tween(NAV_POP_MS, easing = LinearEasing)) { -it / NAV_POP_PARALLAX_DIVISOR * direction }
+        },
+        predictivePopExitTransition = { swipeEdge ->
+            val direction = if (swipeEdge == NAV_SWIPE_EDGE_RIGHT) -1 else 1
+            slideOutHorizontally(tween(NAV_POP_MS, easing = LinearEasing)) { it * direction }
         }
     ) {
-        composable(Routes.HOME) {
+        vaultComposable(navController, Routes.HOME) {
             val rules by viewModel.rules.collectAsStateWithLifecycle()
             val interval by viewModel.intervalMinutes.collectAsStateWithLifecycle()
             // [Fix Auto-Sort ON/OFF, 2026-08-21]
@@ -396,17 +406,17 @@ private fun PromptVaultRoot(
                 onSelectThemeStyle = { viewModel.setThemeStyle(it) }
             )
         }
-        composable(Routes.STATISTICS) {
+        vaultComposable(navController, Routes.STATISTICS) {
             val statisticsData by viewModel.statisticsData.collectAsStateWithLifecycle()
             com.elprompter.promptvault.ui.screens.StatisticsScreen(
                 data = statisticsData,
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(Routes.PANDUAN) {
+        vaultComposable(navController, Routes.PANDUAN) {
             PanduanScreen(onBack = { navController.popBackStack() })
         }
-        composable(Routes.RULES) {
+        vaultComposable(navController, Routes.RULES) {
             val rules by viewModel.rules.collectAsStateWithLifecycle()
             var overlapIds by remember { mutableStateOf(setOf<String>()) }
             LaunchedEffect(rules) {
@@ -433,7 +443,8 @@ private fun PromptVaultRoot(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(
+        vaultComposable(
+            navController,
             Routes.ADD_EDIT_RULE,
             arguments = listOf(navArgument("ruleId") { type = NavType.StringType; defaultValue = "" })
         ) { backStackEntry ->
@@ -464,7 +475,7 @@ private fun PromptVaultRoot(
                 onCancel = { navController.popBackStack() }
             )
         }
-        composable(Routes.ACTIVITY_LOG) {
+        vaultComposable(navController, Routes.ACTIVITY_LOG) {
             val logEntries by viewModel.logEntries.collectAsStateWithLifecycle()
             val history by viewModel.undoableHistory.collectAsStateWithLifecycle()
             ActivityLogScreen(
@@ -475,7 +486,7 @@ private fun PromptVaultRoot(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(Routes.SETTINGS) {
+        vaultComposable(navController, Routes.SETTINGS) {
             val interval by viewModel.intervalMinutes.collectAsStateWithLifecycle()
             // [Fix Auto-Sort ON/OFF, 2026-08-21]
             val autoSortEnabled by viewModel.autoSortEnabled.collectAsStateWithLifecycle()
@@ -523,7 +534,7 @@ private fun PromptVaultRoot(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(ROUTE_SHIZUKU) {
+        vaultComposable(navController, ROUTE_SHIZUKU) {
             val shizukuStatus by viewModel.shizukuStatus.collectAsStateWithLifecycle()
             val shizukuDestPath by viewModel.shizukuDestPath.collectAsStateWithLifecycle()
             val useShizuku by viewModel.useShizuku.collectAsStateWithLifecycle()
@@ -538,7 +549,7 @@ private fun PromptVaultRoot(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(Routes.DIAGNOSTICS) {
+        vaultComposable(navController, Routes.DIAGNOSTICS) {
             var fileNames by remember { mutableStateOf<List<String>>(emptyList()) }
             LaunchedEffect(Unit) { fileNames = viewModel.listDownloadsFileNames() }
             DiagnosticsScreen(
@@ -546,7 +557,7 @@ private fun PromptVaultRoot(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(Routes.SKIPPED_FILES) {
+        vaultComposable(navController, Routes.SKIPPED_FILES) {
             val skipped by viewModel.lastSkippedFiles.collectAsStateWithLifecycle()
             // UI-09 fix: lastScanSummary null == belum pernah scan sekalipun
             // sekali sejak app dibuka -- diteruskan sbg sinyal eksplisit ke
@@ -558,6 +569,53 @@ private fun PromptVaultRoot(
                 onBack = { navController.popBackStack() }
             )
         }
+    }
+}
+
+/**
+ * [Batch 1.0.80] `composable` + [PopSheet]: pembungkus tunggal untuk semua tujuan NavHost, supaya layar yang keluar
+ * karena back tidak menumpuk dengan layar tujuan pada tema berlatar transparan.
+ */
+private fun NavGraphBuilder.vaultComposable(
+    navController: NavController,
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit
+) {
+    composable(route = route, arguments = arguments) { entry ->
+        val animatedScope = this
+        PopSheet(animatedScope, navController, entry) { animatedScope.content(entry) }
+    }
+}
+
+/**
+ * Layar yang sedang KELUAR karena back (gestur atau tombol) menggambar latar temanya sendiri di bawah isinya, jadi
+ * opak saat bergeser: isi layar tujuan di baliknya tidak tembus (tidak ada teks dobel). Hanya untuk Cosmic Orange dan
+ * Midnight Forest (latar `colorScheme.background` transparan); tema lain sudah opak lewat `Scaffold`. Navigasi maju
+ * tidak terkena: layar yang keluar karena maju masih ada di back stack dan bukan yang teratas. Latar disalin
+ * hanya selama layar keluar (satu layer offscreen tambahan, dirender sekali), bukan di tiap layar.
+ */
+@Composable
+private fun PopSheet(
+    animatedScope: AnimatedContentScope,
+    navController: NavController,
+    entry: NavBackStackEntry,
+    content: @Composable () -> Unit
+) {
+    val leaving = animatedScope.transition.targetState == EnterExitState.PostExit
+    val leavingByBack = leaving && navController.currentBackStack.value.let { stack ->
+        stack.lastOrNull() == entry || stack.none { it == entry }
+    }
+    val themeStyle = LocalThemeStyle.current
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (leavingByBack) {
+            when (themeStyle) {
+                ThemeStyleOption.COSMIC_ORANGE -> Box(modifier = Modifier.fillMaxSize().cosmicBackdrop())
+                ThemeStyleOption.MIDNIGHT_FOREST -> Box(modifier = Modifier.fillMaxSize().forestBackdrop())
+                else -> Unit
+            }
+        }
+        content()
     }
 }
 
