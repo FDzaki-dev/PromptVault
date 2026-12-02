@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TRIASE] Temuan CI run 74 (Batch 1.0.70): UseKtx x2, SpotBugs ST_WRITE, laporan + nama metode -- Batch 1.0.71 (2026-12-02)
+
+Permintaan user: lanjutkan progres terkini. Laporan CI run 74 (commit 262c9c2 = Batch 1.0.70, mesin kedalaman `Depth.kt`): semua exit Gradle 0 (kompilasi penuh `Depth.kt` TERBUKTI), tes unit 217 LULUS (209 -> 217 = `DepthTokensTest`), ArchUnit 8 aturan LULUS, detekt 0, detekt typed 0, peringatan kompilator 2 (diterima: `StrongSkipping`, `Project.android(...)`). Temuan BARU semuanya di `Depth.kt`: SpotBugs 15 (12x `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, 3x `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD`; run 72 = 0) dan `lintDebug` 5 isu (3 lama + 2x `UseKtx` di `Depth.kt:542/579`). Perilaku 6 tema di HP tetap NOT VERIFIED.
+
+- `UseKtx` x2 DITUTUP: `n.save()/restore()` -> `n.withSave { ... }` (`Depth.kt:541`) dan `save/translate/restore` -> `n.withTranslation(shift, shift) { ... }` (`Depth.kt:578`); semantik sama (restore di `finally`), tanpa perubahan visual.
+- `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` x3 (`Depth.kt:728/729/746`) DISARING dengan bukti sumber: `internal object DepthBakery` (properti `object` = field static) dengan `totalBytes`/`evictions`/`directDraws` yang hanya diubah di `request()`/`noteDirectDraw()`, KDoc "hanya dipanggil dari utas utama", semua pemanggil di jalur komposisi/gambar; hasil bake dari utas latar ditulis ke `BakeSlot.image` (state Compose). Match di `config/spotbugs/exclude.xml` DIBATASI ke kelas `DepthBakery` (pola sama dengan F2 ShizukuManager).
+- `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` x12 (`Depth.kt:222/448/948 x2/995 x2/1037 x2/1125 x2/1221/1227`) TIDAK disaring: belum terbukti bukan bug nyata (laporan hanya memuat nomor baris dan pesan generik, tanpa nama metode). Dugaan belum terbukti: pola bytecode Compose (`remember` dan fungsi `rememberDepthPress` yang mengembalikan hasil `remember`). Agar bisa dibuktikan, laporan SpotBugs di `android-artifact.yml` kini menambahkan nama kelas/metode (`logicalLocations`) per titik; ekspresi jq diuji lokal pada SARIF sintetis (dengan dan tanpa `logicalLocations`).
+- Berubah: `ui/theme/Depth.kt` (2 blok + 2 import), `config/spotbugs/exclude.xml` (+1 Match), `.github/workflows/android-artifact.yml` (1 ekspresi jq), dokumen. Tes tidak berubah (217).
+
+NOT VERIFIED: kompilasi (import `androidx.core.graphics.withSave`/`withTranslation`), `lintDebug` 5 -> 3, SpotBugs 15 -> 12, perilaku HP. Harapan laporan CI: semua exit 0, 217 tes, `lintDebug` 3 isu (`OldTargetApi`, `NotShrinkingResources`, serialization-json), SpotBugs 12 (hanya NP_NULL) dengan nama metode per titik.
+Rollback: kembalikan 3 berkas ke Batch 1.0.70.
+
 ## [UI] Mesin kedalaman Depth.kt (port penuh, semua tema) -- Batch 1.0.70 (2026-12-02)
 
 Permintaan user: adaptasi `Depth.kt` (VideoResizer) dengan konfigurasi maksimal ke Sortify.

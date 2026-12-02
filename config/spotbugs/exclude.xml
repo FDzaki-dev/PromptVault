@@ -201,4 +201,16 @@
         <Bug pattern="RV_RETURN_VALUE_IGNORED_BAD_PRACTICE,DE_MIGHT_IGNORE"/>
         <Class name="~com\.elprompter\.promptvault\.(util\.FileSorter|update\.UpdateRepository)(Kt)?(\$.*)?"/>
     </Match>
+
+    <!-- Batch 1.0.71 (laporan CI run 74, Batch 1.0.70, Depth.kt:728/729/746): ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD (3x). Bukti sumber:
+         `internal object DepthBakery` (singleton Kotlin; properti `object` dikompilasi sebagai field static) dengan `private var totalBytes`
+         (:728), `evictions` (:729), `directDraws` (:746) yang hanya diubah di `request()`/`noteDirectDraw()`; KDoc keduanya menyatakan
+         "hanya dipanggil dari utas utama", dan semua pemanggil (Depth.kt:799/812/827/861/897) berada di jalur komposisi/gambar. Hasil bake yang
+         ditulis dari utas latar adalah `BakeSlot.image` = state Compose (`mutableStateOf`), bukan field static. Pola sama dengan F2 (ShizukuManager).
+         Dibatasi ke kelasnya: tulisan static dari kelas lain tetap tampil. 12x NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE run 74 SENGAJA TIDAK
+         disaring (belum terbukti; laporan CI kini memuat nama metode per titik). -->
+    <Match>
+        <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
+        <Class name="~com\.elprompter\.promptvault\.ui\.theme\.DepthBakery(\$.*)?"/>
+    </Match>
 </FindBugsFilter>

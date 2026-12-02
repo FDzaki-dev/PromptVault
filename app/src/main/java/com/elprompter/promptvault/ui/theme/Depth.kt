@@ -96,6 +96,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withTranslation
 import com.elprompter.promptvault.data.ThemeStyleOption
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -539,9 +541,10 @@ private fun drawShadowBand(
     right: Float,
     bottom: Float
 ) {
-    n.save()
-    if (n.clipRect(left, top, right, bottom)) n.drawRoundRect(shift, shift, w + shift, h + shift, r, r, paint)
-    n.restore()
+    // Batch 1.0.71: save/restore berpasangan -> `withSave` (restoreToCount di `finally`); lint UseKtx run 74.
+    n.withSave {
+        if (n.clipRect(left, top, right, bottom)) n.drawRoundRect(shift, shift, w + shift, h + shift, r, r, paint)
+    }
 }
 
 /** Peralatan gambar lekuk (cekung) yang di-cache per ukuran: jalur potong, gradien badan, bingkai bayangan dalam, bibir. */
@@ -576,10 +579,8 @@ private class WellKit(
 
     private fun innerLayer(n: android.graphics.Canvas, paint: android.graphics.Paint, color: Color, alpha: Float, shift: Float) {
         paint.color = color.copy(alpha = alpha.coerceIn(0f, 1f)).toArgb()
-        n.save()
-        n.translate(shift, shift)
-        n.drawPath(frame, paint)
-        n.restore()
+        // Batch 1.0.71: save/translate/restore -> `withTranslation`; lint UseKtx run 74.
+        n.withTranslation(shift, shift) { n.drawPath(frame, paint) }
     }
 
     /** `fill = false` -> hanya bayangan dalam + bibir (tanpa badan sumur), untuk dilapiskan di atas isi yang sudah punya latar sendiri. */
