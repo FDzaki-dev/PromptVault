@@ -6,7 +6,7 @@ import org.junit.Test
 import kotlin.math.pow
 
 /**
- * [Batch 1.0.77] Kunci palet aksen Midnight Forest (hijau zamrud + ultramarine): kontras WCAG 2.x dihitung dari nilai
+ * [Batch 1.0.77/1.0.78] Kunci palet Midnight Forest (aksen hijau zamrud + ultramarine; netral navy-ultramarine sejak 1.0.78): kontras WCAG 2.x dihitung dari nilai
  * warna sebenarnya, bukan dari angka di KDoc. Teks/ikon aksen >= 4,5:1 di permukaan PALING TERANG (worst-case), teks di
  * atas isian aksen >= 4,5:1. Mengganti warna aksen tanpa menghitung ulang kontras = tes ini gagal.
  */
@@ -45,6 +45,26 @@ class ForestPaletteContrastTest {
         assertAa("onSecondary", ForestOnUltramarine, ForestUltramarine)
         assertAa("onSecondaryContainer", ForestOnUltramarineContainer, ForestUltramarineContainer)
         assertAa("onTertiary", ForestOnFirefly, ForestFirefly)
+    }
+
+    @Test
+    fun `neutral text and outline stay readable on every surface`() {
+        // Batch 1.0.78: netral navy-ultramarine. Teks sekunder >= 7:1 (AAA) di permukaan terterang, teks utama >= 7:1 di latar,
+        // outline fungsional >= 3:1 (WCAG 1.4.11) di permukaan terterang.
+        for (surface in listOf(ForestSurfaceLowest, ForestSurfaceLow, ForestSurfaceContainer, ForestSurfaceHigh, ForestSurfaceHighest)) {
+            val ratio = contrast(ForestTextSecondary, surface)
+            assertTrue("teks sekunder $ratio < 7", ratio >= 7.0)
+        }
+        assertTrue(contrast(ForestTextPrimary, ForestBase) >= 7.0)
+        assertTrue(contrast(ForestOutline, ForestSurfaceHighest) >= 3.0)
+    }
+
+    @Test
+    fun `surfaces lean blue not green`() {
+        // Hijau tidak boleh mendominasi netral: di setiap permukaan biru >= hijau.
+        for (surface in listOf(ForestBase, ForestSurfaceLowest, ForestSurfaceLow, ForestSurfaceContainer, ForestSurfaceHigh, ForestSurfaceHighest)) {
+            assertTrue(surface.blue > surface.green)
+        }
     }
 
     @Test

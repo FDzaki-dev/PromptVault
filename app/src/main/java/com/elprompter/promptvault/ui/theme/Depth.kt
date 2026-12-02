@@ -290,12 +290,13 @@ private val CosmicDepth = DepthSpec(
     sheenAlpha = 0.11f, rimLightAlpha = 0.36f, rimDarkAlpha = 0.46f, lipDarkAlpha = 0.56f, lipLightAlpha = 0.18f
 )
 
-// Midnight Forest: badan hijau hutan malam, sorot = hijau foxfire/cahaya bulan pucat; bayangan = hijau nyaris-hitam.
+// Midnight Forest: badan navy-ultramarine malam (Batch 1.0.78; dulu hijau hutan), sorot = ultramarine pucat; bayangan = navy nyaris-hitam.
+// Luminans bodyHi (0,024) <= permukaan terterang tema (0,030): kontras teks yang sudah diaudit tidak turun.
 private val ForestDepth = DepthSpec(
-    bodyHi = Color(0xFF1E3129), bodyLo = Color(0xFF101C17),
-    wellDark = Color(0xFF08120E), wellLight = Color(0xFF1A2A23),
-    shadow = Color(0xFF020806), shadowAlpha = 0.86f,
-    highlight = Color(0xFFB8F0D0), highlightAlpha = 0.22f,
+    bodyHi = Color(0xFF1C2A4A), bodyLo = Color(0xFF0F1730),
+    wellDark = Color(0xFF070C1A), wellLight = Color(0xFF17213A),
+    shadow = Color(0xFF02040C), shadowAlpha = 0.86f,
+    highlight = Color(0xFFBCCBFF), highlightAlpha = 0.22f,
     insetShadowAlpha = 0.88f, insetHighlightAlpha = 0.20f,
     sheenAlpha = 0.10f, rimLightAlpha = 0.36f, rimDarkAlpha = 0.46f, lipDarkAlpha = 0.56f, lipLightAlpha = 0.18f
 )

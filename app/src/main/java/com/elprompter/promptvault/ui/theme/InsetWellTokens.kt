@@ -95,7 +95,7 @@ object InsetWellTokens {
     /** [Batch 1.0.37] Kartu Cosmic Orange. Alas 0.10 di fill 0xFF1B1526: teks sekunder 0xFFC9BFC4 tetap >= 7:1. */
     private val CardCosmicWell = Profile(depthDp = 11f, shadowAlpha = 0.90f, rimAlpha = 0.30f, floorLiftAlpha = 0.10f)
 
-    /** [Batch 1.0.43] Kartu Midnight Forest. Alas 0.10 di fill 0xFF14211C: teks sekunder 0xFFB4C4BB tetap >= 5,1:1 (lihat `ForestTokens.kt`). */
+    /** [Batch 1.0.43] Kartu Midnight Forest. Alas 0.10 di fill 0xFF111A30: teks sekunder 0xFFC2CDE4 tetap >= 6,6:1 (lihat `ForestTokens.kt`). */
     private val CardForestWell = Profile(depthDp = 11f, shadowAlpha = 0.90f, rimAlpha = 0.30f, floorLiftAlpha = 0.10f)
 
     /** Pure. Neumorphism paling dalam; Cupertino paling halus (flat iOS). */

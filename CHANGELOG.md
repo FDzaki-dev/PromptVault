@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Midnight Forest: netral dan latar ke navy-ultramarine, hijau tidak lagi dominan -- Batch 1.0.78 (2026-12-02)
+
+Laporan user: "hijau terlalu dominan" (setelah Batch 1.0.77). Akar: yang berubah di 1.0.77 hanya aksen; netral permukaan, teks, outline, latar, glow, dan badan kedalaman kartu masih hijau-hitam.
+
+- `ForestTokens.kt`: base 0xFF07100E -> 0xFF060A18; permukaan Lowest/Low/Container/High/Highest -> 0xFF04070F / 0xFF0A1020 / 0xFF111A30 / 0xFF18243F / 0xFF202F52; teks 0xFFEAF0FA (utama) dan 0xFFC2CDE4 (sekunder); outline 0xFF8392B8, variant 0xFF2E3A5C. Latar: langit 0xFF0A1638, tanah 0xFF03060F, pinus tengah 0xFF122E4C, pinus dekat 0xFF03060E, bulan/bintang/rim keperakan kebiruan, glow canopy 0xFF3A56F0 (ultramarine), kilau kartu 0xFF9DB2FF. Hijau tetap: primary zamrud, sulur + pinus mini kartu, rim zamrud, aquamarine.
+- `Depth.kt`: `ForestDepth` badan 0xFF1C2A4A / 0xFF0F1730, sumur 0xFF070C1A / 0xFF17213A, sorot 0xFFBCCBFF. `InsetWellTokens.kt`: hanya komentar kontras.
+- Kontras dihitung ulang (KDoc diperbarui): teks sekunder 12,61:1 .. 8,27:1; worst-case kilau kartu 6,67:1, daun 6,27:1, alas terang 5,70:1, bulan 5,70:1, kabut 5,30:1. Alpha, ornamen, anggaran GPU tidak berubah.
+- Tes +2 (`ForestPaletteContrastTest`, harapan 237): teks/outline di semua permukaan, netral condong biru (biru > hijau).
+
+NOT VERIFIED: kompilasi penuh dan 237 tes (CI), tampilan di HP (keseimbangan hijau/ultramarine, apakah terlalu biru). Rollback: Batch 1.0.77.
+
 ## [UI] Aksen Midnight Forest: hijau zamrud berpadu ultramarine -- Batch 1.0.77 (2026-12-02)
 
 Permintaan user: rombak aksen warna Midnight Forest jadi hijau zamrud berpadu ultramarine.
