@@ -908,6 +908,45 @@ fun Modifier.depthInset(
     }
 }
 
+/**
+ * Batch 1.0.79: lekuk yang MUNCUL mengikuti progres tekan ([pressed], 0..1, dibaca saat MENGGAMBAR -> tanpa rekomposisi). Bitmap lekuk dan kunci
+ * bake SAMA dengan [depthInset] (dibagi), hanya digambar dengan alfa = progres. Dipakai baris menu `GroupedListRow` bersama [depthPressInput]:
+ * sebelumnya lekuk digambar hanya selama status tekan `clickable` bernilai true, padahal di kontainer gulir sinyal tekan `clickable`
+ * tertunda sampai jari dilepas, sehingga ketukan biasa tidak sempat menggambar lekuk (hanya tahan-lama yang tampak).
+ */
+internal fun Modifier.depthInsetOnPress(
+    spec: DepthSpec,
+    shape: Shape,
+    depth: DepthSize,
+    pressed: () -> Float
+): Modifier = this.drawWithCache {
+    val w = this.size.width
+    val h = this.size.height
+    val r = cornerRadiusPx(shape, this.size, this)
+    val d = depth.distance.toPx()
+    val blur = depth.blur.toPx()
+    val lip = 1.5.dp.toPx()
+    val kit = WellKit(spec, w, h, r, d, blur, lip, ::blurPaint)
+    val wi = w.roundToInt()
+    val hi = h.roundToInt()
+    val bytes = wi.toLong() * hi * 4L
+    val snapshot = Density(this.density, this.fontScale)
+    val slot = if (wi > 0 && hi > 0 && bytes <= BAKE_MAX_BYTES) {
+        DepthBakery.request(BakeKey(spec, 1, 0, wi, hi, r.roundToInt(), depth, snapshot.density), bytes) {
+            bakeBitmap(wi, hi, 0, snapshot) { WellKit(spec, w, h, r, d, blur, lip, ::newBlurPaint).draw(this, 1f) }
+        }
+    } else {
+        null
+    }
+    onDrawBehind {
+        val p = pressed().coerceIn(0f, 1f)
+        if (p > 0.01f) {
+            val baked = slot?.image
+            if (baked != null) drawImage(baked, alpha = p) else kit.draw(this, p)
+        }
+    }
+}
+
 /** Kartu neumorfik statis. `inset = true` -> cekung (mis. entri terpilih). Pengganti `Card` (tanpa warna/bayangan Material). */
 @Composable
 fun DepthCard(

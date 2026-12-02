@@ -3,11 +3,9 @@ package com.elprompter.promptvault.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -17,19 +15,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.ui.theme.DepthSize
 import com.elprompter.promptvault.ui.theme.LocalDepthSpec
 import com.elprompter.promptvault.ui.theme.TactileTokens
-import com.elprompter.promptvault.ui.theme.depthInset
+import com.elprompter.promptvault.ui.theme.depthInsetOnPress
+import com.elprompter.promptvault.ui.theme.depthPressInput
+import com.elprompter.promptvault.ui.theme.rememberDepthPress
 
 /**
  * Satu baris menu ala grouped list Settings: ikon berwarna di kotak
@@ -51,33 +50,28 @@ fun GroupedListRow(icon: ImageVector, label: String, tint: Color? = null, onClic
     val depthSpec = LocalDepthSpec.current
     val resolvedTint = tint ?: colors.primary
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    // [Batch 1.0.35] Feedback tekan = baris "tenggelam" jadi sumur (alas digelapkan + [insetWell] profil
-    // tekan + isi turun 1dp), BUKAN ripple. Sebelumnya (UI-05) hanya ripple `LocalIndication`, yang di
-    // kartu bergaya sumur terbaca datar. Area tekan diinset 8dp dan di-clip ke bentuk tema supaya sumur
-    // tidak menempel ke tepi kartu; padding total isi (8+8 horizontal, 2+11 vertikal) sama dgn versi lama
+    // [Batch 1.0.79] Progres tekan dibaca LANGSUNG dari sentuhan (`depthPressInput`, pass Initial, tanpa tunda) dan ditahan minimal
+    // `PRESS_MIN_HOLD_MS` untuk ketukan yang berhasil, persis kontrol lain berbasis mesin kedalaman. Sebelumnya status tekan `clickable`:
+    // di dalam kontainer gulir `clickable` menunda sinyal tekan sampai jari dilepas, jadi ketukan biasa menggambar lekuk < 1 frame
+    // (hanya tekan-tahan yang tampak). Lekuk digambar saat MENGGAMBAR (alfa = progres), tanpa rekomposisi per frame.
+    val press = rememberDepthPress(interactionSource)
+    // [Batch 1.0.35] Feedback tekan = baris "tenggelam" jadi sumur (lekuk + isi turun 1dp), BUKAN ripple. Area tekan diinset 8dp dan di-clip
+    // ke bentuk tema supaya sumur tidak menempel ke tepi kartu; padding total isi (8+8 horizontal, 2+11 vertikal) sama dgn versi lama
     // (16 / 13), jadi posisi ikon/label dan indent garis pemisah (58dp) TIDAK bergeser.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .clip(MaterialTheme.shapes.small)
+            .depthPressInput(press)
+            .depthInsetOnPress(depthSpec, MaterialTheme.shapes.small, DepthSize.SMALL) { press.value }
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .then(
-                if (pressed) {
-                    // Batch 1.0.70: lekuk dari mesin kedalaman (`depthInset`, di-bake) menggantikan `insetWell` + alas digelapkan.
-                    Modifier.depthInset(depthSpec, MaterialTheme.shapes.small, DepthSize.SMALL)
-                } else {
-                    Modifier
-                }
-            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                // [Batch 1.0.61] Overload lambda (lint UseOfNonLambdaOffsetOverload, run 64): `pressed` berupa State, jadi offset dibaca di fase layout,
-                // bukan memicu rekomposisi. Hasil visual sama: bergeser 1dp saat ditekan.
-                .offset { IntOffset(x = 0, y = if (pressed) 1.dp.roundToPx() else 0) }
+                // Isi turun hingga 1dp mengikuti progres tekan; dibaca di fase gambar (lambda `graphicsLayer`), bukan layout.
+                .graphicsLayer { translationY = press.value * 1.dp.toPx() }
                 .padding(horizontal = 8.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

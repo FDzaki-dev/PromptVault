@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX UI] Beranda muat satu layar lagi + lekuk baris menu tampak pada ketukan biasa -- Batch 1.0.79 (2026-12-02)
+
+Laporan user (screenshot Beranda): (1) dulu tab Beranda muat satu layar, kini menu Diagnostik baru terjangkau setelah menggulir sedikit; (2) efek sumur/lekuk pada kartu hanya tampak saat ditekan-tahan, pada ketukan biasa tidak terlihat.
+
+- Akar (1), dari sumber + ukuran screenshot: Batch 1.0.70 menambah padding vertikal 4dp di sekeliling tiap `VaultCard` (Beranda punya 2 kartu = +16dp) sementara jarak antar-elemen `Column` tetap 16dp. Total tinggi Beranda ~885dp vs area tampil ~877dp (layar 2576 px, kerapatan ~2,75) -> melewati layar ~8dp. `HomeScreen.kt`: jarak antar-elemen 16 -> 12dp (+4dp padding kartu = jarak tampak antar-kartu TETAP 16dp, sama dgn sebelum 1.0.70), padding bawah 16 -> 12dp (+4dp kartu terakhir = 16dp tampak). Celah judul -> subjudul -> tab menyempit 16 -> 12dp. Hemat 24dp -> total ~861dp (sisa ~16dp). `verticalScroll` TETAP ada (layar pendek/font besar).
+- Akar (2), dari sumber androidx + `Depth.kt`: `GroupedListRow` memakai status tekan `clickable` (`collectIsPressedAsState`). Di dalam kontainer gulir (`verticalScroll`), `clickable` menunda sinyal tekan sampai jari dilepas, jadi pada ketukan biasa lekuk digambar < 1 frame lalu layar berpindah; hanya tekan-tahan yang tampak. Kontrol lain (CTA Scan, saklar, chip) sudah memakai mesin tekan langsung `DepthPressState` (sentuhan dibaca di pass Initial + tahan minimal 150 md untuk ketukan berhasil); baris menu belum.
+- `Depth.kt`: `Modifier.depthInsetOnPress(spec, shape, depth, pressed)` BARU (internal): bitmap lekuk + kunci bake SAMA dengan `depthInset`, digambar dengan alfa = progres tekan, dibaca saat menggambar (tanpa rekomposisi per frame). `depthInset` TIDAK diubah.
+- `GroupedListRow.kt`: `rememberDepthPress` + `depthPressInput` + `depthInsetOnPress`; isi turun hingga 1dp lewat `graphicsLayer` (fase gambar), menggantikan `offset` + `collectIsPressedAsState`. Tampilan penuh-tekan identik versi sebelumnya; yang berubah hanya pemicunya (ketukan biasa kini muncul ~40 md naik, tahan sampai 150 md dari sentuhan, lalu memudar 170 md).
+- 3 berkas kode, tanpa tes baru (harapan CI tetap 237). Kerapatan 2,75 dan inset navigasi gestur ~24dp adalah PERKIRAAN dari screenshot, bukan ukuran perangkat.
+
+NOT VERIFIED (hanya CI/device): kompilasi penuh (sandbox: kotlinc 2.2.21 parse 0 error sintaks di 3 berkas; selisih error vs baseline hanya referensi pustaka tanpa classpath), Beranda tanpa gulir di HP user, lekuk terlihat pada ketukan biasa di 6 tema, tinggi Beranda di font besar. Rollback: 3 berkas ke Batch 1.0.78.
+
 ## [UI] Midnight Forest: netral dan latar ke navy-ultramarine, hijau tidak lagi dominan -- Batch 1.0.78 (2026-12-02)
 
 Laporan user: "hijau terlalu dominan" (setelah Batch 1.0.77). Akar: yang berubah di 1.0.77 hanya aksen; netral permukaan, teks, outline, latar, glow, dan badan kedalaman kartu masih hijau-hitam.

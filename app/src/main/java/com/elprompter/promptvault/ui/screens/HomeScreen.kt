@@ -149,14 +149,19 @@ fun HomeScreen(
         // font scale besar, menu bawah bisa terdorong keluar viewport. CTA &
         // grouped menu tetap sebagai item normal di dalam Column yang sama,
         // hirarki visual tidak berubah.
+        //
+        // [Batch 1.0.79] Tab Beranda kembali MUAT satu layar (menu Diagnostik tanpa menggulir). Akar: Batch 1.0.70 menambah padding vertikal
+        // 4dp di sekeliling tiap `VaultCard` (2 kartu di sini = +16dp) sementara jarak antar-elemen tetap 16dp, sehingga total tinggi
+        // melewati layar ~8dp. Kini jarak antar-elemen 12dp + padding kartu 4dp = jarak tampak antar-kartu TETAP 16dp (sama dgn sebelum 1.0.70);
+        // celah judul -> subjudul -> tab menyempit 16 -> 12dp, dan padding bawah 16 -> 12dp (+4dp padding kartu terakhir = 16dp tampak).
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 16.dp)
+                .padding(top = 12.dp, bottom = 12.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = colors.onBackground)
             Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
