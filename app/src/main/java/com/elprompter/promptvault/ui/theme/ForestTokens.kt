@@ -198,7 +198,9 @@ object ForestTokens {
 
 // <pure-end>
 
-// ---- Palet Midnight Forest. Neutral = hijau-hitam dingin; aksen = pakis / cahaya bulan / kunang-kunang / foxglove.
+// ---- Palet Midnight Forest. Neutral = hijau-hitam dingin; aksen = hijau zamrud (primary) berpadu ultramarine (secondary),
+// kunang-kunang kuning (tertiary/peringatan), aquamarine (slot Pengaturan, jembatan zamrud-ultramarine). Batch 1.0.77: aksen
+// sebelumnya pakis / biru bulan pucat / foxglove ungu diganti atas permintaan user.
 // Kontras dihitung manual (rumus luminans relatif W3C), worst-case di permukaan PALING TERANG (Highest), sama
 // metodologi dengan palet gaya lain di Color.kt. ----
 
@@ -225,17 +227,17 @@ val ForestTextSecondary = Color(0xFFB4C4BB)
 val ForestOutline = Color(0xFF7E9488)
 val ForestOutlineVariant = Color(0xFF33463E) // divider dekoratif, tidak wajib 3:1 (kebijakan sama dgn OutlineVariant)
 
-/** Primary: pakis. vs Highest 7,49:1; onPrimary 8,52:1 (container 7,73:1). */
-val ForestFern = Color(0xFF7ED9A0)
-val ForestOnFern = Color(0xFF05301C)
-val ForestFernContainer = Color(0xFF1F5036)
-val ForestOnFernContainer = Color(0xFFC6F5D8)
+/** Primary: hijau zamrud. vs Lowest..Highest 11,23:1 .. 7,22:1; onPrimary 8,99:1 (teks di container 7,59:1). */
+val ForestEmerald = Color(0xFF3DDC97)
+val ForestOnEmerald = Color(0xFF03281A)
+val ForestEmeraldContainer = Color(0xFF10523A)
+val ForestOnEmeraldContainer = Color(0xFFC2F5DC)
 
-/** Secondary: cahaya bulan biru-pucat (lawan hue pakis). vs Highest 7,57:1; onSecondary 8,29:1 (container 7,92:1). */
-val ForestMoonlight = Color(0xFF9CCFE3)
-val ForestOnMoonlight = Color(0xFF06303F)
-val ForestMoonlightContainer = Color(0xFF1F4A5C)
-val ForestOnMoonlightContainer = Color(0xFFD3EEF9)
+/** Secondary: ultramarine (terang untuk latar gelap; lawan hue zamrud). vs Lowest..Highest 8,10:1 .. 5,21:1; onSecondary 6,47:1 (teks di container 8,99:1). */
+val ForestUltramarine = Color(0xFF8BA0FF)
+val ForestOnUltramarine = Color(0xFF0B1A5E)
+val ForestUltramarineContainer = Color(0xFF1F2F8A)
+val ForestOnUltramarineContainer = Color(0xFFDCE3FF)
 
 /** Tertiary (dipakai sbg peringatan di app): kuning kunang-kunang, tetap terbaca sbg amber. vs Highest 7,88:1; onTertiary 9,36:1 (container 8,85:1). */
 val ForestFirefly = Color(0xFFE9C95B)
@@ -243,20 +245,20 @@ val ForestOnFirefly = Color(0xFF2F2500)
 val ForestFireflyContainer = Color(0xFF4D3F0E)
 val ForestOnFireflyContainer = Color(0xFFFFEDB0)
 
-/** Aksen ke-4 (slot "Pengaturan"): foxglove. vs Highest 6,37:1; teks/ikon di container 9,18:1 (F5DDFF). */
-val ForestFoxglove = Color(0xFFD7A6E6)
-val ForestFoxgloveContainer = Color(0xFF4D2B5C)
+/** Aksen ke-4 (slot "Pengaturan"): aquamarine, jembatan zamrud-ultramarine. vs Lowest..Highest 12,29:1 .. 7,91:1; teks/ikon di container 8,92:1 (D4FBF6). */
+val ForestAquamarine = Color(0xFF5AE0D0)
+val ForestAquamarineContainer = Color(0xFF0F4A52)
 
-private val ForestSkyTop = Color(0xFF08151A)
+private val ForestSkyTop = Color(0xFF0A1432) // Batch 1.0.77: langit mulai navy-ultramarine, turun ke hijau-hitam
 private val ForestGround = Color(0xFF040907)
-private val ForestEmerald = Color(0xFF2FBF8A)
+private val CanopyGlow = Color(0xFF2FBF8A)
 private val MoonLit = Color(0xFFF4F8EC)
 private val MoonBody = Color(0xFFD4E2D3)
 private val MoonShade = Color(0xFF6F8E82)
 private val StarMoon = Color(0xFFE6F0E2)
 private val FireflyGlow = Color(0xFFE4F59A)
-private val MistColor = Color(0xFFA8D5C0)
-private val RidgeFar = Color(0xFF2A5B48)
+private val MistColor = Color(0xFFA8C8E0) // lebih biru: luminans turun (0,597 -> 0,550), kontras teks tidak berkurang
+private val RidgeFar = Color(0xFF27496B) // biru-ultramarine redup; luminans turun (0,084 -> 0,063) = kontras teks naik
 private val RidgeMid = Color(0xFF14352A)
 private val RidgeNear = Color(0xFF040A08)
 private val Foxfire = Color(0xFF9FF0C4)
@@ -264,16 +266,16 @@ private val LeafMoss = Color(0xFF6FBF8E)
 private val RimSilver = Color(0xFFE6F0E2)
 
 /**
- * Border kartu "rim cahaya bulan" = bevel: kilap perak di sudut kiri-atas -> pakis -> teal redup -> transparan,
- * lalu semburat pakis tipis di sudut kanan-bawah (sisi itu juga diterangi rim sumur). Arah cahaya kiri-atas, sama
+ * Border kartu "rim cahaya bulan" = bevel: kilap perak di sudut kiri-atas -> zamrud -> ultramarine redup -> transparan,
+ * lalu semburat zamrud tipis di sudut kanan-bawah (sisi itu juga diterangi rim sumur). Arah cahaya kiri-atas, sama
  * dengan bulan di latar. Satu instance dipakai bersama semua kartu; shader dibuat per ukuran saat digambar.
  */
 internal val ForestRimBrush: Brush = Brush.linearGradient(
     0f to RimSilver.copy(alpha = 0.62f),
-    0.18f to ForestFern.copy(alpha = 0.70f),
-    0.50f to ForestMoonlight.copy(alpha = 0.20f),
+    0.18f to ForestEmerald.copy(alpha = 0.70f),
+    0.50f to ForestUltramarine.copy(alpha = 0.34f),
     0.75f to Color.Transparent,
-    1f to ForestFern.copy(alpha = 0.22f)
+    1f to ForestEmerald.copy(alpha = 0.22f)
 )
 
 private const val MOON_RADIUS_DP = 30f
@@ -392,8 +394,8 @@ internal fun Modifier.forestBackdrop(): Modifier = this
             val canopyCenter = Offset(w * 0.88f, h * 0.46f)
             val canopyRadius = w * 0.80f
             val canopy = Brush.radialGradient(
-                0f to ForestEmerald.copy(alpha = ForestTokens.CANOPY_GLOW_ALPHA),
-                0.55f to ForestEmerald.copy(alpha = ForestTokens.CANOPY_GLOW_ALPHA * 0.35f),
+                0f to CanopyGlow.copy(alpha = ForestTokens.CANOPY_GLOW_ALPHA),
+                0.55f to CanopyGlow.copy(alpha = ForestTokens.CANOPY_GLOW_ALPHA * 0.35f),
                 1f to Color.Transparent,
                 center = canopyCenter,
                 radius = canopyRadius

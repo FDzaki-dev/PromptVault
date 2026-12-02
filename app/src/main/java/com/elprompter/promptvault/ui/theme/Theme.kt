@@ -274,14 +274,14 @@ private val CosmicOrangeColors: ColorScheme = darkColorScheme(
  * memakai [ForestBase] (warna solid). Neutral/aksen/kontras: lihat `ForestTokens.kt`; error memakai palet bersama.
  */
 private val ForestColors: ColorScheme = darkColorScheme(
-    primary = ForestFern,
-    onPrimary = ForestOnFern,
-    primaryContainer = ForestFernContainer,
-    onPrimaryContainer = ForestOnFernContainer,
-    secondary = ForestMoonlight,
-    onSecondary = ForestOnMoonlight,
-    secondaryContainer = ForestMoonlightContainer,
-    onSecondaryContainer = ForestOnMoonlightContainer,
+    primary = ForestEmerald,
+    onPrimary = ForestOnEmerald,
+    primaryContainer = ForestEmeraldContainer,
+    onPrimaryContainer = ForestOnEmeraldContainer,
+    secondary = ForestUltramarine,
+    onSecondary = ForestOnUltramarine,
+    secondaryContainer = ForestUltramarineContainer,
+    onSecondaryContainer = ForestOnUltramarineContainer,
     tertiary = ForestFirefly,
     onTertiary = ForestOnFirefly,
     tertiaryContainer = ForestFireflyContainer,
@@ -299,7 +299,7 @@ private val ForestColors: ColorScheme = darkColorScheme(
     surfaceContainerLowest = ForestSurfaceLowest,
     inverseSurface = ForestTextPrimary,
     inverseOnSurface = ForestBase,
-    inversePrimary = ForestFern,
+    inversePrimary = ForestEmerald,
     error = ErrorRed,
     onError = OnErrorRed,
     errorContainer = ErrorContainer,
@@ -314,7 +314,7 @@ private val CupertinoExtra = VaultExtraColors(slate = CupertinoIndigo, slateCont
 private val NeumorphismExtra = VaultExtraColors(slate = NeoMagenta, slateContainer = NeoMagentaContainer)
 private val GlassExtra = VaultExtraColors(slate = GlassGlacier, slateContainer = GlassGlacierContainer)
 private val CosmicExtra = VaultExtraColors(slate = CosmicPulsar, slateContainer = CosmicPulsarContainer)
-private val ForestExtra = VaultExtraColors(slate = ForestFoxglove, slateContainer = ForestFoxgloveContainer)
+private val ForestExtra = VaultExtraColors(slate = ForestAquamarine, slateContainer = ForestAquamarineContainer)
 
 val LocalVaultExtraColors = staticCompositionLocalOf { VaultExtra }
 

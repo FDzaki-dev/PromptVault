@@ -104,6 +104,7 @@ app/src/test/java/com/elprompter/promptvault/data/ActivityLogEntryTest.kt
 app/src/test/java/com/elprompter/promptvault/data/RuleRepositoryPureLogicTest.kt
 app/src/test/java/com/elprompter/promptvault/data/SettingsRepositoryConstantsTest.kt
 app/src/test/java/com/elprompter/promptvault/shizuku/ShizukuStatusPermissionTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/ForestPaletteContrastTest.kt
 app/src/test/java/com/elprompter/promptvault/util/ExcludePatternTest.kt
 app/src/test/java/com/elprompter/promptvault/util/FileSorterPureLogicTest.kt
 app/src/test/java/com/elprompter/promptvault/util/GlobMatcherTest.kt

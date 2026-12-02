@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Aksen Midnight Forest: hijau zamrud berpadu ultramarine -- Batch 1.0.77 (2026-12-02)
+
+Permintaan user: rombak aksen warna Midnight Forest jadi hijau zamrud berpadu ultramarine.
+
+- `ForestTokens.kt`: primary pakis 0xFF7ED9A0 -> zamrud 0xFF3DDC97 (onPrimary 0xFF03281A, container 0xFF10523A / 0xFFC2F5DC); secondary biru bulan pucat -> ultramarine 0xFF8BA0FF (onSecondary 0xFF0B1A5E, container 0xFF1F2F8A / 0xFFDCE3FF); slot Pengaturan foxglove ungu -> aquamarine 0xFF5AE0D0 (container 0xFF0F4A52). Tertiary kunang-kunang kuning tetap (peringatan).
+- Latar: `ForestSkyTop` 0xFF0A1432 (navy-ultramarine), `RidgeFar` 0xFF27496B, `MistColor` 0xFFA8C8E0 (keduanya luminans lebih rendah dari sebelumnya: kontras teks sekunder tidak turun), rim kartu zamrud -> ultramarine (stop 0,50 alpha 0,20 -> 0,34).
+- `Theme.kt`: hanya penyesuaian nama konstanta. Neutral permukaan, semua alpha ornamen, anggaran GPU, dan tes lama tidak berubah.
+- Tes +3 (`ForestPaletteContrastTest`, harapan 235): teks/ikon aksen >= 4,5:1 di permukaan terterang, teks di atas isian aksen >= 4,5:1, primary dominan hijau dan secondary dominan biru.
+
+NOT VERIFIED: kompilasi penuh dan 235 tes (CI), tampilan di HP (apakah ultramarine terlalu pucat/gelap di layar nyata). Rollback: Batch 1.0.76.
+
 ## [FITUR+FIX] Tab Pemulihan terpisah dari Log, indikator izin Shizuku (dumpsys dihapus), SpotBugs snapshot() -- Batch 1.0.76 (2026-12-02)
 
 Permintaan user: (1) pisahkan riwayat pesan pemulihan rule dari tab Log sortir file; (2) tidak butuh log `diag_perm`, hanya indikator izin Shizuku diberikan/tidak; (3) bereskan temuan SpotBugs. Laporan CI run 79 (Batch 1.0.75): semua exit 0, 222 tes, ArchUnit 8/0, SpotBugs 3, lint 3 warning.
