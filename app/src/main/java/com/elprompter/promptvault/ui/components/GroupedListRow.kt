@@ -26,9 +26,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.elprompter.promptvault.ui.theme.InsetWellTokens
+import com.elprompter.promptvault.ui.theme.DepthSize
+import com.elprompter.promptvault.ui.theme.LocalDepthSpec
 import com.elprompter.promptvault.ui.theme.TactileTokens
-import com.elprompter.promptvault.ui.theme.VaultTheme
+import com.elprompter.promptvault.ui.theme.depthInset
 
 /**
  * Satu baris menu ala grouped list Settings: ikon berwarna di kotak
@@ -47,6 +48,7 @@ import com.elprompter.promptvault.ui.theme.VaultTheme
 @Composable
 fun GroupedListRow(icon: ImageVector, label: String, tint: Color? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val depthSpec = LocalDepthSpec.current
     val resolvedTint = tint ?: colors.primary
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -63,9 +65,8 @@ fun GroupedListRow(icon: ImageVector, label: String, tint: Color? = null, onClic
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .then(
                 if (pressed) {
-                    Modifier
-                        .background(Color.Black.copy(alpha = InsetWellTokens.PRESS_FLOOR_DARKEN_ALPHA))
-                        .insetWell(InsetWellTokens.pressProfile(VaultTheme.style), MaterialTheme.shapes.small)
+                    // Batch 1.0.70: lekuk dari mesin kedalaman (`depthInset`, di-bake) menggantikan `insetWell` + alas digelapkan.
+                    Modifier.depthInset(depthSpec, MaterialTheme.shapes.small, DepthSize.SMALL)
                 } else {
                     Modifier
                 }

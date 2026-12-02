@@ -467,7 +467,9 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
     }
     CompositionLocalProvider(
         LocalVaultExtraColors provides extraColors,
-        LocalThemeStyle provides themeStyle
+        LocalThemeStyle provides themeStyle,
+        // Batch 1.0.70: spesifikasi kedalaman per gaya (`Depth.kt`), dibaca TactileSurface/TactileSwitch/GroupedListRow.
+        LocalDepthSpec provides depthSpecFor(themeStyle)
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

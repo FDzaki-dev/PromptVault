@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Mesin kedalaman Depth.kt (port penuh, semua tema) -- Batch 1.0.70 (2026-12-02)
+
+Permintaan user: adaptasi `Depth.kt` (VideoResizer) dengan konfigurasi maksimal ke Sortify.
+
+- `ui/theme/Depth.kt` (BARU): port penuh: `DepthSpec` per gaya (6 gaya), `DepthSize` LARGE/MEDIUM/SMALL/WELL, bake bitmap di utas latar (`DepthBakery`, anggaran 48 MB, 3 paralel), keadaan tekan langsung (`DepthPressState`), `depthRaised`/`depthInset`/`depthPressOverlay`, `GpuCachedLayer`, `DepthCard`/`DepthChip`/`DepthChipFlow`/`DepthIconButton`/`DepthProgressBar`/`DepthWell`/`DepthSwitch`/`DepthSlider`. Alfa bayangan/sorot/bevel = nilai asli (tidak diturunkan).
+- Beda dari sumber: warna badan tiap gaya dikalibrasi ke palet Sortify (teks sekunder >= 5,5:1, teks aksen/error >= 4,5:1 di titik terterang badan; nilai mentah VideoResizer menurunkan kontras aksen ke ~3,8:1). Utas bake = `Dispatchers.Default.limitedParallelism(3)` (bukan kolam utas sendiri). Kedalaman lekuk dibatasi 42% sisi terpendek (pegangan sheet 4dp). `DepthSpec` = data class (bake dibagi lintas elemen sewarna). Ornamen kartu Cosmic/Forest = sprite yang sudah ada.
+- `TactileSurface.kt`: ditulis ulang di atas mesin kedalaman (semua gaya): cekung statis / timbul / timbul + tekan; warna non-permukaan (CTA, banner, pil terpilih) = badan berwarna dengan kontras terjaga. Parameter `well`/`stackedCards*` diganti `card`.
+- `VaultCard.kt`: kartu timbul LARGE + jarak vertikal 4dp (sorot kartu bawah tidak jatuh di tepi kartu atas pada daftar rapat). `TactileSwitch.kt`: tubuh `DepthSwitchBody` di dalam area sentuh 48dp. `GroupedListRow.kt`: tekan = `depthInset`. `Theme.kt`: `LocalDepthSpec`.
+- Tes baru `DepthTokensTest` (kontras, urutan terang/gelap, alfa 0..1, `tinted`). 7 berkas kode/tes (>5): kontrak primitif permukaan berubah untuk seluruh UI.
+
+NOT VERIFIED (hanya CI/device): kompilasi (sandbox tanpa Gradle/SDK; hanya `preflight_check.sh` dan parse sintaks kotlinc 2.2.21 yang lolos), tampilan semua 6 tema di HP, kinerja gulir daftar berkartu tinggi beragam (bake per ukuran; sebelum bake siap kartu digambar langsung), temuan SpotBugs baru pada `DepthBakery` (state statis), jarak kartu pada layar. Harapan CI: semua exit 0, tes 209 + 8 baru, ArchUnit 0, `lintDebug` 0 error.
+Rollback: 6 berkas kode ke Batch 1.0.69 + hapus `Depth.kt` dan `DepthTokensTest.kt`.
+
 ## [FIX UI] Transisi back tidak lazim + callback posisi per baris di tab Undo -- Batch 1.0.69 (2026-12-02)
 
 Laporan user (video layar): "menggulir terasa delay" dan "transisi pasca gesture back tidak lazim". Laporan CI run 72 (commit 48f5144 = Batch 1.0.68, workflow analisis) HIJAU: semua exit Gradle 0, ArchUnit 0 pelanggaran (8 aturan), SpotBugs 0, detekt 0, tes unit 209 LULUS, `lintDebug` 0 error / 3 warning (`AndroidGradlePluginVersion` tertutup).
