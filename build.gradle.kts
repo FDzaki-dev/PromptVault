@@ -24,13 +24,14 @@ plugins {
     // AGP 9.2.0 + Gradle 9.9.3 tidak disentuh. Efek yang diketahui: plugin `org.jetbrains.kotlin.android` deprecated (peringatan Gradle, bukan galat) untuk AGP >= 9.0 dengan builtInKotlin=false;
     // detekt 1.23.8 (dibangun Kotlin 2.0.21) dilaporkan komunitas memberi banyak false positive pada detekt TYPED di Kotlin 2.3 -> baca laporan CI dulu. kotlinx-serialization-json 1.8.1 tidak disentuh
     // (langkah 3: Kotlin 2.4.x + serialization 1.13.0). Rollback: tiga plugin Kotlin 2.2.21 + KSP 2.2.21-2.0.5 (VERIFIED CI run 61-93).
-    // [Batch 1.0.96 ROLLBACK langkah 3] Kotlin 2.4.21 + KSP 2.3.11 (Batch 1.0.95) GAGAL di CI run 333 (build.yml, commit 9dc204f): kompilasi skrip app/build.gradle.kts
-    // galat `ComposeFeatureFlag.StrongSkipping` deprecated (di Kotlin 2.3.21 hanya peringatan, di 2.4.21 menjadi ERROR: "flag should be enabled by default and will be removed
-    // with Kotlin 2.5.0"). Proyek ini mematikan strong skipping SENGAJA (keputusan terkunci, lihat blok `composeCompiler` di app/build.gradle.kts), jadi tak ada perbaikan
-    // tanpa keputusan user. Kembali ke Kotlin 2.3.21 + KSP 2.3.7 + serialization-json 1.8.1 (VERIFIED CI run 94-97). Maju lagi ke Kotlin 2.4 = batch terpisah setelah user memutuskan
-    // nasib strong skipping.
-    id("org.jetbrains.kotlin.android") version "2.3.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.3.21" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.3.21" apply false
-    id("com.google.devtools.ksp") version "2.3.7" apply false
+    // [Batch 1.0.97, langkah 3 ULANG] Kotlin 2.3.21 -> 2.4.21 + Compose compiler + serialization (versi sama) dan KSP 2.3.7 -> 2.3.11 (KSP 2.3.10 memperbaiki 'module name' berawalan ':'
+    // pada Kotlin 2.4.0, jadi 2.3.7 tak dipakai di 2.4), kotlinx-serialization-json 1.8.1 -> 1.13.0 di app/build.gradle.kts. Batch 1.0.95 GAGAL di CI run 333: DSL `ComposeFeatureFlag.StrongSkipping`
+    // ERROR di 2.4.21 (peringatan di 2.3.21). Diatasi TANPA mengaktifkan strong skipping: blok `composeCompiler { featureFlags }` diganti opsi kompilator `featureFlag=-StrongSkipping` lewat
+    // `kotlin { compilerOptions { freeCompilerArgs } }` (app/build.gradle.kts). Dasar: plugin compose-compiler di kotlinc 2.4.21 masih memuat enum FeatureFlag.StrongSkipping + opsi CLI
+    // `featureFlag` (dibaca dari jar kotlinc 2.4.21 di sandbox); efek akhirnya NOT VERIFIED di CI/HP. Opsi hilang di Kotlin 2.5.0. AGP 9.2.0 + Gradle 9.9.3 tidak disentuh.
+    // Rollback: tiga plugin Kotlin 2.3.21 + KSP 2.3.7 + serialization-json 1.8.1 + blok `composeCompiler` lama (= Batch 1.0.96, VERIFIED CI run 100).
+    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
+    id("com.google.devtools.ksp") version "2.3.11" apply false
 }

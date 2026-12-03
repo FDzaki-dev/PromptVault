@@ -1,7 +1,6 @@
 import io.gitlab.arturbosch.detekt.Detekt
 import java.util.Properties
 import java.io.FileInputStream
-import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -126,7 +125,7 @@ android {
         aidl = true
     }
     // [Batch 1.0.15, toolchain tahap 3] `composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }` dihapus: compiler Compose kini
-    // plugin `org.jetbrains.kotlin.plugin.compose` (versi = Kotlin; 2.2.21 sejak Batch 1.0.57), lihat blok `composeCompiler` di bawah.
+    // plugin `org.jetbrains.kotlin.plugin.compose` (versi = Kotlin; 2.2.21 sejak Batch 1.0.57), lihat blok `kotlin { compilerOptions }` di bawah (strong skipping).
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -152,14 +151,20 @@ android {
 // Efek sama: strong skipping tetap mati. Rollback: `enableStrongSkippingMode = false` + hapus import `ComposeFeatureFlag`.
 // [Batch 1.0.57, toolchain tahap 9c] `android { kotlinOptions { jvmTarget = "17" } }` dipindah ke `kotlin { compilerOptions { jvmTarget } }`: DSL `kotlinOptions` DEPRECATED sejak
 // Kotlin 2.0 dan menjadi ERROR di Kotlin 2.2 (compatibility guide 2.2). Nilai sama (JVM 17), selaras `compileOptions` Java 17. Rollback: Kotlin 2.1.20 + blok lama di dalam `android {}`.
+// [Batch 1.0.97, langkah 3 ulang] `composeCompiler { featureFlags = setOf(ComposeFeatureFlag.StrongSkipping.disabled()) }` DIHAPUS: di Kotlin 2.4.21 DSL itu ERROR kompilasi skrip
+// (CI run 333, Batch 1.0.95; \"flag should be enabled by default and will be removed with Kotlin 2.5.0\"). Strong skipping TETAP MATI (keputusan terkunci) lewat opsi kompilator langsung
+// `featureFlag=-StrongSkipping` (bentuk `-` = disabled, sama dengan `disabled()` milik DSL; sintaks dari dokumentasi Kotlin \"Compose compiler options\"; enum FeatureFlag + opsi CLI
+// masih ada di plugin compose-compiler kotlinc 2.4.21). `-P` dan nilainya DUA elemen terpisah. Efek akhir (strong skipping benar-benar mati) NOT VERIFIED; opsi hilang di Kotlin 2.5.0.
+// Rollback: Kotlin 2.3.21 (build.gradle.kts akar) + pulihkan import `org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag` dan blok
+// `composeCompiler { featureFlags = setOf(ComposeFeatureFlag.StrongSkipping.disabled()) }` lalu hapus dua elemen `freeCompilerArgs` di bawah.
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
+        freeCompilerArgs.addAll(
+            "-P",
+            "plugin:androidx.compose.compiler.plugins.kotlin:featureFlag=-StrongSkipping"
+        )
     }
-}
-
-composeCompiler {
-    featureFlags = setOf(ComposeFeatureFlag.StrongSkipping.disabled())
 }
 
 // [Batch 1.0.25] Room 2.7.0+ menghasilkan kode KOTLIN secara bawaan (`room.generateKotlin` = true) dengan aturan nullability lebih ketat, dan kelas
@@ -240,16 +245,16 @@ dependencies {
     // ribuan baris). Rules & Settings TETAP di DataStore -- keduanya kecil dan
     // tidak butuh query relasional.
     // [Batch 1.0.25, toolchain tahap 2b cluster 8] Room 2.6.1 -> 2.8.5 (3 artefak satu versi). 2.7.0+ butuh Kotlin 2.0+ (sudah 2.0.21, Batch 1.0.15);
-    // 2.8.0 menaikkan minSdk library ke 23 (proyek 26). Rollback: 2.6.1 + `fallbackToDestructiveMigration()` di AppDatabase + hapus blok `ksp {}` di atas (setelah `composeCompiler`).
+    // 2.8.0 menaikkan minSdk library ke 23 (proyek 26). Rollback: 2.6.1 + `fallbackToDestructiveMigration()` di AppDatabase + hapus blok `ksp {}` di atas (setelah blok `kotlin`).
     implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
 
     // [Batch 1.0.27, toolchain tahap 7] kotlinx-serialization-json 1.6.3 -> 1.8.1 (dibangun dengan Kotlin 2.1.20; metadata satu versi di atas kompilator 2.0.21 masih terbaca).
     // Plugin serialization dan Kotlin dinaikkan ke 2.1.20 di Batch 1.0.28 (tahap berikutnya). Rollback: 1.6.3.
-    // [Batch 1.0.96 ROLLBACK] 1.13.0 (Batch 1.0.95, dibangun Kotlin 2.4.10) -> 1.8.1 bersama Kotlin 2.3.21 (build.gradle.kts akar; 1.0.95 gagal di CI run 333). 1.8.1 = VERIFIED CI run 94-97;
-    // lint `NewerVersionAvailable` kembali muncul (diterima). Maju lagi = satu paket dengan Kotlin 2.4 di batch terpisah.
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    // [Batch 1.0.97, langkah 3 ulang] 1.8.1 -> 1.13.0 (10 Nov 2026; dibangun Kotlin 2.4.10, menutup lint NewerVersionAvailable) bersama Kotlin 2.4.21 (build.gradle.kts akar).
+    // Rollback: 1.8.1 bersama Kotlin 2.3.21 (= Batch 1.0.96, VERIFIED CI run 100).
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     // [Fitur baru 2026-08-19, Release Downloader Spec] In-app updater: cek
     // rilis terbaru via GitHub Releases API + download APK streaming

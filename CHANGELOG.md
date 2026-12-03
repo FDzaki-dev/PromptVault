@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Langkah 3 ulang: Kotlin 2.4.21, strong skipping tetap mati lewat opsi kompilator -- Batch 1.0.97 (2026-12-04)
+
+Laporan user: `SRT_laporan-untuk-claude_run100.zip` = Batch 1.0.96 HIJAU (commit 1d8ee44): semua exit Gradle 0, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, tes 237 LULUS, lint 0 error + 2 warning, peringatan kompilator 2 (diterima); `build.yml` rilis sukses (APK ditandatangani 98 dtk, Release terbit). Pertanyaan "lanjut ke tahap mana?" dijawab user "Pilihkan untukku".
+
+- Pilihan: melanjutkan Langkah 3 (Kotlin 2.4.x + serialization-json 1.13.0), permintaan eksplisit user sebelumnya. Alasan: aturan pinned 4 (DISCONTINUED) melarang kerja UI/fitur/performa baru tanpa permintaan eksplisit; "strong skipping aktif" ditolak karena mengubah perilaku rekomposisi tanpa uji HP (keputusan terkunci).
+- `build.gradle.kts` akar: plugin `kotlin.android`, `kotlin.plugin.compose`, `kotlin.plugin.serialization` 2.3.21 -> 2.4.21; KSP 2.3.7 -> 2.3.11.
+- `app/build.gradle.kts`: `kotlinx-serialization-json` 1.8.1 -> 1.13.0; import `ComposeFeatureFlag` dan blok `composeCompiler { featureFlags = setOf(ComposeFeatureFlag.StrongSkipping.disabled()) }` DIHAPUS (penyebab CI run 333); sebagai gantinya `kotlin { compilerOptions { freeCompilerArgs.addAll("-P", "plugin:androidx.compose.compiler.plugins.kotlin:featureFlag=-StrongSkipping") } }`. Efek yang dimaksud sama: strong skipping mati.
+- Bukti di sandbox: kotlinc 2.4.21 (rilis GitHub) diunduh; jar `compose-compiler-plugin` memuat enum `FeatureFlag` (StrongSkipping, IntrinsicRemember, OptimizeNonSkippingGroups, PausableComposition), opsi CLI `featureFlag` dan bentuk disabled `-<nama>`. Kompilasi percobaan gagal di `VersionChecker` (butuh Compose Runtime di classpath, tak tersedia di sandbox), dan opsi dengan nama ngawur tidak menimbulkan galat CLI: percobaan TIDAK membuktikan opsi bekerja, hanya bahwa kompilator 2.4.21 masih membawa flag-nya.
+- Tidak berubah: kode aplikasi, tes (237), workflow, AGP 9.2.0, Gradle 9.9.3, BOM 2026.12.00, Room 2.8.5, detekt 1.23.8, targetSdk 36.
+
+NOT VERIFIED (hanya CI/HP): kompilasi penuh di Kotlin 2.4.21 (run 333 berhenti di skrip, jadi galat lain belum terlihat), KSP2 + Room 2.8.5, detekt typed, SpotBugs, R8 membaca metadata Kotlin 2.4 (hanya `build.yml`), serta apakah strong skipping benar-benar mati (tidak teramati dari laporan CI). Opsi `featureFlag` dihapus di Kotlin 2.5.0.
+Harapan CI: semua exit 0, tes 237, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, lint 0 error + 1 warning (`OldTargetApi`), peringatan kompilator 1 (DSL `android`; `StrongSkipping` hilang). Bila merah: rollback dua berkas build ke Batch 1.0.96.
+
 ## [ROLLBACK] Kotlin 2.4.21 kembali ke 2.3.21 (CI run 333 merah) -- Batch 1.0.96 (2026-12-04)
 
 Laporan user: `log_fail_v1_0_333-release-run333.zip` (build.yml rilis, commit 9dc204f = Batch 1.0.95) dan `SRT_waktu-rilis_run333.zip`. Sumber acuan: Sortify_v1_0_95.zip.
