@@ -73,7 +73,7 @@
     <string name="rule_list_delete_title">Hapus rule?</string>
     <string name="rule_list_delete_message">Rule \"%1$s\" (%2$s) akan dihapus. Tindakan ini tidak bisa dibatalkan.</string>
     <string name="rule_list_deleted_snackbar">Rule \"%1$s\" dihapus</string>
-    <string name="recovery_scan_button">Cari rule di Documents</string>
+    <string name="recovery_scan_button">Cari di Documents</string>
     <string name="recovery_pick_folder">Pilih folder lain</string>
     <string name="recovery_scanning">Memindai folder</string>
     <string name="recovery_banner_fmt">%1$d rule ditemukan di file penyimpanan dan belum ada di aplikasi.</string>

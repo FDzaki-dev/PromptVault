@@ -157,20 +157,23 @@ fun RuleListScreen(
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onScanRecoveryDocuments, enabled = !recovery.scanning) {
-                    Text(stringResource(if (recovery.scanning) R.string.recovery_scanning else R.string.recovery_scan_button))
-                }
-                TextButton(onClick = { folderPicker.launch(null) }, enabled = !recovery.scanning) {
-                    Text(stringResource(R.string.recovery_pick_folder))
-                }
-            }
+            // [Batch 1.0.83] Hierarki: kolom cari (tugas utama layar ini) tepat di bawah petunjuk, aksi pemulihan rule (jarang
+            // dipakai) satu baris di bawahnya. Dulu aksi pemulihan di atas kolom cari dan "Pilih folder lain" terpotong jadi dua
+            // baris (video user): kini dua tombol berbagi lebar sama (weight) dengan label pendek.
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 label = { Text(stringResource(R.string.rule_list_search_label)) },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
             )
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onScanRecoveryDocuments, enabled = !recovery.scanning, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(if (recovery.scanning) R.string.recovery_scanning else R.string.recovery_scan_button))
+                }
+                TextButton(onClick = { folderPicker.launch(null) }, enabled = !recovery.scanning, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.recovery_pick_folder))
+                }
+            }
 
             Crossfade(targetState = filtered.isEmpty(), label = "ruleListEmptyState", animationSpec = tween(220)) { isEmpty ->
                 if (isEmpty) {

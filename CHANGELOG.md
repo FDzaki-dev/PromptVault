@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Kelola Rule: cari di atas, aksi satu baris; Riwayat: hierarki warna -- Batch 1.0.83 (2026-12-03)
+
+Lanjutan hierarki UI setelah Batch 1.0.82 (CI run86 LULUS: tes 237, ArchUnit 8/0, SpotBugs 0, detekt 0, lint 0 error + 3 warning versi/toolchain yang ditunda).
+
+- `RuleListScreen.kt`: kolom cari (tugas utama) dipindah tepat di bawah petunjuk prioritas; dua aksi pemulihan rule (jarang dipakai) satu baris di bawahnya dengan lebar sama (`weight(1f)`). Dulu "Pilih folder lain" terpotong jadi dua baris dan aksi pemulihan menekan kolom cari ke bawah (video user).
+- `strings.xml`: `recovery_scan_button` "Cari rule di Documents" -> "Cari di Documents" (agar dua tombol muat satu baris di layar 360dp).
+- `ActivityLogScreen.kt`: baris pemindahan file (SUCCESS + "->", sudah berstempel SORTED) kini bertinta netral `onSurface`; warna level hanya untuk ringkasan scan, peringatan, galat. Dulu semua baris hijau tebal sehingga ringkasan scan tidak menonjol. Logika data/filter/stempel tidak berubah.
+- 3 berkas kode, tanpa tes baru (harapan CI 237). Transisi/animasi TIDAK disentuh.
+
+NOT VERIFIED (hanya CI/device): kompilasi (kotlinc 2.2.21 parse: tidak ada galat sintaks baru, hanya referensi pustaka), tampilan di 6 tema, kontras teks netral di tema terang/gelap. Rollback: 3 berkas ke Batch 1.0.82.
+
 ## [UI + FIX] Kartu update terlihat, Pengaturan paling atas, back lebih halus -- Batch 1.0.82 (2026-12-03)
 
 Laporan user (video layar + Sortify_v1_0_81): hierarki UI masih kurang mudah (kartu update terlalu tersembunyi) dan geseran layar setelah back terasa kaku.

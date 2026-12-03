@@ -518,11 +518,18 @@ private fun LogEntryList(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
                 items(filteredLogEntries, key = { it.id }) { entry ->
-                    val entryColor = when (entry.level) {
-                        LogLevel.SUCCESS -> colors.primary
-                        LogLevel.WARNING -> colors.tertiary
-                        LogLevel.ERROR -> colors.error
-                        LogLevel.INFO -> colors.onSurfaceVariant
+                    // [Batch 1.0.83] Baris pemindahan file (SUCCESS + "->") sudah ditandai stempel SORTED, jadi teksnya netral
+                    // (`onSurface`); warna level hanya untuk ringkasan scan, peringatan, dan galat. Dulu semua baris hijau
+                    // tebal sehingga ringkasan scan tidak menonjol (video user).
+                    val isSortedMove = entry.level == LogLevel.SUCCESS && entry.message.contains("->")
+                    val entryColor = when {
+                        isSortedMove -> colors.onSurface
+                        else -> when (entry.level) {
+                            LogLevel.SUCCESS -> colors.primary
+                            LogLevel.WARNING -> colors.tertiary
+                            LogLevel.ERROR -> colors.error
+                            LogLevel.INFO -> colors.onSurfaceVariant
+                        }
                     }
                     VaultCard(modifier = Modifier.fillMaxWidth().animateItem(fadeInSpec = null, fadeOutSpec = null)) {
                         Row(
@@ -533,7 +540,7 @@ private fun LogEntryList(
                                 Text(formatter.format(Date(entry.timestampMillis)), style = MaterialTheme.typography.labelSmall)
                                 Text(entry.message, color = entryColor, style = MaterialTheme.typography.bodyMedium)
                             }
-                            if (entry.level == LogLevel.SUCCESS && entry.message.contains("->")) {
+                            if (isSortedMove) {
                                 SortedStamp()
                             }
                         }
