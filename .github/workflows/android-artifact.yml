@@ -104,6 +104,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ci-timing"
           MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
           echo "${MB:-0}" > "$RUNNER_TEMP/ci-timing/cache-mb-restore.txt"
+          echo "$(nproc 2>/dev/null || echo '?') vCPU, $(free -m 2>/dev/null | awk '/^Mem:/ {print $2}') MB RAM" > "$RUNNER_TEMP/ci-timing/runner.txt"
           echo "Gradle caches setelah restore: ${MB:-0} MB"
 
       # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
@@ -526,6 +527,7 @@ jobs:
             echo "Satuan: detik dinding (wall-clock). Langkah \"post\" (penutupan action) berjalan SETELAH laporan dirakit, jadi tidak tercatat di sini."
             echo "Cache Gradle: $CACHE_STATE"
             echo "  ukuran ~/.gradle/caches: ${CACHE_MB_RESTORE:-n/a} MB setelah restore -> ${CACHE_MB_END:-n/a} MB sebelum simpan · simpan: $SAVE_STATE"
+            echo "Runner: $(cat "$TDIR/runner.txt" 2>/dev/null || echo 'n/a (NOT VERIFIED)')"
             echo "Invocation Gradle (jumlah $(fmt_s "$INV_SUM")); \"~Ns A -> B\" = selisih waktu header task A ke header berikutnya = PERKIRAAN lama A (paralel bisa menggeser):"
             gradle_line static gradle-static.log "detekt + lintDebug"
             gradle_line typed gradle-typed.log "detektDebug (typed)"

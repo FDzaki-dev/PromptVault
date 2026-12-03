@@ -109,6 +109,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ci-timing"
           MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
           echo "${MB:-0}" > "$RUNNER_TEMP/ci-timing/cache-mb-restore.txt"
+          echo "$(nproc 2>/dev/null || echo '?') vCPU, $(free -m 2>/dev/null | awk '/^Mem:/ {print $2}') MB RAM" > "$RUNNER_TEMP/ci-timing/runner.txt"
           echo "Gradle caches setelah restore: ${MB:-0} MB"
 
       # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
@@ -264,6 +265,49 @@ jobs:
           # shellcheck disable=SC2034
           T0=$(date +%s)
           trap 'rc=$?; mkdir -p "$RUNNER_TEMP/ci-timing"; echo "release|$(( $(date +%s) - T0 ))|$rc" >> "$RUNNER_TEMP/ci-timing/build.txt"' EXIT
+          # [Batch 1.0.91] PENGUKURAN, bukan optimasi: waktu tiap header `> Task` dicatat oleh filter perl yang MENERUSKAN setiap baris ke konsol
+          # (keluaran Gradle tetap utuh di log Actions dan gradle-build-release.log). Filter murni informatif: kegagalan/ketiadaan perl tidak boleh
+          # mengubah hasil build (status dibaca dari PIPESTATUS[0] = status Gradle). Hasil -> artifact SRT_waktu-rilis_run<N> (langkah "Rakit rincian waktu rilis").
+          TDIR="$RUNNER_TEMP/ci-timing"
+          mkdir -p "$TDIR"
+          cat > "$TDIR/task-gaps.pl" <<'PERL'
+          use strict;
+          use warnings;
+          use Time::HiRes qw(time);
+          $| = 1;
+          my $out = $ARGV[0];
+          my $t0 = time;
+          my (@name, @at);
+          while (my $line = <STDIN>) {
+            print $line;
+            if ($line =~ /^> Task (\S+)/) { push @name, $1; push @at, time - $t0; }
+          }
+          my $end = time - $t0;
+          if (defined $out && length $out && @name) {
+            if (open(my $fh, '>>', $out)) {
+              my @gap;
+              for my $i (0 .. $#name) {
+                my $next = $i < $#name ? $at[$i + 1] : $end;
+                my $nn = $i < $#name ? $name[$i + 1] : "(akhir)";
+                push @gap, [$next - $at[$i], "$name[$i] -> $nn"];
+              }
+              printf $fh "START %.0f\n", $at[0];
+              my $shown = 0;
+              for my $g (sort { $b->[0] <=> $a->[0] } @gap) {
+                last if $shown >= 15 || $g->[0] < 2;
+                printf $fh "%.0f\t%s\n", $g->[0], $g->[1];
+                $shown++;
+              }
+              printf $fh "END %.0f (task: %d)\n", $end, scalar @name;
+              close $fh;
+            }
+          }
+          exit 0;
+          PERL
+          FILTER=(cat)
+          if command -v perl > /dev/null 2>&1 && perl -c "$TDIR/task-gaps.pl" > /dev/null 2>&1; then
+            FILTER=(perl "$TDIR/task-gaps.pl" "$TDIR/tasks-release.txt")
+          fi
           # [Batch 1.0.87] Retry pola "plugin tak ter-resolve" (run 255, 288, 324): hingga 3 percobaan, jeda 30/60 dtk (retry beruntun tanpa jeda pada
           # run 324 gagal dalam 14 dtk + 7 dtk), percobaan ke-2/3 dengan --refresh-dependencies --info; sebelum tiap ulang, HTTP status POM penanda
           # plugin dari 3 repositori dicatat ke gradle-plugin-probe.log (penyebab sebenarnya selama ini NOT VERIFIED: pesan Gradle menyembunyikannya).
@@ -279,7 +323,7 @@ jobs:
           }
           ATTEMPT=1
           EXTRA=()
-          until ./gradlew assembleRelease --stacktrace "${EXTRA[@]}" 2>&1 | tee gradle-build-release.log; do
+          until { ./gradlew assembleRelease --stacktrace "${EXTRA[@]}" 2>&1 | tee -p gradle-build-release.log | "${FILTER[@]}"; GR_RC=${PIPESTATUS[0]}; [ "$GR_RC" -eq 0 ]; }; do
             if [ "$ATTEMPT" -ge 3 ] || ! grep -q "was not found in any of the following sources" gradle-build-release.log; then exit 1; fi
             cp gradle-build-release.log "gradle-build-release-attempt${ATTEMPT}.log"
             echo "::warning::Plugin Gradle tak ter-resolve (percobaan $ATTEMPT/3); probe HTTP, jeda $((ATTEMPT * ${RETRY_BASE_SECONDS:-30})) dtk, bersihkan modules-2, ulang dengan --refresh-dependencies --info."
@@ -444,6 +488,32 @@ jobs:
 
       # Ringkasan run (Boomly, adaptasi template SONIX): 100% aditif, `continue-on-error`, jalan SETELAH release — tidak bisa
       # menunda/menggagalkan rilis. Laporan analisis ada di workflow paralel "Android CI Artifact for Claude".
+      # [Batch 1.0.91] Pengukuran waktu jalur rilis (R8 vs kompilasi vs sisanya). Informatif, tidak memengaruhi hasil job. Hapus bila tak diperlukan lagi.
+      - name: Rakit rincian waktu rilis (pengukuran)
+        if: always()
+        continue-on-error: true
+        run: |
+          TDIR="$RUNNER_TEMP/ci-timing"
+          mkdir -p "$TDIR"
+          {
+            echo "Runner: $(cat "$TDIR/runner.txt" 2>/dev/null || echo 'n/a (NOT VERIFIED)')"
+            echo "Langkah Gradle rilis (dtk): $(awk -F'|' '{ printf "%s %ss (exit %s); ", $1, $2, $3 }' "$TDIR/build.txt" 2>/dev/null || echo 'n/a')"
+            echo "Cache ~/.gradle/caches (MB): $(cat "$TDIR/cache-mb-restore.txt" 2>/dev/null || echo n/a) setelah restore -> $(cat "$TDIR/cache-mb-end.txt" 2>/dev/null || echo n/a) sebelum simpan"
+            echo "Selisih waktu header task = PERKIRAAN lama task (paralel bisa menggeser); hanya >= 2 dtk; START = sebelum task pertama (konfigurasi + resolve):"
+            cat "$TDIR/tasks-release.txt" 2>/dev/null || echo "NOT VERIFIED (tidak tercatat: build rilis tak jalan atau perl tak tersedia)"
+          } > "$TDIR/waktu-rilis.txt"
+          { echo '### Rincian waktu rilis'; echo '```'; cat "$TDIR/waktu-rilis.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload rincian waktu rilis (artifact kecil)
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: SRT_waktu-rilis_run${{ github.run_number }}
+          path: ${{ runner.temp }}/ci-timing/waktu-rilis.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Publish build summary
         if: always()
         continue-on-error: true

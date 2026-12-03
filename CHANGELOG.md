@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI] Pengukuran waktu jalur rilis + info runner -- Batch 1.0.91 (2026-12-04)
+
+Laporan CI run 94 (Batch 1.0.90) HIJAU di jalur laporan: semua exit 0, 237 tes LULUS, detekt typed 0 temuan, lint 0 error + 2 warning. Langkah `Build signed release APK` 159 dtk (sebelumnya 180 dtk).
+Job laporan tetap ~4 menit; keputusan pemangkas berikutnya butuh data per task jalur rilis (belum ada).
+
+- `build.yml`: `assembleRelease` dialirkan lewat filter perl yang meneruskan keluaran ke konsol dan mencatat selisih waktu header task; langkah `Rakit rincian waktu rilis` + artifact `SRT_waktu-rilis_run<N>`. Status build tidak berubah (dibaca dari `PIPESTATUS[0]`).
+- `build.yml` + `android-artifact.yml`: cetak jumlah vCPU dan RAM runner (`Runner:` di laporan).
+- Aplikasi tidak berubah. Rollback: berkas workflow Batch 1.0.90.
+
 ## [TOOLCHAIN + CI] Kotlin 2.3.21 + KSP 2.3.7, lintVital rilis dimatikan -- Batch 1.0.90 (2026-12-04)
 
 Laporan CI run 93 (Batch 1.0.89) HIJAU: semua exit Gradle 0, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, tes 237 LULUS, lint 0 error + 1 warning, peringatan kompilator 2.
