@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI] Mirror Maven Central Google didahulukan (plugin Kotlin tak ter-resolve di CI dingin) -- Batch 1.0.88 (2026-12-03)
+
+Laporan user: "lagi dan lagi cache failed". Laporan CI run 91 (`android-artifact.yml`, commit 4e2fc07 = Batch 1.0.87): kelima invocation Gradle gagal identik, `Plugin [id: 'org.jetbrains.kotlin.android', version: '2.2.21'] was not found` di `build.gradle.kts` baris 1 (dicari di Google, MavenRepo, Gradle Central Plugin Repository); cache Gradle MISS 0 MB, simpan dilewati (< 200 MB). Cache BUKAN penyebab, melainkan gejala: cache tak pernah tersimpan karena run gagal, jadi tiap run dingin dan mengunduh penuh dari Maven Central, lalu gagal lagi (lingkaran). Retry + jeda Batch 1.0.87 tidak menolong.
+
+- Penyebab sebenarnya NOT VERIFIED (log tak memuat status HTTP). Dugaan terkuat dari sumber luar (issue gradle/gradle 39756, laporan proyek lain, artikel DEV 11 Nov 2026): Maven Central membatasi IP runner GitHub (429/403); sejak Gradle 9.9.0 satu jawaban non-404 menghentikan pencarian dan tetap dilaporkan "not found". Sumber yang sama: retry dan cache tidak menyelesaikannya; mengurangi unduhan dari Maven Central yang menyelesaikannya.
+- `settings.gradle.kts` (satu-satunya berkas yang berubah): mirror Maven Central milik Google (`https://maven-central.storage-download.googleapis.com/maven2/`) ditaruh sesudah `google()`. pluginManagement: google, mirror, Plugin Portal, Maven Central (terakhir). dependencyResolutionManagement: google, mirror, Maven Central (terakhir). Plugin Portal tidak diarahkan ke mirror.
+- Batas jujur: mirror tanpa SLA dan terlambat sekitar 1 hari untuk artefak baru (cadangan Maven Central tetap ada); Portal masih bisa mengalihkan (303) artefak yang tak dimilikinya ke Maven Central, hanya bila mirror tak punya.
+- Tanpa perubahan kode aplikasi, tes, atau workflow (retry Batch 1.0.87 dibiarkan).
+
+NOT VERIFIED: apakah CI hijau dan cache tersimpan. Bila gagal lagi: kirim `gradle-plugin-probe.log` dari log_fail `build.yml` sebelum mengubah apa pun. Rollback: `settings.gradle.kts` ke Batch 1.0.87.
+
 ## [CI] Retry plugin Gradle tak ter-resolve diperkuat (jeda + probe HTTP) -- Batch 1.0.87 (2026-12-03)
 
 Laporan user: `build.yml` run 324 gagal. Log: `Plugin [id: 'org.jetbrains.kotlin.android', version: '2.2.21'] was not found` di `build.gradle.kts` baris 1; percobaan 1 gagal 14 dtk, retry (modules-2 dibuang + `--refresh-dependencies`) gagal 7 dtk. Wrapper diunduh ulang di log = cache dingin (kunci cache baru Batch 1.0.86).
