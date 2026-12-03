@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI] Heap daemon Gradle 3 -> 6 GB (uji pemangkas R8) -- Batch 1.0.93 (2026-12-04)
+
+Laporan CI run 96 (commit 24d61d9, Batch 1.0.92) dan `SRT_waktu-rilis_run330` HIJAU: semua exit Gradle 0, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, tes 237 LULUS, lint 0 error + 2 warning (`OldTargetApi`, serialization-json 1.13.0).
+Waktu: job 5m10s, Gradle 3m57s (detekt+lint 2m42s, terbesar `lintAnalyzeDebug` ~64 dtk), cache HIT prefix 2177 MB; rilis 133 dtk, `minifyReleaseWithR8` ~82 dtk (62% jalur rilis; run 95: 51 dtk dari 98 dtk, run 94: 159 dtk).
+Bootstrap wrapper masih 32 dtk (laporan) dan 24 dtk (rilis) = MISS yang DIHARAPKAN: run 96/330 adalah run pertama dengan cache wrapper (`build.yml` mencatat `Save wrapper cache` 1 dtk). HIT baru bisa diukur di run berikutnya.
+
+- `gradle.properties`: `org.gradle.jvmargs` `-Xmx3072m` -> `-Xmx6144m`; `kotlin.daemon.jvmargs=-Xmx3072m` ditambahkan supaya daemon Kotlin tetap seperti sebelumnya (mewarisi nilai Gradle bila tak diisi). Satu variabel: heap daemon Gradle (R8 umumnya berjalan di sana; NOT VERIFIED di proyek ini).
+- Aplikasi tidak berubah. Manfaat NOT VERIFIED: tak ada data GC, dan R8 bervariasi antar-run (51-82 dtk) tanpa perubahan sumber; bandingkan dengan beberapa run, bukan satu. Bila tak ada beda, hipotesis tekanan GC gugur dan pemangkas berikut = ikon (`material-icons-extended`, 31 ikon). Rollback: `gradle.properties` ke Batch 1.0.92.
+
 ## [CI] Cache hasil bootstrap wrapper -- Batch 1.0.92 (2026-12-04)
 
 Keluhan user: job artifact CI naik ke ~5 menit. Laporan CI run 95 (Batch 1.0.91) HIJAU; Gradle justru 3m00 (run 94: 3m15). Penyebab kenaikan = langkah jaringan non-Gradle:
