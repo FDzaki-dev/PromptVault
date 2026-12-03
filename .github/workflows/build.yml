@@ -209,17 +209,32 @@ jobs:
           # shellcheck disable=SC2034
           T0=$(date +%s)
           trap 'rc=$?; mkdir -p "$RUNNER_TEMP/ci-timing"; echo "debug|$(( $(date +%s) - T0 ))|$rc" >> "$RUNNER_TEMP/ci-timing/build.txt"' EXIT
-          if ! ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-build-debug.log; then
-            if grep -q "was not found in any of the following sources" gradle-build-debug.log; then
-              echo "::warning::Plugin Gradle tak ter-resolve (pola cache rusak); bersihkan modules-2 lalu ulang 1x dengan --refresh-dependencies."
-              cp gradle-build-debug.log gradle-build-debug-attempt1.log
-              ./gradlew --stop || true
-              rm -rf "$HOME/.gradle/caches/modules-2"
-              ./gradlew assembleDebug --stacktrace --refresh-dependencies 2>&1 | tee gradle-build-debug.log
-            else
-              exit 1
-            fi
-          fi
+          # [Batch 1.0.87] Retry pola "plugin tak ter-resolve" (run 255, 288, 324): hingga 3 percobaan, jeda 30/60 dtk (retry beruntun tanpa jeda pada
+          # run 324 gagal dalam 14 dtk + 7 dtk), percobaan ke-2/3 dengan --refresh-dependencies --info; sebelum tiap ulang, HTTP status POM penanda
+          # plugin dari 3 repositori dicatat ke gradle-plugin-probe.log (penyebab sebenarnya selama ini NOT VERIFIED: pesan Gradle menyembunyikannya).
+          # Kegagalan lain (kompilasi, tes, dsb) TIDAK di-retry.
+          probe_plugin() {
+            PL=$(grep -h -m1 -oE "Plugin \[id: '[^']+', version: '[^']+'" "$1" | sed -E "s/Plugin \[id: '([^']+)', version: '([^']+)'/\1 \2/")
+            [ -n "$PL" ] || { echo "probe: id/versi plugin tak terbaca dari $1" | tee -a gradle-plugin-probe.log; return 0; }
+            PID=${PL% *}; PVER=${PL#* }
+            PPATH="$(echo "$PID" | tr . /)/$PID.gradle.plugin/$PVER/$PID.gradle.plugin-$PVER.pom"
+            for BASE in https://dl.google.com/dl/android/maven2 https://repo.maven.apache.org/maven2 https://plugins.gradle.org/m2; do
+              echo "probe $(date -u +%H:%M:%S) $(curl -sS -I -L -o /dev/null --max-time 20 -w 'HTTP %{http_code} ip=%{remote_ip}' "$BASE/$PPATH" 2>&1) <- $BASE/$PPATH" | tee -a gradle-plugin-probe.log
+            done
+          }
+          ATTEMPT=1
+          EXTRA=()
+          until ./gradlew assembleDebug --stacktrace "${EXTRA[@]}" 2>&1 | tee gradle-build-debug.log; do
+            if [ "$ATTEMPT" -ge 3 ] || ! grep -q "was not found in any of the following sources" gradle-build-debug.log; then exit 1; fi
+            cp gradle-build-debug.log "gradle-build-debug-attempt${ATTEMPT}.log"
+            echo "::warning::Plugin Gradle tak ter-resolve (percobaan $ATTEMPT/3); probe HTTP, jeda $((ATTEMPT * ${RETRY_BASE_SECONDS:-30})) dtk, bersihkan modules-2, ulang dengan --refresh-dependencies --info."
+            probe_plugin "gradle-build-debug-attempt${ATTEMPT}.log"
+            ./gradlew --stop || true
+            rm -rf "$HOME/.gradle/caches/modules-2"
+            sleep $((ATTEMPT * ${RETRY_BASE_SECONDS:-30}))
+            ATTEMPT=$((ATTEMPT + 1))
+            EXTRA=(--refresh-dependencies --info)
+          done
 
       - name: Upload failure log (debug build)
         if: failure() && steps.build_debug.outcome == 'failure'
@@ -249,17 +264,32 @@ jobs:
           # shellcheck disable=SC2034
           T0=$(date +%s)
           trap 'rc=$?; mkdir -p "$RUNNER_TEMP/ci-timing"; echo "release|$(( $(date +%s) - T0 ))|$rc" >> "$RUNNER_TEMP/ci-timing/build.txt"' EXIT
-          if ! ./gradlew assembleRelease --stacktrace 2>&1 | tee gradle-build-release.log; then
-            if grep -q "was not found in any of the following sources" gradle-build-release.log; then
-              echo "::warning::Plugin Gradle tak ter-resolve (pola cache rusak); bersihkan modules-2 lalu ulang 1x dengan --refresh-dependencies."
-              cp gradle-build-release.log gradle-build-release-attempt1.log
-              ./gradlew --stop || true
-              rm -rf "$HOME/.gradle/caches/modules-2"
-              ./gradlew assembleRelease --stacktrace --refresh-dependencies 2>&1 | tee gradle-build-release.log
-            else
-              exit 1
-            fi
-          fi
+          # [Batch 1.0.87] Retry pola "plugin tak ter-resolve" (run 255, 288, 324): hingga 3 percobaan, jeda 30/60 dtk (retry beruntun tanpa jeda pada
+          # run 324 gagal dalam 14 dtk + 7 dtk), percobaan ke-2/3 dengan --refresh-dependencies --info; sebelum tiap ulang, HTTP status POM penanda
+          # plugin dari 3 repositori dicatat ke gradle-plugin-probe.log (penyebab sebenarnya selama ini NOT VERIFIED: pesan Gradle menyembunyikannya).
+          # Kegagalan lain (kompilasi, tes, dsb) TIDAK di-retry.
+          probe_plugin() {
+            PL=$(grep -h -m1 -oE "Plugin \[id: '[^']+', version: '[^']+'" "$1" | sed -E "s/Plugin \[id: '([^']+)', version: '([^']+)'/\1 \2/")
+            [ -n "$PL" ] || { echo "probe: id/versi plugin tak terbaca dari $1" | tee -a gradle-plugin-probe.log; return 0; }
+            PID=${PL% *}; PVER=${PL#* }
+            PPATH="$(echo "$PID" | tr . /)/$PID.gradle.plugin/$PVER/$PID.gradle.plugin-$PVER.pom"
+            for BASE in https://dl.google.com/dl/android/maven2 https://repo.maven.apache.org/maven2 https://plugins.gradle.org/m2; do
+              echo "probe $(date -u +%H:%M:%S) $(curl -sS -I -L -o /dev/null --max-time 20 -w 'HTTP %{http_code} ip=%{remote_ip}' "$BASE/$PPATH" 2>&1) <- $BASE/$PPATH" | tee -a gradle-plugin-probe.log
+            done
+          }
+          ATTEMPT=1
+          EXTRA=()
+          until ./gradlew assembleRelease --stacktrace "${EXTRA[@]}" 2>&1 | tee gradle-build-release.log; do
+            if [ "$ATTEMPT" -ge 3 ] || ! grep -q "was not found in any of the following sources" gradle-build-release.log; then exit 1; fi
+            cp gradle-build-release.log "gradle-build-release-attempt${ATTEMPT}.log"
+            echo "::warning::Plugin Gradle tak ter-resolve (percobaan $ATTEMPT/3); probe HTTP, jeda $((ATTEMPT * ${RETRY_BASE_SECONDS:-30})) dtk, bersihkan modules-2, ulang dengan --refresh-dependencies --info."
+            probe_plugin "gradle-build-release-attempt${ATTEMPT}.log"
+            ./gradlew --stop || true
+            rm -rf "$HOME/.gradle/caches/modules-2"
+            sleep $((ATTEMPT * ${RETRY_BASE_SECONDS:-30}))
+            ATTEMPT=$((ATTEMPT + 1))
+            EXTRA=(--refresh-dependencies --info)
+          done
 
       # `failure()` polos dievaluasi di level JOB: bila debug gagal, step release ke-SKIP namun job tetap failing -> log
       # release yang menyesatkan ikut terunggah. `steps.build_release.outcome == 'failure'` hanya true bila step ini

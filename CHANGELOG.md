@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI] Retry plugin Gradle tak ter-resolve diperkuat (jeda + probe HTTP) -- Batch 1.0.87 (2026-12-03)
+
+Laporan user: `build.yml` run 324 gagal. Log: `Plugin [id: 'org.jetbrains.kotlin.android', version: '2.2.21'] was not found` di `build.gradle.kts` baris 1; percobaan 1 gagal 14 dtk, retry (modules-2 dibuang + `--refresh-dependencies`) gagal 7 dtk. Wrapper diunduh ulang di log = cache dingin (kunci cache baru Batch 1.0.86).
+
+- Pola lama (run 255, 288): plugin sah dilaporkan tak ditemukan, pulih sendiri di run berikutnya. Retry lama berjalan beruntun tanpa jeda sehingga gangguan sesaat tak sempat reda; pesan Gradle tak memuat status HTTP, jadi penyebab selalu NOT VERIFIED.
+- `build.yml` (langkah debug dan release): maksimal 3 percobaan, jeda 30 lalu 60 dtk (`RETRY_BASE_SECONDS`, default 30), percobaan ke-2/3 memakai `--refresh-dependencies --info`; sebelum tiap ulang, HTTP status POM penanda plugin (id/versi dibaca dari log gagal) di Google, Maven Central, dan Plugin Portal ditulis ke `gradle-plugin-probe.log`; log tiap percobaan gagal = `gradle-build-<varian>-attempt<N>.log`. Kegagalan lain tetap tanpa retry.
+- Diuji dengan `gradlew` palsu: pulih di percobaan 3; selalu gagal = 3 percobaan lalu exit 1; galat kompilasi = 1 percobaan. actionlint bersih.
+- Tak ada bukti perubahan cache Batch 1.0.86 menjadi penyebab (hanya membuat run ini dingin). Cache dingin + resolve plugin pernah terjadi sebelum batch itu (CHANGELOG Batch 1.0.18, run 255/288).
+- 1 berkas CI (`build.yml`), kode aplikasi tak disentuh.
+
+NOT VERIFIED: apakah jeda memulihkan; penyebab sebenarnya (baca `gradle-plugin-probe.log` bila gagal lagi). Rollback: `build.yml` ke Batch 1.0.86.
+
 ## [CI+UI] Pemantauan waktu kompilasi di laporan, cache Gradle diperbaiki, kartu Rule tak berpendar -- Batch 1.0.86 (2026-12-03)
 
 Laporan user (CI run 89, Batch 1.0.85): anotasi "Basic caching failed to save entry" / "Unable to reserve cache ... another job may be creating this cache"; minta laporan memuat pemantauan waktu kompilasi. Nomor urut dan rule yang berpendar dinilai kurang sedap dipandang.
