@@ -18,8 +18,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -217,7 +217,15 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Durasi transisi back (ms): layar keluar bergeser penuh ke tepi, layar tujuan bergeser paralaks dari belakangnya. */
-private const val NAV_POP_MS = 260
+private const val NAV_POP_MS = 320
+
+/**
+ * [Batch 1.0.82] Easing gestur back (predictive): awal landai (kemiringan awal 0,7) lalu melambat lembut sampai berhenti di
+ * ujung. Sebelumnya `LinearEasing` (kecepatan konstan, berhenti mendadak), yang terasa kaku: pada video user (Android 16)
+ * layar diam (offset 0) selama indikator back sistem ditarik, lalu meluncur linier ke kanan saat gestur dilepas. Penyebab
+ * layar tidak ikut bergerak saat ditarik BELUM terbukti (sistem/OEM tidak mengirim progres, atau progres tidak diterapkan).
+ */
+private val NAV_POP_GESTURE_EASING = CubicBezierEasing(0.35f, 0.25f, 0.25f, 1f)
 
 /** Layar tujuan menunggu di -1/4 lebar layar lalu bergeser ke posisi akhir (paralaks ala iOS). */
 private const val NAV_POP_PARALLAX_DIVISOR = 4
@@ -350,8 +358,8 @@ private fun PromptVaultRoot(
         // masuk 150 ms tertunda), sehingga saat gestur layar keluar sudah lenyap pada ~1/3 sapuan, layar kosong,
         // baru layar tujuan memudar masuk. Fade-through itu dulu dipakai karena layar Cosmic/Midnight Forest
         // transparan (latar digambar sekali di root): geseran biasa menumpuk isi dua layar. Penumpukan kini
-        // dicegah di [PopSheet] (layar yang keluar karena back diberi latar sendiri). Gestur memakai LinearEasing
-        // (posisi layar = progres sapuan), tombol back memakai FastOutSlowIn. Navigasi MAJU tidak diubah.
+        // dicegah di [PopSheet] (layar yang keluar karena back diberi latar sendiri). Gestur memakai
+        // [NAV_POP_GESTURE_EASING] (Batch 1.0.82; dulu LinearEasing), tombol back memakai FastOutSlowIn. Navigasi MAJU tidak diubah.
         // [Batch 1.0.81] Arah back SELALU ke kanan (layar keluar ke kanan, layar tujuan masuk dari kiri), sama untuk tombol
         // back, sapuan dari tepi kiri, DAN sapuan dari tepi kanan. Sebelumnya predictive back membalik arah menurut sisi
         // sapuan (tepi kanan -> layar keluar ke kiri), jadi gestur kiri dan kanan saling berlawanan. Parameter sisi sapuan
@@ -363,10 +371,10 @@ private fun PromptVaultRoot(
             slideOutHorizontally(tween(NAV_POP_MS, easing = FastOutSlowInEasing)) { it }
         },
         predictivePopEnterTransition = { _ ->
-            slideInHorizontally(tween(NAV_POP_MS, easing = LinearEasing)) { -it / NAV_POP_PARALLAX_DIVISOR }
+            slideInHorizontally(tween(NAV_POP_MS, easing = NAV_POP_GESTURE_EASING)) { -it / NAV_POP_PARALLAX_DIVISOR }
         },
         predictivePopExitTransition = { _ ->
-            slideOutHorizontally(tween(NAV_POP_MS, easing = LinearEasing)) { it }
+            slideOutHorizontally(tween(NAV_POP_MS, easing = NAV_POP_GESTURE_EASING)) { it }
         }
     ) {
         vaultComposable(navController, Routes.HOME) {
@@ -380,6 +388,8 @@ private fun PromptVaultRoot(
             val scanFeedback by viewModel.scanFeedback.collectAsStateWithLifecycle()
             val homeStats by viewModel.homeStats.collectAsStateWithLifecycle()
             val themeStyleHome by viewModel.themeStyle.collectAsStateWithLifecycle()
+            // [Batch 1.0.82] Rilis baru yang sudah diketahui -> kartu "Update vX" di Beranda (membuka Pengaturan).
+            val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
 
             HomeScreen(
                 ruleCount = rules.count { it.enabled },
@@ -400,7 +410,9 @@ private fun PromptVaultRoot(
                 onOpenPanduan = { navController.navigate(Routes.PANDUAN) },
                 onOpenStatistics = { navController.navigate(Routes.STATISTICS) },
                 themeStyle = themeStyleHome,
-                onSelectThemeStyle = { viewModel.setThemeStyle(it) }
+                onSelectThemeStyle = { viewModel.setThemeStyle(it) },
+                availableUpdateVersion = availableUpdate?.latestVersion,
+                onOpenUpdate = { navController.navigate(Routes.SETTINGS) }
             )
         }
         vaultComposable(navController, Routes.STATISTICS) {

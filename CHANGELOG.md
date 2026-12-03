@@ -3,6 +3,21 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI + FIX] Kartu update terlihat, Pengaturan paling atas, back lebih halus -- Batch 1.0.82 (2026-12-03)
+
+Laporan user (video layar + Sortify_v1_0_81): hierarki UI masih kurang mudah (kartu update terlalu tersembunyi) dan geseran layar setelah back terasa kaku.
+
+- Akar kartu update, dari video + sumber: kartu "Pembaruan Aplikasi" ada di dasar Pengaturan (kelompok Bantuan), di bawah kolom token GitHub; pengecekan hanya manual.
+- `MainViewModel.kt`: `availableUpdate` BARU + `checkForUpdateSilently()` (satu cek senyap per proses dari `init`, satu GET ke GitHub Releases). Hanya hasil "ada update" yang tampil (juga mengisi `updateCheckState` bila kosong supaya tombol Unduh langsung ada); "sudah terbaru"/galat dibuang. Cek manual juga mengisi `availableUpdate`.
+- `HomeScreen.kt`: baris judul = `Row`; kartu kecil "Update vX" (pil `primary`, tanpa shadow/blur) di kanan HANYA bila ada rilis baru, membuka Pengaturan. Tinggi baris tidak bertambah (32dp < tinggi judul), jadi Beranda tetap muat satu layar.
+- `SettingsScreen.kt`: kartu Pembaruan pindah ke kelompok pertama "Pembaruan" (dulu paling bawah); tombol cek/hasil/unduh di atas, token GitHub (opsional) dilipat lewat "Opsi lanjutan: token GitHub". Kelompok Bantuan kini hanya Panduan. Semua callback tidak berubah.
+- `strings.xml`: +`settings_group_update`, +`settings_update_token_toggle`, +`home_update_chip_fmt`; `settings_group_help` = "Bantuan".
+- Akar back kaku, dari video (offset layar diukur per frame): layar diam (offset 0) selama indikator back sistem ditarik, lalu meluncur LINIER 260 ms ke kanan. `MainActivity.kt`: easing gestur `LinearEasing` -> `NAV_POP_GESTURE_EASING` (CubicBezier 0,35/0,25/0,25/1: landai di awal, melambat sampai berhenti), `NAV_POP_MS` 260 -> 320 (tombol back tetap `FastOutSlowInEasing`). Penyebab layar tidak ikut jari BELUM terbukti (sistem/OEM tidak mengirim progres, atau tidak diterapkan).
+- 5 berkas kode (`MainActivity.kt`, `MainViewModel.kt`, `HomeScreen.kt`, `SettingsScreen.kt`, `strings.xml`), tanpa tes baru (harapan CI 237).
+
+NOT VERIFIED (hanya CI/device): kompilasi (sandbox tanpa Gradle/SDK; `preflight_check.sh` hijau, kotlinc 2.2.21 parse: error non-referensi identik dengan baseline di 4 berkas Kotlin), kemulusan back di HP, cek senyap di jaringan nyata, tampilan kartu update di 6 tema. Dugaan hitch frame pertama (latar `PopSheet` dirender saat gestur mulai) tetap tidak terbukti dan tidak diubah.
+Rollback: 5 berkas ke Batch 1.0.81.
+
 ## [FIX + UI] Back selalu ke kanan, fix lint run 84, hierarki UI -- Batch 1.0.81 (2026-12-03)
 
 Laporan user: gestur back saling lawan arah (kenapa tidak geser ke kanan semua), dan minta hierarki UI dirombak agar profesional dan ramah pengguna. Laporan CI run 84 membawa 2 error lint dari Batch 1.0.80.

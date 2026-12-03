@@ -853,6 +853,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _downloadState = MutableStateFlow<DownloadState>(DownloadState.Idle)
     val downloadState: StateFlow<DownloadState> = _downloadState.asStateFlow()
 
+    /**
+     * [Batch 1.0.82] Rilis lebih baru yang SUDAH diketahui (cek senyap saat aplikasi dibuka, atau cek manual di Pengaturan).
+     * `null` = belum ada update / belum diketahui. Dipakai Beranda untuk menampilkan kartu update tanpa harus membuka
+     * Pengaturan. Hanya hasil [UpdateCheckResult.UpdateAvailable] yang disimpan di sini; "sudah terbaru", galat, dan
+     * jaringan putus pada cek senyap sengaja diabaikan (tidak ada pesan, tidak ada log).
+     */
+    private val _availableUpdate = MutableStateFlow<UpdateCheckResult.UpdateAvailable?>(null)
+    val availableUpdate: StateFlow<UpdateCheckResult.UpdateAvailable?> = _availableUpdate.asStateFlow()
+
     /** Versi terpasang saat ini, dibaca dari PackageManager -- pola sama dgn [CrashLogger.writeCrashLog]
      * (bukan BuildConfig.VERSION_NAME, karena `buildFeatures.buildConfig` sengaja tidak diaktifkan). */
     private fun currentVersionName(): String = try {
@@ -865,7 +874,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun checkForUpdate() {
         viewModelScope.launch {
             _updateCheckState.value = UpdateCheckResult.Checking
-            _updateCheckState.value = updateRepository.checkLatestRelease(currentVersionName(), githubToken.value)
+            val result = updateRepository.checkLatestRelease(currentVersionName(), githubToken.value)
+            _updateCheckState.value = result
+            if (result is UpdateCheckResult.UpdateAvailable) _availableUpdate.value = result
+        }
+    }
+
+    /**
+     * [Batch 1.0.82] Cek senyap SEKALI per proses (dipanggil dari `init`), satu permintaan GET ke GitHub Releases (repo publik,
+     * tanpa token kecuali sudah tersimpan). Hanya update yang tersedia yang muncul ke UI: ia mengisi [availableUpdate] (kartu
+     * di Beranda) dan, bila Pengaturan belum menampilkan hasil apa pun, [updateCheckState] (kartu Pembaruan langsung memuat
+     * tombol Unduh). Hasil lain (sudah terbaru, galat, tanpa APK) dibuang supaya Pengaturan tidak berisi pesan yang tidak
+     * diminta. Cek manual yang sedang berjalan atau sudah menampilkan hasil TIDAK ditimpa.
+     */
+    private fun checkForUpdateSilently() {
+        viewModelScope.launch {
+            val result = updateRepository.checkLatestRelease(currentVersionName(), githubToken.value)
+            if (result is UpdateCheckResult.UpdateAvailable) {
+                _availableUpdate.value = result
+                if (_updateCheckState.value == null) _updateCheckState.value = result
+            }
         }
     }
 
@@ -909,6 +937,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // cari rule di Documents yang belum ada di aplikasi. Hanya membaca; hasilnya jadi banner di Kelola Rule.
             runRuleRecoveryScan(manual = false) { app -> scanDocumentsForRecovery(app) }
         }
+        // [Batch 1.0.82] Terpisah dari coroutine di atas supaya cek jaringan tidak menunggu / menahan pemulihan rule.
+        checkForUpdateSilently()
     }
 }
 

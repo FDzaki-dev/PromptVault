@@ -131,7 +131,8 @@
     <string name="settings_group_move">Pemindahan File</string>
     <string name="settings_group_backup">Cadangan &amp; Pemulihan</string>
     <string name="settings_group_advanced">Lanjutan</string>
-    <string name="settings_group_help">Bantuan &amp; Pembaruan</string>
+    <string name="settings_group_help">Bantuan</string>
+    <string name="settings_group_update">Pembaruan</string>
     <string name="settings_concurrency_section_title">Kecepatan Scan</string>
     <string name="settings_concurrency_section_desc">Jumlah file yang diproses BERSAMAAN saat scan. Lebih tinggi = scan lebih cepat di Downloads berisi banyak file, tapi lebih berat di HP kelas bawah. 6 adalah nilai default yang aman untuk kebanyakan HP.</string>
     <string name="settings_concurrency_default_fmt">%1$d (default)</string>
@@ -280,6 +281,7 @@
     <string name="home_menu_statistik">Statistik</string>
 
     <!-- [Pending Queue, tab "Tampilan"; KERANGKA SAJA, belum wired ke engine tema] -->
+    <string name="home_update_chip_fmt">Update v%1$s</string>
     <string name="home_tab_beranda">Beranda</string>
     <string name="home_tab_tampilan">Tampilan</string>
     <string name="theme_toggle_title">Gaya Tema</string>
@@ -350,6 +352,7 @@
     <string name="activitylog_no_results_title">Tidak ditemukan</string>
     <string name="activitylog_no_results_message_fmt">Tidak ada hasil yang cocok dengan pencarian \"%1$s\".</string>
     <string name="settings_update_token_label">Token GitHub (opsional)</string>
+    <string name="settings_update_token_toggle">Opsi lanjutan: token GitHub</string>
     <string name="settings_update_token_placeholder">ghp_xxxxxxxxxxxxxxxxxxxx</string>
     <string name="settings_update_token_hint">Naikkan rate-limit cek versi dari 60/jam ke 5000/jam. Kosongkan kalau jarang cek manual — repo publik, tidak wajib diisi. Token disimpan di HP kamu saja.</string>
     <string name="skipped_files_title">Detail File Dilewati</string>

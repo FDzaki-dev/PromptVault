@@ -21,6 +21,8 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Button
@@ -216,9 +218,193 @@ fun SettingsScreen(
             // [Batch 1.0.81] Hierarki Pengaturan 3 tingkat: judul layar (top bar) > label kelompok ([SectionLabel], aksen primary)
             // > kartu (judul + deskripsi + kontrol). Dulu 3 blok teks/chip lepas di atas latar bercampur dengan kartu, tombol Panduan
             // besar membuka halaman, dan semua blok sejajar tanpa kelompok. Kini 5 kelompok berurutan dari yang paling sering dipakai:
-            // Otomatisasi, Pemindahan File, Cadangan & Pemulihan, Lanjutan, Bantuan & Pembaruan. Semua kontrol/callback TIDAK berubah,
+            // Otomatisasi, Pemindahan File, Cadangan & Pemulihan, Lanjutan, Bantuan & Pembaruan (sejak Batch 1.0.82: Pembaruan paling atas, Bantuan tanpa kartu update). Semua kontrol/callback TIDAK berubah,
             // hanya dibungkus kartu dan dipindah urutannya. Panduan pindah dari tombol paling atas ke baris di kelompok Bantuan (tetap
             // ada juga di menu Beranda).
+            // [Batch 1.0.82] Kartu Pembaruan Aplikasi dipindah dari dasar layar (dulu paling bawah di kelompok Bantuan, harus
+            // menggulir melewati ~6 kartu) ke kelompok pertama. Aksi utama (cek/unduh/pasang) di atas, token GitHub opsional
+            // dilipat di bawahnya. Beranda menampilkan kartu kecil "Update vX" yang membuka layar ini bila ada rilis baru.
+            SettingsGroup(stringResource(R.string.settings_group_update)) {
+                VaultCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = colors.primary)
+                            Text(stringResource(R.string.settings_update_section_title), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            stringResource(R.string.settings_update_section_desc),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
+                        when (val state = updateCheckState) {
+                            null -> {
+                                OutlinedButton(
+                                    onClick = onCheckForUpdate,
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(stringResource(R.string.settings_update_check_button)) }
+                            }
+                            is UpdateCheckResult.Checking -> {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Text(stringResource(R.string.settings_update_checking), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            is UpdateCheckResult.UpToDate -> {
+                                Text(
+                                    stringResource(R.string.settings_update_uptodate_fmt, state.currentVersion),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.primary
+                                )
+                                OutlinedButton(onClick = onDismissUpdateCheck, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.settings_update_close))
+                                }
+                            }
+                            is UpdateCheckResult.NoApkAsset -> {
+                                Text(
+                                    stringResource(R.string.settings_update_no_apk_fmt, state.latestVersion),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.tertiary
+                                )
+                                OutlinedButton(onClick = onDismissUpdateCheck, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.settings_update_close))
+                                }
+                            }
+                            is UpdateCheckResult.Error -> {
+                                Text(state.message, style = MaterialTheme.typography.bodySmall, color = colors.error)
+                                OutlinedButton(onClick = onCheckForUpdate, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.settings_update_retry))
+                                }
+                            }
+                            is UpdateCheckResult.UpdateAvailable -> {
+                                Text(
+                                    stringResource(R.string.settings_update_available_fmt, state.latestVersion, state.currentVersion),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.primary
+                                )
+                                // Instruksi user 2026-08-21: jangan cuma banding
+                                // nomor versi -- tampilkan potongan `body` rilis
+                                // GitHub (`releaseNotes`, sudah ada di model sejak
+                                // awal tapi belum pernah dirender). Dibatasi
+                                // maxLines=4 (release notes markdown mentah bisa
+                                // panjang) + tautan buka rilis lengkap di browser.
+                                if (state.releaseNotes.isNotBlank()) {
+                                    Text(
+                                        state.releaseNotes.trim(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    TextButton(onClick = { uriHandler.openUri(state.releaseUrl) }) {
+                                        Text(stringResource(R.string.settings_update_view_full_notes))
+                                    }
+                                }
+                                when (val dl = downloadState) {
+                                    is DownloadState.Idle -> {
+                                        Button(
+                                            onClick = { onDownloadUpdate(state.asset) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(stringResource(R.string.settings_update_download_install)) }
+                                    }
+                                    is DownloadState.Downloading -> {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (dl.percent in 0..100) {
+                                                LinearProgressIndicator(
+                                                    progress = { dl.percent / 100f },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                Text(stringResource(R.string.settings_update_progress_percent_fmt, dl.percent, dl.bytesRead / 1024), style = MaterialTheme.typography.bodySmall)
+                                            } else {
+                                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                                Text(stringResource(R.string.settings_update_progress_bytes_fmt, dl.bytesRead / 1024), style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
+                                    is DownloadState.Completed -> {
+                                        Button(
+                                            onClick = { onInstallUpdate(dl.filePath) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(stringResource(R.string.settings_update_install_now)) }
+                                    }
+                                    is DownloadState.Failed -> {
+                                        Text(dl.message, style = MaterialTheme.typography.bodySmall, color = colors.error)
+                                        OutlinedButton(
+                                            onClick = { onDownloadUpdate(state.asset) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(stringResource(R.string.settings_update_retry_download)) }
+                                    }
+                                }
+                            }
+                        }
+                        // [Batch 1.0.82] Token GitHub itu OPSIONAL dan jarang dipakai (repo publik): dilipat di bawah aksi utama supaya
+                        // tombol "Cek Pembaruan" / "Unduh" langsung terlihat tanpa melewati kolom token + keterangannya.
+                        var tokenExpanded by remember { mutableStateOf(false) }
+                        TextButton(onClick = { tokenExpanded = !tokenExpanded }, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                stringResource(R.string.settings_update_token_toggle),
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                if (tokenExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant
+                            )
+                        }
+                        if (tokenExpanded) {
+                            // [Fitur baru 2026-08-20] UI input PAT GitHub -- titik ekstensi
+                            // yang sudah disiapkan sejak v8.5.0 (UpdateRepository.checkLatestRelease/
+                            // downloadApk sudah terima parameter githubToken: String? = null,
+                            // 0 baris diubah di UpdateRepository.kt batch ini). Opsional murni --
+                            // repo publik, rate-limit default 60/jam cukup utk pemakaian normal.
+                            // [Batch 1.0.66] Field token memakai API berbasis TextFieldState: kelas
+                            // VisualTransformation/PasswordVisualTransformation deprecated di Compose 1.13
+                            // (pengganti resmi: OutlinedSecureTextField). `remember(githubToken)` dipertahankan
+                            // agar isi field ter-reset saat token tersimpan berubah, seperti sebelumnya.
+                            val tokenState = remember(githubToken) { TextFieldState(githubToken.orEmpty()) }
+                            val tokenInput = tokenState.text.toString()
+                            var tokenVisible by remember { mutableStateOf(false) }
+                            OutlinedSecureTextField(
+                                state = tokenState,
+                                label = { Text(stringResource(R.string.settings_update_token_label)) },
+                                placeholder = { Text(stringResource(R.string.settings_update_token_placeholder)) },
+                                textObfuscationMode = if (tokenVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                trailingIcon = {
+                                    IconButton(onClick = { tokenVisible = !tokenVisible }) {
+                                        Icon(Icons.Filled.VpnKey, contentDescription = null, tint = colors.onSurfaceVariant)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                stringResource(R.string.settings_update_token_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = { onGithubTokenChanged(tokenInput) },
+                                    enabled = tokenInput.isNotBlank() && tokenInput != githubToken.orEmpty(),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(stringResource(R.string.action_save)) }
+                                if (!githubToken.isNullOrBlank()) {
+                                    OutlinedButton(
+                                        onClick = { tokenState.clearText(); onClearGithubToken() },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(stringResource(R.string.action_delete)) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             SettingsGroup(stringResource(R.string.settings_group_automation)) {
                 // [Fix Auto-Sort ON/OFF, 2026-08-21] Master switch SEBELUM interval (interval tetap bisa diubah saat OFF, tapi tidak
                 // menjadwalkan apa-apa sampai toggle ini ON lagi). `ToggleRow` bersama: style titleMedium & accentColor dipass eksplisit.
@@ -467,174 +653,6 @@ fun SettingsScreen(
                         { GroupedListRow(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.pandu_title), colors.tertiary, onOpenPanduan) }
                     )
                 )
-                // [Fitur baru 2026-08-19, Release Downloader Spec] Kartu updater --
-                // cek rilis terbaru GitHub + download APK streaming + trigger
-                // instal, lihat UpdateRepository.kt utk implementasi lengkap
-                // sesuai spec (Okio sink, timeout 15s/20s, followRedirects, header
-                // Authorization/Accept). Ditaruh PALING BAWAH (bukan urusan
-                // rutin sehari-hari spt interval/konflik di atas).
-                VaultCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = colors.primary)
-                            Text(stringResource(R.string.settings_update_section_title), style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text(
-                            stringResource(R.string.settings_update_section_desc),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-
-                        // [Fitur baru 2026-08-20] UI input PAT GitHub -- titik ekstensi
-                        // yang sudah disiapkan sejak v8.5.0 (UpdateRepository.checkLatestRelease/
-                        // downloadApk sudah terima parameter githubToken: String? = null,
-                        // 0 baris diubah di UpdateRepository.kt batch ini). Opsional murni --
-                        // repo publik, rate-limit default 60/jam cukup utk pemakaian normal.
-                        // [Batch 1.0.66] Field token memakai API berbasis TextFieldState: kelas
-                        // VisualTransformation/PasswordVisualTransformation deprecated di Compose 1.13
-                        // (pengganti resmi: OutlinedSecureTextField). `remember(githubToken)` dipertahankan
-                        // agar isi field ter-reset saat token tersimpan berubah, seperti sebelumnya.
-                        val tokenState = remember(githubToken) { TextFieldState(githubToken.orEmpty()) }
-                        val tokenInput = tokenState.text.toString()
-                        var tokenVisible by remember { mutableStateOf(false) }
-                        OutlinedSecureTextField(
-                            state = tokenState,
-                            label = { Text(stringResource(R.string.settings_update_token_label)) },
-                            placeholder = { Text(stringResource(R.string.settings_update_token_placeholder)) },
-                            textObfuscationMode = if (tokenVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            trailingIcon = {
-                                IconButton(onClick = { tokenVisible = !tokenVisible }) {
-                                    Icon(Icons.Filled.VpnKey, contentDescription = null, tint = colors.onSurfaceVariant)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            stringResource(R.string.settings_update_token_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
-                                onClick = { onGithubTokenChanged(tokenInput) },
-                                enabled = tokenInput.isNotBlank() && tokenInput != githubToken.orEmpty(),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
-                                modifier = Modifier.weight(1f)
-                            ) { Text(stringResource(R.string.action_save)) }
-                            if (!githubToken.isNullOrBlank()) {
-                                OutlinedButton(
-                                    onClick = { tokenState.clearText(); onClearGithubToken() },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text(stringResource(R.string.action_delete)) }
-                            }
-                        }
-
-                        when (val state = updateCheckState) {
-                            null -> {
-                                OutlinedButton(
-                                    onClick = onCheckForUpdate,
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(stringResource(R.string.settings_update_check_button)) }
-                            }
-                            is UpdateCheckResult.Checking -> {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    Text(stringResource(R.string.settings_update_checking), style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            is UpdateCheckResult.UpToDate -> {
-                                Text(
-                                    stringResource(R.string.settings_update_uptodate_fmt, state.currentVersion),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.primary
-                                )
-                                OutlinedButton(onClick = onDismissUpdateCheck, modifier = Modifier.fillMaxWidth()) {
-                                    Text(stringResource(R.string.settings_update_close))
-                                }
-                            }
-                            is UpdateCheckResult.NoApkAsset -> {
-                                Text(
-                                    stringResource(R.string.settings_update_no_apk_fmt, state.latestVersion),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.tertiary
-                                )
-                                OutlinedButton(onClick = onDismissUpdateCheck, modifier = Modifier.fillMaxWidth()) {
-                                    Text(stringResource(R.string.settings_update_close))
-                                }
-                            }
-                            is UpdateCheckResult.Error -> {
-                                Text(state.message, style = MaterialTheme.typography.bodySmall, color = colors.error)
-                                OutlinedButton(onClick = onCheckForUpdate, modifier = Modifier.fillMaxWidth()) {
-                                    Text(stringResource(R.string.settings_update_retry))
-                                }
-                            }
-                            is UpdateCheckResult.UpdateAvailable -> {
-                                Text(
-                                    stringResource(R.string.settings_update_available_fmt, state.latestVersion, state.currentVersion),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.primary
-                                )
-                                // Instruksi user 2026-08-21: jangan cuma banding
-                                // nomor versi -- tampilkan potongan `body` rilis
-                                // GitHub (`releaseNotes`, sudah ada di model sejak
-                                // awal tapi belum pernah dirender). Dibatasi
-                                // maxLines=4 (release notes markdown mentah bisa
-                                // panjang) + tautan buka rilis lengkap di browser.
-                                if (state.releaseNotes.isNotBlank()) {
-                                    Text(
-                                        state.releaseNotes.trim(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.onSurfaceVariant,
-                                        maxLines = 4,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    TextButton(onClick = { uriHandler.openUri(state.releaseUrl) }) {
-                                        Text(stringResource(R.string.settings_update_view_full_notes))
-                                    }
-                                }
-                                when (val dl = downloadState) {
-                                    is DownloadState.Idle -> {
-                                        Button(
-                                            onClick = { onDownloadUpdate(state.asset) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) { Text(stringResource(R.string.settings_update_download_install)) }
-                                    }
-                                    is DownloadState.Downloading -> {
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            if (dl.percent in 0..100) {
-                                                LinearProgressIndicator(
-                                                    progress = { dl.percent / 100f },
-                                                    modifier = Modifier.fillMaxWidth()
-                                                )
-                                                Text(stringResource(R.string.settings_update_progress_percent_fmt, dl.percent, dl.bytesRead / 1024), style = MaterialTheme.typography.bodySmall)
-                                            } else {
-                                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                                                Text(stringResource(R.string.settings_update_progress_bytes_fmt, dl.bytesRead / 1024), style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                    }
-                                    is DownloadState.Completed -> {
-                                        Button(
-                                            onClick = { onInstallUpdate(dl.filePath) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) { Text(stringResource(R.string.settings_update_install_now)) }
-                                    }
-                                    is DownloadState.Failed -> {
-                                        Text(dl.message, style = MaterialTheme.typography.bodySmall, color = colors.error)
-                                        OutlinedButton(
-                                            onClick = { onDownloadUpdate(state.asset) },
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) { Text(stringResource(R.string.settings_update_retry_download)) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }

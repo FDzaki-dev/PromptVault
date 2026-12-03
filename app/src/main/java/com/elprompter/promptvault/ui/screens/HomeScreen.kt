@@ -3,6 +3,7 @@ package com.elprompter.promptvault.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,10 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
@@ -92,7 +97,11 @@ fun HomeScreen(
     onOpenPanduan: () -> Unit,
     // [v8.23.2] Toggle gaya tema LIVE -- lihat ThemeStyleToggle.kt.
     themeStyle: com.elprompter.promptvault.data.ThemeStyleOption,
-    onSelectThemeStyle: (com.elprompter.promptvault.data.ThemeStyleOption) -> Unit
+    onSelectThemeStyle: (com.elprompter.promptvault.data.ThemeStyleOption) -> Unit,
+    // [Batch 1.0.82] Versi rilis baru yang sudah diketahui (null = tidak ada). Bila ada, kartu kecil "Update vX" muncul di baris
+    // judul (tanpa menambah tinggi Beranda) dan membuka Pengaturan, tempat kartu Pembaruan kini berada paling atas.
+    availableUpdateVersion: String? = null,
+    onOpenUpdate: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     // [v8.0.0] Riwayat panjang Insiden #9/#10 (baseColor vs wash gradient,
@@ -171,7 +180,19 @@ fun HomeScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = colors.onBackground)
+            // [Batch 1.0.82] Baris judul: nama aplikasi di kiri, kartu update (hanya bila ada rilis baru) di kanan. Tinggi baris =
+            // tinggi judul (kartu 32dp < baris `headlineMedium`), jadi Beranda tetap muat satu layar.
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.onBackground,
+                    modifier = Modifier.weight(1f)
+                )
+                if (availableUpdateVersion != null) {
+                    UpdateChip(version = availableUpdateVersion, onClick = onOpenUpdate)
+                }
+            }
             Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
 
             // [v8.23.2] Tab "Tampilan" sekarang LIVE -- ThemeStyleToggle
@@ -331,5 +352,31 @@ private fun StatusRow(active: Boolean, text: String) {
         )
         androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    }
+}
+
+/**
+ * [Batch 1.0.82] Kartu kecil "Update vX": pil `primary` (sama dengan CTA, paling mencolok di layar) dengan ikon pembaruan.
+ * Tanpa shadow/blur/efek kedalaman (anggaran GPU tema): hanya `clip` + `background` datar. [modifier] dipasang di elemen root.
+ */
+@Composable
+private fun UpdateChip(version: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(colors.primary)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            stringResource(R.string.home_update_chip_fmt, version),
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.onPrimary,
+            maxLines = 1
+        )
     }
 }
