@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Back: easing komit (jalur yang benar-benar dipakai) -- Batch 1.0.84 (2026-12-03)
+
+Laporan user (video baru, build 1.0.83): gestur back masih perlu dihaluskan. Koreksi atas Batch 1.0.82.
+
+- Akar, dari video (offset layar diukur per frame) + sumber NavHost androidx (`NavHostEventHandler`, `NavHost`): layar tetap diam (offset 0) selama jari bergeser >20% lebar layar dan indikator back sistem tampil, lalu meluncur saat jari dilepas. Spec predictive (`predictivePop*`) hanya dipakai selama sistem mengirim progres sapuan; saat gestur selesai (atau progres tidak pernah dikirim) `onBackCompleted` -> `popBackStack` dan animasi berjalan dari awal dengan spec POP (`popEnter`/`popExit`).
+- Batch 1.0.82 hanya mengubah spec predictive: tidak terasa di HP ini. Pernyataan 1.0.82 bahwa komit "linier" juga keliru (spec pop sudah `FastOutSlowIn`, awal lambat = layar "menempel" sesaat setelah jari dilepas).
+- `MainActivity.kt`: `popEnterTransition` / `popExitTransition` (tombol back + gestur yang dilepas) `FastOutSlowInEasing` -> `NAV_POP_COMMIT_EASING` = CubicBezier(0,05/0,7/0,1/1) (decelerate Material: bergerak seketika, melambat halus). Durasi tetap 320 ms. `NAV_POP_GESTURE_EASING` (predictive) tidak berubah dan hanya berlaku bila sistem mengirim progres.
+- 1 berkas kode, tanpa tes baru (harapan CI 237).
+
+NOT VERIFIED (hanya device): kemulusan di HP; penyebab sistem tidak mengirim progres (setelan/OEM vs aplikasi) tetap belum terbukti. Cek tanpa kode: bila Opsi Pengembang punya "Predictive back animations", aktifkan lalu coba gestur; bila layar jadi ikut jari, penyebabnya setelan sistem. Rollback: 1 berkas ke Batch 1.0.83.
+
 ## [UI] Kelola Rule: cari di atas, aksi satu baris; Riwayat: hierarki warna -- Batch 1.0.83 (2026-12-03)
 
 Lanjutan hierarki UI setelah Batch 1.0.82 (CI run86 LULUS: tes 237, ArchUnit 8/0, SpotBugs 0, detekt 0, lint 0 error + 3 warning versi/toolchain yang ditunda).

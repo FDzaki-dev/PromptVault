@@ -19,7 +19,6 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -227,6 +226,17 @@ private const val NAV_POP_MS = 320
  */
 private val NAV_POP_GESTURE_EASING = CubicBezierEasing(0.35f, 0.25f, 0.25f, 1f)
 
+/**
+ * [Batch 1.0.84] Easing back yang BENAR-BENAR dipakai saat gestur dilepas dan saat tombol back ditekan: spec `popEnter` /
+ * `popExit`, bukan spec predictive. Dari sumber NavHost (androidx): spec predictive hanya berlaku selama sistem mengirim
+ * progres sapuan (`inPredictiveBack`); begitu gestur selesai (atau bila sistem tidak mengirim progres, seperti pada video user:
+ * layar diam sampai jari dilepas) `onBackCompleted` -> `popBackStack`, dan animasi berjalan dari awal dengan spec pop.
+ * Batch 1.0.82 hanya mengubah spec predictive, jadi tidak terasa di HP itu. Dulu `FastOutSlowInEasing` (awal lambat: layar
+ * "menempel" sesaat setelah jari dilepas). Kini kurva decelerate Material (`EmphasizedDecelerate`): bergerak seketika, lalu
+ * melambat halus sampai berhenti.
+ */
+private val NAV_POP_COMMIT_EASING = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
 /** Layar tujuan menunggu di -1/4 lebar layar lalu bergeser ke posisi akhir (paralaks ala iOS). */
 private const val NAV_POP_PARALLAX_DIVISOR = 4
 
@@ -359,16 +369,17 @@ private fun PromptVaultRoot(
         // baru layar tujuan memudar masuk. Fade-through itu dulu dipakai karena layar Cosmic/Midnight Forest
         // transparan (latar digambar sekali di root): geseran biasa menumpuk isi dua layar. Penumpukan kini
         // dicegah di [PopSheet] (layar yang keluar karena back diberi latar sendiri). Gestur memakai
-        // [NAV_POP_GESTURE_EASING] (Batch 1.0.82; dulu LinearEasing), tombol back memakai FastOutSlowIn. Navigasi MAJU tidak diubah.
+        // [NAV_POP_GESTURE_EASING] (hanya selama sistem mengirim progres sapuan), tombol back dan gestur yang dilepas memakai
+        // [NAV_POP_COMMIT_EASING] (Batch 1.0.84; dulu FastOutSlowIn). Navigasi MAJU tidak diubah.
         // [Batch 1.0.81] Arah back SELALU ke kanan (layar keluar ke kanan, layar tujuan masuk dari kiri), sama untuk tombol
         // back, sapuan dari tepi kiri, DAN sapuan dari tepi kanan. Sebelumnya predictive back membalik arah menurut sisi
         // sapuan (tepi kanan -> layar keluar ke kiri), jadi gestur kiri dan kanan saling berlawanan. Parameter sisi sapuan
         // (`swipeEdge`) sengaja diabaikan; DILARANG dipakai lagi untuk membalik arah tanpa permintaan eksplisit user.
         popEnterTransition = {
-            slideInHorizontally(tween(NAV_POP_MS, easing = FastOutSlowInEasing)) { -it / NAV_POP_PARALLAX_DIVISOR }
+            slideInHorizontally(tween(NAV_POP_MS, easing = NAV_POP_COMMIT_EASING)) { -it / NAV_POP_PARALLAX_DIVISOR }
         },
         popExitTransition = {
-            slideOutHorizontally(tween(NAV_POP_MS, easing = FastOutSlowInEasing)) { it }
+            slideOutHorizontally(tween(NAV_POP_MS, easing = NAV_POP_COMMIT_EASING)) { it }
         },
         predictivePopEnterTransition = { _ ->
             slideInHorizontally(tween(NAV_POP_MS, easing = NAV_POP_GESTURE_EASING)) { -it / NAV_POP_PARALLAX_DIVISOR }
