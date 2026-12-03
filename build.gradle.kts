@@ -24,8 +24,14 @@ plugins {
     // AGP 9.2.0 + Gradle 9.9.3 tidak disentuh. Efek yang diketahui: plugin `org.jetbrains.kotlin.android` deprecated (peringatan Gradle, bukan galat) untuk AGP >= 9.0 dengan builtInKotlin=false;
     // detekt 1.23.8 (dibangun Kotlin 2.0.21) dilaporkan komunitas memberi banyak false positive pada detekt TYPED di Kotlin 2.3 -> baca laporan CI dulu. kotlinx-serialization-json 1.8.1 tidak disentuh
     // (langkah 3: Kotlin 2.4.x + serialization 1.13.0). Rollback: tiga plugin Kotlin 2.2.21 + KSP 2.2.21-2.0.5 (VERIFIED CI run 61-93).
-    id("org.jetbrains.kotlin.android") version "2.3.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.3.21" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.3.21" apply false
-    id("com.google.devtools.ksp") version "2.3.7" apply false
+    // [Batch 1.0.95, langkah 3] Kotlin 2.3.21 -> 2.4.21 (patch terakhir seri 2.4.x; 2.4.20 stabil 7 Sep 2026, 2.4.21 = perbaikan Okt 2026) bersama plugin Compose compiler +
+    // serialization (versi sama) dan KSP 2.3.7 -> 2.3.11: KSP 2.3.10 memperbaiki 'module name' berawalan ':' pada Kotlin 2.4.0 (catatan rilis KSP, #2964), jadi 2.3.7 tidak
+    // dipakai di 2.4. kotlinx-serialization-json 1.8.1 -> 1.13.0 (dibangun Kotlin 2.4.10) di app/build.gradle.kts. AGP 9.2.0 + Gradle 9.9.3 tidak disentuh (matriks resmi KGP 2.4.20:
+    // AGP 8.5.2-9.3.1, Gradle sampai 9.7.0; 9.9.3 di atas rentang itu, seperti 2.3.21 sebelumnya = hijau). `ComposeFeatureFlag.StrongSkipping` masih ada (deprecated) di dokumentasi
+    // API terbaru. Risiko NOT VERIFIED di proyek ini: Room 2.8.5 + KSP2 di Kotlin 2.4, R8 membaca metadata Kotlin 2.4 (hanya di build.yml), detekt typed, SpotBugs. Rollback:
+    // tiga plugin Kotlin 2.3.21 + KSP 2.3.7 + serialization-json 1.8.1 (VERIFIED CI run 94-97).
+    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
+    id("com.google.devtools.ksp") version "2.3.11" apply false
 }

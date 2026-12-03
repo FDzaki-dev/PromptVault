@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN] Kotlin 2.4.21 + KSP 2.3.11 + serialization-json 1.13.0 (langkah 3) -- Batch 1.0.95 (2026-12-04)
+
+Pilihan user: "Langkah 3: Kotlin 2.4.x + serialization-json 1.13.0". Dikerjakan SETELAH Batch 1.0.94 (lint); terapkan Batch 1.0.95 hanya bila CI 1.0.94 hijau.
+Dicek di sumber luar (bukan di CI proyek): Kotlin 2.4.20 stabil 7 Sep 2026, 2.4.21 = perbaikan berikutnya; KSP 2.3.10 memperbaiki nama modul Kotlin 2.4.0 (jadi KSP 2.3.7 tak dipakai), 2.3.11 = rilis berikut; kotlinx-serialization-json 1.13.0 (10 Nov 2026) dibangun Kotlin 2.4.10; `ComposeFeatureFlag.StrongSkipping` masih ada (deprecated) di API terbaru.
+
+- `build.gradle.kts` akar: plugin `kotlin.android`, `kotlin.plugin.compose`, `kotlin.plugin.serialization` 2.3.21 -> 2.4.21; KSP 2.3.7 -> 2.3.11.
+- `app/build.gradle.kts`: `kotlinx-serialization-json` 1.8.1 -> 1.13.0 (menutup lint `NewerVersionAvailable`; lint diharapkan 0 error + 1 warning `OldTargetApi`).
+- Tidak berubah: AGP 9.2.0, Gradle 9.9.3, Compose BOM 2026.12.00, Room 2.8.5, detekt 1.23.8, targetSdk 36, kode aplikasi.
+- NOT VERIFIED (hanya CI): kompilasi penuh, KSP2 + Room 2.8.5 di Kotlin 2.4, detekt typed (false positive komunitas), SpotBugs, R8 membaca metadata Kotlin 2.4 (hanya `build.yml`), serialisasi JSON di device. Rollback: dua berkas build ke Batch 1.0.94 (Kotlin 2.3.21 + KSP 2.3.7 + serialization 1.8.1).
+
 ## [CI] Lint tidak menganalisis file tes -- Batch 1.0.94 (2026-12-04)
 
 Pilihan user setelah laporan run 97 / `SRT_waktu-rilis_run331` (Batch 1.0.93, hijau): "Pangkas lint file tes".

@@ -247,7 +247,9 @@ dependencies {
 
     // [Batch 1.0.27, toolchain tahap 7] kotlinx-serialization-json 1.6.3 -> 1.8.1 (dibangun dengan Kotlin 2.1.20; metadata satu versi di atas kompilator 2.0.21 masih terbaca).
     // Plugin serialization dan Kotlin dinaikkan ke 2.1.20 di Batch 1.0.28 (tahap berikutnya). Rollback: 1.6.3.
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    // [Batch 1.0.95, langkah 3] 1.8.1 -> 1.13.0 (10 Nov 2026; dibangun Kotlin 2.4.10, mengembalikan perubahan breaking 1.12.0 pada penanganan exception; menutup lint NewerVersionAvailable).
+    // Satu paket dengan Kotlin 2.4.21 (build.gradle.kts akar). Rollback: 1.8.1.
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     // [Fitur baru 2026-08-19, Release Downloader Spec] In-app updater: cek
     // rilis terbaru via GitHub Releases API + download APK streaming
