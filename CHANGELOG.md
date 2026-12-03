@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [LIBRARY] Compose BOM 2026.11.01 -> 2026.12.00 (langkah 1 kenaikan bertahap) -- Batch 1.0.89 (2026-12-03)
+
+Laporan CI run 92 (commit 0b9209a = Batch 1.0.88) HIJAU: semua exit Gradle 0, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, tes 237 LULUS, lint 0 error + 3 warning, peringatan kompilator 2; plugin Kotlin ter-resolve, cache Gradle tersimpan (1367 MB), `build.yml` sukses dan merilis APK. Batch 1.0.88 VERIFIED CI.
+
+Permintaan user: naikkan versi bertahap, kecuali targetSdk.
+
+- `app/build.gradle.kts`: Compose BOM 2026.11.01 -> 2026.12.00 (versi yang disebut lint). Satu-satunya perubahan; navigation, lifecycle, activity-compose, compileSdk 37.1 tidak disentuh.
+- Isi BOM 2026.12.00 NOT VERIFIED (pemetaan resmi tak ditemukan). Dugaan: Compose 1.13.x patch di compileSdk 37.1 yang sama (BOM hanya memuat rilis stabil; Compose 1.14 masih alpha per 18 Nov 2026). Bila `checkDebugAarMetadata` menolak karena compileSdk lebih tinggi, CI gagal cepat dan jelas (pola Batch 1.0.61).
+- kotlinx-serialization-json TIDAK dinaikkan di langkah ini: 1.13.0 dibangun dengan Kotlin 2.4.10 (kompilator proyek 2.2.21 tak membaca metadata sejauh itu; keputusan yang sama dengan Batch 1.0.66). Jalur bertahap berikutnya: Kotlin 2.2.21 -> 2.3.x (bersama KSP, plugin Compose compiler, plugin serialization, uji detekt typed), lalu Kotlin 2.4.10 + serialization-json 1.13.0. 1.9.0 (dibangun Kotlin 2.2.0) cocok dengan 2.2.21 tetapi tidak menutup lint (lint menyebut 1.13.0), jadi tidak dikerjakan sendirian.
+- targetSdk 36 SENGAJA tidak dinaikkan (perintah user); lint `OldTargetApi` diterima.
+
+NOT VERIFIED: kompilasi dan lint terhadap BOM 2026.12.00, perilaku di HP. Harapan laporan CI: semua exit 0, 237 tes, ArchUnit 8/0, lint 0 error + 2 warning (`OldTargetApi`, serialization-json), peringatan kompilator 2. Rollback: BOM 2026.11.01.
+
 ## [CI] Mirror Maven Central Google didahulukan (plugin Kotlin tak ter-resolve di CI dingin) -- Batch 1.0.88 (2026-12-03)
 
 Laporan user: "lagi dan lagi cache failed". Laporan CI run 91 (`android-artifact.yml`, commit 4e2fc07 = Batch 1.0.87): kelima invocation Gradle gagal identik, `Plugin [id: 'org.jetbrains.kotlin.android', version: '2.2.21'] was not found` di `build.gradle.kts` baris 1 (dicari di Google, MavenRepo, Gradle Central Plugin Repository); cache Gradle MISS 0 MB, simpan dilewati (< 200 MB). Cache BUKAN penyebab, melainkan gejala: cache tak pernah tersimpan karena run gagal, jadi tiap run dingin dan mengunduh penuh dari Maven Central, lalu gagal lagi (lingkaran). Retry + jeda Batch 1.0.87 tidak menolong.

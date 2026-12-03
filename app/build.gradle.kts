@@ -192,7 +192,10 @@ dependencies {
     // [Batch 1.0.64, toolchain tahap 9d-4] compose-bom 2026.09.00 -> 2026.11.01 (Compose 1.13.0, material3 1.5.0; catatan rilis resmi: butuh Kotlin >= 2.2 = 2.2.21 sudah, dan compileSdk 37.1 = Batch ini).
     // Navigation/lifecycle/activity TIDAK disentuh. Dampak terbaca di kode: `VisualTransformation` deprecated (SettingsScreen, hanya peringatan kompilator, DITERIMA); `Slider`, `onFocusedBoundsChanged`, ConstraintLayout, Material 2 tidak dipakai.
     // Perilaku baru 1.13 (bunyi klik otomatis di `Modifier.clickable`) = NOT VERIFIED di device. Rollback: BOM 2026.09.00 DAN compileSdk 37 (keduanya sekaligus).
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    // [Batch 1.0.89, kenaikan bertahap langkah 1] compose-bom 2026.11.01 -> 2026.12.00 (versi yang disebut lint di CI run 88 dan 92). Isi BOM 2026.12.00 NOT VERIFIED (pencarian tidak menemukan pemetaan);
+    // dugaan: Compose 1.13.x patch di compileSdk 37.1 yang sama (BOM hanya memuat rilis stabil; Compose 1.14 masih alpha per 18 Nov 2026). Bila `checkDebugAarMetadata` menolak (compileSdk lebih tinggi) atau kompilasi/lint merah:
+    // rollback = BOM 2026.11.01 (VERIFIED CI run 69-92). Navigation/lifecycle/activity/compileSdk TIDAK disentuh.
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
