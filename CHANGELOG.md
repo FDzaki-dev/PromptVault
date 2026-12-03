@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI] Cache hasil bootstrap wrapper -- Batch 1.0.92 (2026-12-04)
+
+Keluhan user: job artifact CI naik ke ~5 menit. Laporan CI run 95 (Batch 1.0.91) HIJAU; Gradle justru 3m00 (run 94: 3m15). Penyebab kenaikan = langkah jaringan non-Gradle:
+Bootstrap wrapper 36 dtk (run 93-94: 9-12), restore cache 13 dtk (7), install SDK 13 dtk (7). Jalur rilis: 98 dtk, R8 ~51 dtk (artifact `SRT_waktu-rilis_run329`).
+
+- `build.yml` + `android-artifact.yml`: hasil bootstrap wrapper di-cache (`actions/cache` kunci `gradle-wrapper-9.9.3-v1`); langkah Bootstrap dilewati bila `gradlew` + jar + properties lengkap; disimpan sekali bila baru di-bootstrap.
+- Aplikasi tidak berubah. Rollback: berkas workflow Batch 1.0.91.
+
 ## [CI] Pengukuran waktu jalur rilis + info runner -- Batch 1.0.91 (2026-12-04)
 
 Laporan CI run 94 (Batch 1.0.90) HIJAU di jalur laporan: semua exit 0, 237 tes LULUS, detekt typed 0 temuan, lint 0 error + 2 warning. Langkah `Build signed release APK` 159 dtk (sebelumnya 180 dtk).

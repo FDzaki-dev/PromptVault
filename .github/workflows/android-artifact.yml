@@ -120,6 +120,21 @@ jobs:
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
           [ -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms/android-37.1" ] || echo "::warning::Platform android-37.1 TIDAK terpasang (id sdkmanager belum terbukti); AGP akan mencoba unduh otomatis."
 
+      # [Batch 1.0.92] Cache hasil bootstrap wrapper (gradlew + jar + properties, ~60 KB). Bukti run 93-95: langkah bootstrap bervariasi 9-36 dtk karena jaringan
+      # (`gradle wrapper` memvalidasi URL distribusi ke services.gradle.org), sementara Gradle sendiri stabil ~3 menit. Berkas tetap dihasilkan `gradle wrapper`
+      # resmi (BUKAN jar yang di-commit/diunduh manual); cache hilang/rusak -> bootstrap lama jalan seperti sebelumnya. Kunci dibagi kedua workflow (versi Gradle 9.9.3).
+      - name: Restore wrapper cache (hasil bootstrap)
+        id: wrapper_cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            gradlew
+            gradlew.bat
+            gradle/wrapper/gradle-wrapper.jar
+            gradle/wrapper/gradle-wrapper.properties
+          key: gradle-wrapper-9.9.3-v1
+
       # Salinan langkah `build.yml` (alasan wrapper di-generate di direktori scratch: lihat komentar di sana).
       # `continue-on-error`: gagal di sini -> laporan tetap terbentuk dan memuat `NOT VERIFIED` + kutipan log.
       - name: Bootstrap Gradle Wrapper (isolated dir)
@@ -127,7 +142,7 @@ jobs:
         run: |
           set -o pipefail
           {
-            if [ ! -f gradlew ]; then
+            if [ ! -f gradlew ] || [ ! -s gradle/wrapper/gradle-wrapper.jar ] || [ ! -f gradle/wrapper/gradle-wrapper.properties ]; then
               BOOTSTRAP_DIR=$(mktemp -d)
               echo "// scratch, cuma buat bootstrap wrapper generik" > "$BOOTSTRAP_DIR/settings.gradle.kts"
               # Batch 291: percobaan ulang (3x, jeda 15/30 dtk). Tugas `wrapper` memvalidasi URL distribusi ke
@@ -147,9 +162,23 @@ jobs:
               cp "$BOOTSTRAP_DIR/gradle/wrapper/gradle-wrapper.jar" gradle/wrapper/
               cp "$BOOTSTRAP_DIR/gradle/wrapper/gradle-wrapper.properties" gradle/wrapper/
               rm -rf "$BOOTSTRAP_DIR"
+            else
+              echo "Wrapper dipulihkan dari cache; bootstrap dilewati."
             fi
             chmod +x gradlew
           } 2>&1 | tee gradle-wrapper-bootstrap.log
+
+      - name: Save wrapper cache (hanya bila baru di-bootstrap)
+        if: steps.wrapper_cache.outputs.cache-hit != 'true' && hashFiles('gradle/wrapper/gradle-wrapper.jar') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            gradlew
+            gradlew.bat
+            gradle/wrapper/gradle-wrapper.jar
+            gradle/wrapper/gradle-wrapper.properties
+          key: gradle-wrapper-9.9.3-v1
 
       # 1. Lima invocation Gradle TERPISAH (kegagalan satu tak menjatuhkan yang lain). Exit code disimpan ke
       #    berkas; langkah ini SELALU sukses. Urutan: lint/detekt dulu (gerbang proyek), tes unit terakhir.
