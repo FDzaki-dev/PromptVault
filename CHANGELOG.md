@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [ROLLBACK] Kotlin 2.4.21 kembali ke 2.3.21 (CI run 333 merah) -- Batch 1.0.96 (2026-12-04)
+
+Laporan user: `log_fail_v1_0_333-release-run333.zip` (build.yml rilis, commit 9dc204f = Batch 1.0.95) dan `SRT_waktu-rilis_run333.zip`. Sumber acuan: Sortify_v1_0_95.zip.
+
+- Akar, dari `gradle-build-release.log`: build gagal 30 dtk di konfigurasi, `Script compilation error` di `app/build.gradle.kts` baris 162: `composeCompiler { featureFlags = setOf(ComposeFeatureFlag.StrongSkipping.disabled()) }` -> `'val StrongSkipping: ComposeFeatureFlag' is deprecated. This flag should be enabled by default and will be removed with Kotlin 2.5.0.` Di Kotlin 2.3.21 itu peringatan yang diterima; di 2.4.21 menjadi ERROR. Pengecekan Batch 1.0.95 hanya memastikan API masih ada, bukan LEVEL deprecation-nya.
+- Mengapa rollback, bukan perbaikan maju: menghapus blok itu = strong skipping AKTIF = rekomposisi berubah, bertentangan dengan keputusan terkunci (aktif hanya atas permintaan eksplisit user + uji HP). Mempertahankan "mati" di 2.4 hanya lewat opsi kompilator manual yang belum terbukti dan hilang di Kotlin 2.5.0. Sesuai RESUME POINT Batch 1.0.95 ("bila merah rollback 1.0.95 saja").
+- `build.gradle.kts` akar: plugin `kotlin.android`, `kotlin.plugin.compose`, `kotlin.plugin.serialization` 2.4.21 -> 2.3.21; KSP 2.3.11 -> 2.3.7.
+- `app/build.gradle.kts`: `kotlinx-serialization-json` 1.13.0 -> 1.8.1 (dibangun Kotlin 2.4.10; tidak dipasangkan dengan kompilator 2.3.21).
+- Isi sama dengan Batch 1.0.94 (memuat lint `ignoreTestSources`) untuk dua berkas itu. Kode aplikasi, tes, workflow, AGP 9.2.0, Gradle 9.9.3, BOM 2026.12.00, Room 2.8.5: tidak berubah.
+
+NOT VERIFIED (hanya CI): hijaunya build setelah rollback (hanya `preflight_check.sh` dan perbandingan isi berkas dengan Batch 1.0.95 yang diperiksa di sandbox). Harapan: semua exit 0, tes 237, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, lint 0 error + 2 warning (`OldTargetApi`, `NewerVersionAvailable` serialization-json). Alur `android-artifact.yml` run 333 tidak dilampirkan, jadi tidak diketahui apakah ia gagal di titik yang sama (diduga ya, skripnya sama).
+Maju lagi ke Kotlin 2.4: hanya setelah user memutuskan nasib strong skipping (lihat PROJECT_STATE, constraint Compose compiler).
+
 ## [TOOLCHAIN] Kotlin 2.4.21 + KSP 2.3.11 + serialization-json 1.13.0 (langkah 3) -- Batch 1.0.95 (2026-12-04)
 
 Pilihan user: "Langkah 3: Kotlin 2.4.x + serialization-json 1.13.0". Dikerjakan SETELAH Batch 1.0.94 (lint); terapkan Batch 1.0.95 hanya bila CI 1.0.94 hijau.
