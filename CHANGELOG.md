@@ -3,6 +3,20 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI+UI] Pemantauan waktu kompilasi di laporan, cache Gradle diperbaiki, kartu Rule tak berpendar -- Batch 1.0.86 (2026-12-03)
+
+Laporan user (CI run 89, Batch 1.0.85): anotasi "Basic caching failed to save entry" / "Unable to reserve cache ... another job may be creating this cache"; minta laporan memuat pemantauan waktu kompilasi. Nomor urut dan rule yang berpendar dinilai kurang sedap dipandang.
+
+- Akar kegagalan cache (KOREKSI Batch 1.0.85): `cache-provider: basic` memakai strategi setup-java (kunci hash berkas `*.gradle*`, tanpa restore-keys, tak disimpan ulang bila kunci sama), BUKAN "simpan ulang tiap run" seperti ditulis 1.0.85. `build.yml` dan `android-artifact.yml` berbagi kunci dan jalan paralel: yang selesai belakangan gagal menyimpan, dan entri pemenang berisi dependensi workflow lain lalu membeku.
+- Perbaikan di kedua workflow: `setup-gradle` hanya validasi wrapper (`cache-disabled: true`); `actions/cache/restore@v5` + `actions/cache/save@v5` dengan kunci per workflow + per commit dan `restore-keys` prefix; daemon dihentikan sebelum simpan; tidak disimpan bila `~/.gradle/caches` < 200 MB (heuristik tak lengkap), HIT persis, atau run dibatalkan.
+- `android-artifact.yml`: laporan `laporan-untuk-claude.txt` punya bagian `WAKTU KOMPILASI & CACHE` + 1 baris ringkasan: status cache (HIT persis / HIT prefix / MISS dari output restore), ukuran cache sebelum/sesudah, detik tiap invocation Gradle, baris `BUILD` Gradle, jumlah task jalan/up-to-date/dari-cache, jumlah unduhan dependensi, status configuration cache, waktu sebelum task pertama, selisih waktu antar header `> Task` (PERKIRAAN lama task; paralel bisa menggeser), durasi per langkah workflow dari API Actions (izin `actions: read`), dan langkah `build.yml` commit yang sama (bisa belum selesai). Sumber hilang = `NOT VERIFIED`. Pewaktu: fungsi `timed_gradle` (log tetap utuh lewat `tee -p`, tanpa perl jatuh ke invocation polos).
+- `build.yml`: ringkasan run memuat status cache, ukuran, dan detik build Gradle (artifact tetap satu: laporan).
+- `ui/components/RuleCard.kt`: lencana prioritas = lekuk cekung netral (`depthInset` SMALL, 36dp, angka `onSurface`, tanpa tint hijau); saklar memakai aksen diredam `lerp(primary, surface, 0,25)` (kontras isi vs jalur >= 4,2:1 di 6 tema). Keadaan aktif dibawa saklar saja.
+- Batas jujur: durasi langkah post tak ada di laporan; kompilasi android-artifact tetap penuh (`--no-build-cache`); cache mempercepat dependensi/transform, bukan kompilasi Kotlin. Run pertama MISS (kunci baru). Efek waktu dibaca dari laporan run ke-2.
+- 3 berkas kode/CI (2 workflow + `RuleCard.kt`); tanpa tes baru (harapan CI 237).
+
+NOT VERIFIED: hasil CI (cache, durasi, parser laporan di runner asli), tampilan kartu di HP. Rollback: `RuleCard.kt` dan 2 workflow ke Batch 1.0.85.
+
 ## [CI+UI] Cache Gradle persisten, build debug ganda dibuang; kartu Rule dirombak -- Batch 1.0.85 (2026-12-03)
 
 Laporan user: menunggu ~5 menit untuk perbaikan kecil; layout kartu rule di Kelola Rule aneh dan kurang estetik. Dasar: CI run 88 (Batch 1.0.84) LULUS (tes 237, ArchUnit 8/0, SpotBugs 0, detekt 0, lint 0 error + 3 warning versi).

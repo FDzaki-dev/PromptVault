@@ -35,6 +35,9 @@ name: Android CI Artifact for Claude
 #  - Retensi artifact 7 hari. Pemicu: push `main` + manual (selaras `build.yml`; `master` tidak dipakai Sortify).
 #    RUN_NUMBER di laporan = counter workflow ini, BUKAN versionCode APK (itu counter `build.yml`) -> cocokkan
 #    build lewat COMMIT.
+# [Batch 1.0.86] Laporan memuat bagian `WAKTU KOMPILASI & CACHE`: detik tiap invocation Gradle (pewaktu shell), selisih waktu antar header task
+# (perkiraan lamanya task terlama), jumlah task jalan/up-to-date/dari-cache, jumlah unduhan dependensi, status cache (HIT/MISS dari output restore), ukuran
+# ~/.gradle/caches, durasi per langkah workflow (API Actions) dan langkah workflow saudara build.yml (commit sama; bisa belum selesai).
 # STATUS: NOT VERIFIED — belum ada run CI setelah adaptasi ini (sandbox tanpa Gradle/SDK); hanya YAML/actionlint dan
 # parser awk lint/detekt (data sintetis) yang diperiksa.
 
@@ -49,6 +52,8 @@ concurrency:
 
 permissions:
   contents: read
+  # [Batch 1.0.86] `actions: read`: laporan membaca durasi per langkah run ini (dan run build.yml commit yang sama) dari API Actions.
+  actions: read
 
 jobs:
   report:
@@ -61,20 +66,45 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # [Batch 1.0.85] `cache: 'gradle'` setup-java diganti `gradle/actions/setup-gradle@v6` (`cache-provider: basic`): cache Gradle User Home
-      # disimpan ulang di tiap run main (setup-java hanya menyimpan bila hash berkas *.gradle* berubah). SEBELUM bootstrap wrapper
-      # (belum ada gradle-wrapper.jar yang divalidasi). Semua invocation di bawah TETAP `--no-build-cache` (peringatan kompilator harus
-      # tercetak), jadi yang dipercepat hanya dependensi/transform. Rollback: kembalikan `cache: 'gradle'` dan hapus langkah setup-gradle.
+      # [Batch 1.0.86, KOREKSI Batch 1.0.85] `cache-provider: basic` milik setup-gradle TERNYATA bukan "simpan ulang tiap run": menurut dokumentasi
+      # setup-gradle v6 ia memakai strategi setup-java (kunci `setup-java-<os>-<arch>-gradle-<hash berkas *.gradle*>`, TANPA restore-keys, tidak ada
+      # simpan ulang bila kunci sama). Akibat di repo ini: (1) `build.yml` dan workflow ini memakai kunci YANG SAMA dan jalan paralel -> yang selesai
+      # belakangan gagal menyimpan (anotasi "Unable to reserve cache ... another job may be creating this cache"); (2) entri yang menang berisi
+      # dependensi workflow lain, tak pernah diperbarui selama hash berkas Gradle sama; (3) tiap perubahan berkas *.gradle* memulai dari cache KOSONG.
+      # Perbaikan: setup-gradle hanya untuk validasi wrapper (`cache-disabled: true`, opsi lama yang pasti ada); cache Gradle User Home dipegang
+      # `actions/cache` langsung dengan kunci PER WORKFLOW + per commit (selalu disimpan baru) dan `restore-keys` prefix (entri terbaru workflow ini).
+      # Tetap open-source (bukan penyedia `enhanced` berlisensi Terms of Use Gradle). Output restore (`cache-hit`, `cache-matched-key`) dibaca laporan.
+      # Rollback: kembalikan `cache-provider: basic` di setup-gradle, hapus 3 langkah cache (restore, ukur+hentikan daemon, simpan).
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Gradle (cache Gradle User Home)
+      - name: Set up Gradle (validasi wrapper; cache dipegang actions/cache)
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-provider: basic
+          cache-disabled: true
+
+      - name: Restore Gradle cache
+        id: gradle_cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-v1-android-artifact-${{ github.sha }}
+          restore-keys: |
+            gradle-v1-android-artifact-
+
+      - name: Catat ukuran cache Gradle (setelah restore)
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-timing"
+          MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
+          echo "${MB:-0}" > "$RUNNER_TEMP/ci-timing/cache-mb-restore.txt"
+          echo "Gradle caches setelah restore: ${MB:-0} MB"
 
       # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
       # [Batch 1.0.60, tahap 9d-2] compileSdk 37 butuh platform `android-37.0` (id paket API 37 bernama minor-versioned); fallback `android-37`. `build-tools;36.0.0` = syarat AGP 9.2 (Batch 1.0.59).
@@ -122,24 +152,97 @@ jobs:
 
       # 1. Lima invocation Gradle TERPISAH (kegagalan satu tak menjatuhkan yang lain). Exit code disimpan ke
       #    berkas; langkah ini SELALU sukses. Urutan: lint/detekt dulu (gerbang proyek), tes unit terakhir.
+      #    [Batch 1.0.86] Tiap invocation dibungkus `timed_gradle`: detik dinding ke `$RUNNER_TEMP/ci-timing/invocations.txt`, dan keluaran Gradle
+      #    (tetap utuh ke berkas log lewat `tee -p`) dialirkan ke `task-gaps.pl` yang mencatat saat TIAP header `> Task` muncul. Selisih antar header
+      #    berurutan = PERKIRAAN lama task (paralel/penundaan header bisa menggeser); tanpa perl, invocation jalan polos seperti sebelumnya.
       - name: detekt + lintDebug + detektDebug + ArchUnit + SpotBugs + tes unit (NON-BLOCKING)
         id: analysis
         continue-on-error: true
         timeout-minutes: 50
         run: |
           set +e
-          ./gradlew detekt lintDebug --continue --no-build-cache > gradle-static.log 2>&1
-          echo "STATIC_EXIT=$?" > gradle-exit.txt
-          ./gradlew detektDebug --continue --no-build-cache > gradle-typed.log 2>&1
-          echo "TYPED_EXIT=$?" >> gradle-exit.txt
-          ./gradlew testDebugUnitTest --tests "com.elprompter.promptvault.ArchitectureTest" --continue --no-build-cache --no-configuration-cache > gradle-arch.log 2>&1
-          echo "ARCH_EXIT=$?" >> gradle-exit.txt
-          ./gradlew spotbugsDebug -Psortify.spotbugs=true --no-build-cache --no-configuration-cache > gradle-spotbugs.log 2>&1
-          echo "SPOTBUGS_EXIT=$?" >> gradle-exit.txt
-          ./gradlew testDebugUnitTest --continue --no-build-cache > gradle-test.log 2>&1
-          echo "TEST_EXIT=$?" >> gradle-exit.txt
+          TDIR="$RUNNER_TEMP/ci-timing"
+          mkdir -p "$TDIR"
+          : > "$TDIR/invocations.txt"
+          : > gradle-exit.txt
+          cat > "$TDIR/task-gaps.pl" <<'PERL'
+          use strict;
+          use warnings;
+          use Time::HiRes qw(time);
+          my $t0 = time;
+          my (@name, @at);
+          while (my $line = <STDIN>) {
+            if ($line =~ /^> Task (\S+)/) { push @name, $1; push @at, time - $t0; }
+          }
+          my $end = time - $t0;
+          printf "START %.0f\n", (@at ? $at[0] : $end);
+          my @gap;
+          for my $i (0 .. $#name) {
+            my $next = $i < $#name ? $at[$i + 1] : $end;
+            my $nn = $i < $#name ? $name[$i + 1] : "(akhir)";
+            push @gap, [$next - $at[$i], "$name[$i] -> $nn"];
+          }
+          my $shown = 0;
+          for my $g (sort { $b->[0] <=> $a->[0] } @gap) {
+            last if $shown >= 8 || $g->[0] < 3;
+            printf "%.0f\t%s\n", $g->[0], $g->[1];
+            $shown++;
+          }
+          printf "END %.0f\n", $end;
+          PERL
+          timed_gradle() {
+            name="$1"; log="$2"; key="$3"; shift 3
+            t0=$(date +%s)
+            if command -v perl > /dev/null 2>&1 && [ -s "$TDIR/task-gaps.pl" ]; then
+              ./gradlew "$@" 2>&1 | tee -p "$log" | perl "$TDIR/task-gaps.pl" > "$TDIR/tasks-$name.txt" 2>/dev/null
+              code=${PIPESTATUS[0]}
+            else
+              ./gradlew "$@" > "$log" 2>&1
+              code=$?
+            fi
+            t1=$(date +%s)
+            echo "$key=$code" >> gradle-exit.txt
+            echo "$name|$((t1 - t0))|$code" >> "$TDIR/invocations.txt"
+          }
+          timed_gradle static gradle-static.log STATIC_EXIT detekt lintDebug --continue --no-build-cache
+          timed_gradle typed gradle-typed.log TYPED_EXIT detektDebug --continue --no-build-cache
+          timed_gradle arch gradle-arch.log ARCH_EXIT testDebugUnitTest --tests "com.elprompter.promptvault.ArchitectureTest" --continue --no-build-cache --no-configuration-cache
+          timed_gradle spotbugs gradle-spotbugs.log SPOTBUGS_EXIT spotbugsDebug -Psortify.spotbugs=true --no-build-cache --no-configuration-cache
+          timed_gradle test gradle-test.log TEST_EXIT testDebugUnitTest --continue --no-build-cache
           cat gradle-exit.txt
           exit 0
+
+      # [Batch 1.0.86] Simpan cache Gradle User Home SEBELUM laporan dirakit (supaya durasi simpan ikut tercatat). Hentikan daemon dulu agar berkas cache
+      # tidak ditulis separuh. Gerbang ukuran: < 200 MB = restore/unduhan jelas tak lengkap (mis. plugin tak ter-resolve) -> JANGAN simpan (entri rusak
+      # akan jadi `restore-keys` run berikutnya). Tak disimpan bila restore HIT persis (re-run commit yang sama) atau run dibatalkan.
+      - name: Ukur cache Gradle + hentikan daemon (sebelum simpan)
+        id: cache_prep
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          ./gradlew --stop > /dev/null 2>&1 || true
+          mkdir -p "$RUNNER_TEMP/ci-timing"
+          MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
+          MB=${MB:-0}
+          echo "$MB" > "$RUNNER_TEMP/ci-timing/cache-mb-end.txt"
+          echo "Gradle caches sebelum simpan: $MB MB"
+          if [ "$MB" -ge 200 ]; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "save=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Cache Gradle hanya $MB MB (< 200 MB): dianggap tak lengkap, TIDAK disimpan."
+          fi
+
+      - name: Save Gradle cache
+        id: gradle_cache_save
+        if: ${{ !cancelled() && steps.cache_prep.outputs.save == 'true' && steps.gradle_cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-v1-android-artifact-${{ github.sha }}
 
       # 2. Rakit laporan ringkas. Status tiap alat HANYA dari berkas laporan yang benar-benar ada.
       - name: Create Compact Report for Claude
@@ -150,6 +253,13 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           COMMIT_SHA: ${{ github.sha }}
           REF_NAME: ${{ github.ref_name }}
+          REPO_FULL: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          CACHE_RESTORE_OUTCOME: ${{ steps.gradle_cache.outcome }}
+          CACHE_HIT: ${{ steps.gradle_cache.outputs.cache-hit }}
+          CACHE_MATCHED: ${{ steps.gradle_cache.outputs.cache-matched-key }}
+          CACHE_SAVE_OUTCOME: ${{ steps.gradle_cache_save.outcome }}
+          CACHE_PREP_SAVE: ${{ steps.cache_prep.outputs.save }}
         run: |
           set +e
           DET_XML=app/build/reports/detekt/detekt.xml
@@ -353,6 +463,90 @@ jobs:
             echo "Tak ada baris '> Task :app:compileDebugKotlin' yang dieksekusi di gradle-static.log / gradle-typed.log / gradle-arch.log / gradle-spotbugs.log / gradle-test.log." > report-kwarn.tmp
           fi
 
+          # --- WAKTU KOMPILASI & CACHE (Batch 1.0.86). Semua NON-BLOCKING: sumber data hilang -> baris `NOT VERIFIED`, bukan angka karangan. ---
+          TDIR="$RUNNER_TEMP/ci-timing"
+          : > report-timing.tmp
+          fmt_s() {
+            case "${1:-}" in ''|*[!0-9]*) echo "n/a"; return ;; esac
+            if [ "$1" -ge 60 ]; then echo "$(($1 / 60))m$(printf '%02d' $(($1 % 60)))s"; else echo "${1}s"; fi
+          }
+          # steps_report <run_id>: 1 baris status job + durasi tiap langkah SELESAI (>= 1 dtk) dari API Actions. Status 1 = API tak terbaca.
+          steps_report() {
+            out=$(timeout 40 gh api "repos/$REPO_FULL/actions/runs/$1/jobs" --jq '.jobs[0] | "JOB\t\(.name)\t\(.status)\t\(.conclusion // "-")\t\(((now - (.started_at | fromdateiso8601)) | floor))", ((.steps // [])[] | select(.started_at != null and .completed_at != null) | "STEP\t\((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601))\t\(.conclusion // "?")\t\(.name)")' 2>/dev/null) || return 1
+            [ -n "$out" ] || return 1
+            printf '%s\n' "$out" | awk -F'\t' '$1 == "JOB" { printf "  job \"%s\": %s", $2, $3; if ($3 == "in_progress") printf " (sudah %ss berjalan)", $5; else printf "/%s", $4; printf "\n" } $1 == "STEP" && $2 >= 1 { printf "  - %s: %ss%s\n", $4, $2, ($3 == "success" ? "" : " [" $3 "]") }'
+          }
+          # gradle_line <nama> <log> <label>: wall-clock invocation + baris BUILD Gradle + hitungan task + unduhan dependensi + status configuration cache.
+          gradle_line() {
+            row=$(grep -m1 "^$1|" "$TDIR/invocations.txt" 2>/dev/null)
+            if [ -z "$row" ]; then echo "- $3: NOT VERIFIED (invocation tidak tercatat)"; return; fi
+            secs=$(echo "$row" | cut -d'|' -f2)
+            rc=$(echo "$row" | cut -d'|' -f3)
+            bl=$(grep -h -m1 -E '^BUILD (SUCCESSFUL|FAILED)' "$2" 2>/dev/null | cut -c1-60)
+            tot=$(grep -c '^> Task ' "$2" 2>/dev/null); tot=${tot:-0}
+            utd=$(grep -c -E '^> Task .* (UP-TO-DATE|NO-SOURCE|SKIPPED)$' "$2" 2>/dev/null); utd=${utd:-0}
+            fcc=$(grep -c -E '^> Task .* FROM-CACHE$' "$2" 2>/dev/null); fcc=${fcc:-0}
+            dl=$(grep -c '^Download ' "$2" 2>/dev/null); dl=${dl:-0}
+            cc=$(grep -h -m1 -E '^Configuration cache entry (stored|reused)' "$2" 2>/dev/null | sed -E 's/^Configuration cache entry (stored|reused).*/\1/')
+            echo "- $3: $(fmt_s "$secs") (exit $rc) · ${bl:-baris BUILD tak ada} · task $tot (jalan $((tot - utd - fcc)), up-to-date $utd, dari-cache $fcc) · unduhan dependensi $dl · configuration cache: ${cc:-n/a}"
+            if [ -s "$TDIR/tasks-$1.txt" ]; then
+              st=$(sed -n 's/^START //p' "$TDIR/tasks-$1.txt" | head -n 1)
+              echo "    sebelum task pertama (konfigurasi + resolve + unduh): $(fmt_s "$st")"
+              awk -F'\t' 'NF == 2 && $1 + 0 >= 5 { printf "    ~%ss  %s\n", $1, $2 }' "$TDIR/tasks-$1.txt" | head -n 5
+            fi
+          }
+
+          CACHE_MB_RESTORE=$(cat "$TDIR/cache-mb-restore.txt" 2>/dev/null)
+          CACHE_MB_END=$(cat "$TDIR/cache-mb-end.txt" 2>/dev/null)
+          if [ "$CACHE_RESTORE_OUTCOME" != "success" ]; then
+            CACHE_SHORT="NOT VERIFIED"
+            CACHE_STATE="NOT VERIFIED (langkah restore: ${CACHE_RESTORE_OUTCOME:-tidak jalan})"
+          elif [ "$CACHE_HIT" = "true" ]; then
+            CACHE_SHORT="HIT persis"
+            CACHE_STATE="HIT persis (kunci commit ini sudah ada)"
+          elif [ -n "$CACHE_MATCHED" ]; then
+            CACHE_SHORT="HIT prefix"
+            CACHE_STATE="HIT prefix (entri terbaru workflow ini dari commit sebelumnya): $CACHE_MATCHED"
+          else
+            CACHE_SHORT="MISS"
+            CACHE_STATE="MISS (tak ada entri: build DINGIN, dependensi diunduh penuh)"
+          fi
+          case "$CACHE_SAVE_OUTCOME" in
+            success) SAVE_STATE="tersimpan (kunci gradle-v1-android-artifact-${COMMIT_SHA:0:7}...)" ;;
+            skipped)
+              if [ "$CACHE_HIT" = "true" ]; then SAVE_STATE="dilewati (HIT persis)"
+              elif [ "$CACHE_PREP_SAVE" = "false" ]; then SAVE_STATE="dilewati (cache < 200 MB, dianggap tak lengkap)"
+              else SAVE_STATE="dilewati (run dibatalkan / langkah ukur gagal)"; fi ;;
+            failure) SAVE_STATE="GAGAL disimpan (lihat anotasi/log langkah Save Gradle cache)" ;;
+            *) SAVE_STATE="NOT VERIFIED (${CACHE_SAVE_OUTCOME:-langkah tak jalan})" ;;
+          esac
+          INV_SUM=$(awk -F'|' '{ t += $2 } END { print t + 0 }' "$TDIR/invocations.txt" 2>/dev/null)
+          if JOB_LINES=$(steps_report "$RUN_ID"); then JOB_API_OK=0; else JOB_API_OK=1; fi
+          {
+            echo "Satuan: detik dinding (wall-clock). Langkah \"post\" (penutupan action) berjalan SETELAH laporan dirakit, jadi tidak tercatat di sini."
+            echo "Cache Gradle: $CACHE_STATE"
+            echo "  ukuran ~/.gradle/caches: ${CACHE_MB_RESTORE:-n/a} MB setelah restore -> ${CACHE_MB_END:-n/a} MB sebelum simpan · simpan: $SAVE_STATE"
+            echo "Invocation Gradle (jumlah $(fmt_s "$INV_SUM")); \"~Ns A -> B\" = selisih waktu header task A ke header berikutnya = PERKIRAAN lama A (paralel bisa menggeser):"
+            gradle_line static gradle-static.log "detekt + lintDebug"
+            gradle_line typed gradle-typed.log "detektDebug (typed)"
+            gradle_line arch gradle-arch.log "ArchUnit"
+            gradle_line spotbugs gradle-spotbugs.log "SpotBugs"
+            gradle_line test gradle-test.log "tes unit"
+            echo "Langkah workflow ini (API Actions, langkah selesai >= 1 dtk):"
+            if [ "$JOB_API_OK" = "0" ] && [ -n "$JOB_LINES" ]; then echo "$JOB_LINES"; else echo "  NOT VERIFIED (API Actions tak terbaca; token/izin/jaringan)"; fi
+            SIB_ID=$(timeout 40 gh api "repos/$REPO_FULL/actions/workflows/build.yml/runs?head_sha=$COMMIT_SHA&per_page=1" --jq '.workflow_runs[0].id // empty' 2>/dev/null)
+            echo "Workflow saudara build.yml (commit sama; rilis APK, kompilasi release/R8; bisa BELUM selesai saat laporan dirakit):"
+            if [ -n "$SIB_ID" ]; then
+              if SIB_LINES=$(steps_report "$SIB_ID") && [ -n "$SIB_LINES" ]; then echo "$SIB_LINES"; else echo "  NOT VERIFIED (run $SIB_ID ada tetapi langkahnya tak terbaca)"; fi
+            else
+              echo "  NOT VERIFIED (run build.yml untuk commit ini tak ditemukan)"
+            fi
+          } >> report-timing.tmp
+          if [ "$JOB_API_OK" = "0" ]; then
+            JOB_ELAPSED=$(printf '%s\n' "$JOB_LINES" | sed -n '1s/.*sudah \([0-9]*\)s berjalan.*/\1/p')
+          fi
+          TIMING_SUMMARY="Waktu & cache: job $(fmt_s "${JOB_ELAPSED:-}") · invocation Gradle $(fmt_s "$INV_SUM") · cache Gradle $CACHE_SHORT (${CACHE_MB_RESTORE:-n/a} MB)"
+
           APP_NAME=$(grep -m1 'name="app_name"' app/src/main/res/values/strings.xml 2>/dev/null | sed -E 's/.*>([^<]*)<.*/\1/')
           APPLICATION_ID=$(grep -m1 'applicationId' app/build.gradle.kts 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/')
           GRADLE_ROOT=$(grep -m1 'rootProject.name' settings.gradle.kts 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/')
@@ -384,7 +578,11 @@ jobs:
             echo "$LINT_SUMMARY"
             echo "$TEST_SUMMARY"
             echo "$KWARN_SUMMARY"
+            echo "$TIMING_SUMMARY"
             echo "Catatan: NOT VERIFIED = alat tidak jalan / laporan tidak ada; BUKAN berarti bersih."
+            echo ""
+            echo "--- WAKTU KOMPILASI & CACHE ---"
+            cat report-timing.tmp
             if [ "$A_VIOL" != "0" ] || [ "$NEED_ARCH_LOG" = "1" ] || [ "$ARCH_EXIT" != "0" ]; then
               echo ""
               echo "--- ARSITEKTUR (ARCHUNIT) ---"
@@ -412,7 +610,7 @@ jobs:
             fi
           } > laporan-untuk-claude.txt
 
-          echo "::notice::$ARCH_SUMMARY · $SARIF_SUMMARY · $DET_SUMMARY · $DETT_SUMMARY · $LINT_SUMMARY · $TEST_SUMMARY · $KWARN_SUMMARY"
+          echo "::notice::$ARCH_SUMMARY · $SARIF_SUMMARY · $DET_SUMMARY · $DETT_SUMMARY · $LINT_SUMMARY · $TEST_SUMMARY · $KWARN_SUMMARY · $TIMING_SUMMARY"
           {
             echo "### 🔎 Laporan untuk Claude (non-blocking)"
             echo ""
@@ -423,6 +621,7 @@ jobs:
             echo "- $LINT_SUMMARY"
             echo "- $TEST_SUMMARY"
             echo "- $KWARN_SUMMARY"
+            echo "- $TIMING_SUMMARY"
             echo "- Artifact: \`SRT_laporan-untuk-claude_run${RUN_NUMBER}\`"
           } >> "$GITHUB_STEP_SUMMARY"
           cat laporan-untuk-claude.txt

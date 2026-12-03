@@ -73,23 +73,43 @@ jobs:
           echo "Terdeteksi versionName: $VERSION"
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
 
-      # [Batch 1.0.85] Cache Gradle: `cache: 'gradle'` milik setup-java DIGANTI `gradle/actions/setup-gradle@v6`. setup-java hanya MENYIMPAN cache
-      # bila kunci (hash berkas *.gradle*) berubah, jadi hasil build-cache (`org.gradle.caching=true`) membeku di run pertama; setup-gradle
-      # menyimpan ulang Gradle User Home (dependensi, transform, build-cache) di tiap run main. `cache-provider: basic` = implementasi
-      # open-source di atas actions/cache (bukan penyedia `enhanced` berlisensi Terms of Use Gradle). Posisi SEBELUM bootstrap wrapper:
-      # belum ada gradle-wrapper.jar yang divalidasi. Rollback: kembalikan `cache: 'gradle'` ke setup-java dan hapus langkah setup-gradle.
-      # CATATAN: cache hanya mempercepat unduh/transform dependensi dan tugas yang inputnya tak berubah; kompilasi Kotlin/R8 tetap penuh
-      # bila sumber berubah (modul tunggal). Efek waktu NOT VERIFIED sampai dibandingkan dengan run sebelumnya.
+      # [Batch 1.0.86, KOREKSI Batch 1.0.85] `cache-provider: basic` milik setup-gradle memakai strategi setup-java (kunci = hash berkas *.gradle*,
+      # TANPA restore-keys, tak disimpan ulang bila kunci sama) dan kunci itu SAMA dengan `android-artifact.yml` yang jalan paralel -> anotasi
+      # "Unable to reserve cache ... another job may be creating this cache", entri tak pernah diperbarui. Kini setup-gradle hanya validasi wrapper
+      # (`cache-disabled: true`); cache Gradle User Home dipegang `actions/cache` dengan kunci PER WORKFLOW + per commit dan `restore-keys` prefix.
+      # Tetap open-source. Simpan hanya bila cache >= 200 MB (di bawah itu dianggap tak lengkap) dan bukan HIT persis. Rollback: kembalikan
+      # `cache-provider: basic`, hapus 3 langkah cache. CATATAN: cache mempercepat dependensi/transform/tugas yang inputnya sama; kompilasi
+      # Kotlin/R8 tetap penuh bila sumber berubah (modul tunggal). Durasi build dicatat di ringkasan run (lihat langkah "Publish build summary").
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Gradle (cache Gradle User Home)
+      - name: Set up Gradle (validasi wrapper; cache dipegang actions/cache)
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-provider: basic
+          cache-disabled: true
+
+      - name: Restore Gradle cache
+        id: gradle_cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-v1-build-${{ github.sha }}
+          restore-keys: |
+            gradle-v1-build-
+
+      - name: Catat ukuran cache Gradle (setelah restore)
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-timing"
+          MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
+          echo "${MB:-0}" > "$RUNNER_TEMP/ci-timing/cache-mb-restore.txt"
+          echo "Gradle caches setelah restore: ${MB:-0} MB"
 
       # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
       # [Batch 1.0.60, tahap 9d-2] compileSdk 37 butuh platform `android-37.0` (id paket API 37 bernama minor-versioned); fallback `android-37`. `build-tools;36.0.0` = syarat AGP 9.2 (Batch 1.0.59).
@@ -186,6 +206,9 @@ jobs:
         if: steps.secret_check.outputs.has_secret != 'true'
         run: |
           set -o pipefail
+          # shellcheck disable=SC2034
+          T0=$(date +%s)
+          trap 'rc=$?; mkdir -p "$RUNNER_TEMP/ci-timing"; echo "debug|$(( $(date +%s) - T0 ))|$rc" >> "$RUNNER_TEMP/ci-timing/build.txt"' EXIT
           if ! ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-build-debug.log; then
             if grep -q "was not found in any of the following sources" gradle-build-debug.log; then
               echo "::warning::Plugin Gradle tak ter-resolve (pola cache rusak); bersihkan modules-2 lalu ulang 1x dengan --refresh-dependencies."
@@ -223,6 +246,9 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -o pipefail
+          # shellcheck disable=SC2034
+          T0=$(date +%s)
+          trap 'rc=$?; mkdir -p "$RUNNER_TEMP/ci-timing"; echo "release|$(( $(date +%s) - T0 ))|$rc" >> "$RUNNER_TEMP/ci-timing/build.txt"' EXIT
           if ! ./gradlew assembleRelease --stacktrace 2>&1 | tee gradle-build-release.log; then
             if grep -q "was not found in any of the following sources" gradle-build-release.log; then
               echo "::warning::Plugin Gradle tak ter-resolve (pola cache rusak); bersihkan modules-2 lalu ulang 1x dengan --refresh-dependencies."
@@ -248,6 +274,36 @@ jobs:
             **/build/reports/**
           retention-days: 14
           if-no-files-found: warn
+
+      # [Batch 1.0.86] Simpan cache Gradle setelah build (sebelum langkah rilis). Daemon dihentikan dulu; < 200 MB = tak lengkap -> tidak disimpan.
+      - name: Ukur cache Gradle + hentikan daemon (sebelum simpan)
+        id: cache_prep
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          ./gradlew --stop > /dev/null 2>&1 || true
+          mkdir -p "$RUNNER_TEMP/ci-timing"
+          MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
+          MB=${MB:-0}
+          echo "$MB" > "$RUNNER_TEMP/ci-timing/cache-mb-end.txt"
+          echo "Gradle caches sebelum simpan: $MB MB"
+          if [ "$MB" -ge 200 ]; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "save=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Cache Gradle hanya $MB MB (< 200 MB): dianggap tak lengkap, TIDAK disimpan."
+          fi
+
+      - name: Save Gradle cache
+        id: gradle_cache_save
+        if: ${{ !cancelled() && steps.cache_prep.outputs.save == 'true' && steps.gradle_cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-v1-build-${{ github.sha }}
 
       # Nama APK = kontrak in-app updater (`PromptVault-v<versi>.apk`; updater memakai asset pertama berakhiran .apk).
       - name: Rename APK with dynamic version
@@ -367,6 +423,10 @@ jobs:
           HAS_SECRET: ${{ steps.secret_check.outputs.has_secret }}
           RELEASE_OUTCOME: ${{ steps.publish_release.outcome }}
           FALLBACK_OUTCOME: ${{ steps.publish_release_fallback.outcome }}
+          CACHE_RESTORE_OUTCOME: ${{ steps.gradle_cache.outcome }}
+          CACHE_HIT: ${{ steps.gradle_cache.outputs.cache-hit }}
+          CACHE_MATCHED: ${{ steps.gradle_cache.outputs.cache-matched-key }}
+          CACHE_SAVE_OUTCOME: ${{ steps.gradle_cache_save.outcome }}
         run: |
           TAG="v${VERSION_NAME}"
           {
@@ -389,6 +449,14 @@ jobs:
             else
               echo "| **Release** | ⚠️ APK tidak sampai dibuat — cek log step build di atas |"
             fi
+            TDIR="$RUNNER_TEMP/ci-timing"
+            if [ "$CACHE_RESTORE_OUTCOME" != "success" ]; then CS="NOT VERIFIED (restore: ${CACHE_RESTORE_OUTCOME:-tidak jalan})"
+            elif [ "$CACHE_HIT" = "true" ]; then CS="HIT persis"
+            elif [ -n "$CACHE_MATCHED" ]; then CS="HIT prefix ($CACHE_MATCHED)"
+            else CS="MISS (build dingin)"; fi
+            echo "| **Cache Gradle** | $CS · $(cat "$TDIR/cache-mb-restore.txt" 2>/dev/null || echo n/a) MB setelah restore -> $(cat "$TDIR/cache-mb-end.txt" 2>/dev/null || echo n/a) MB sebelum simpan · simpan: ${CACHE_SAVE_OUTCOME:-n/a} |"
+            BT=$(awk -F'|' '{ printf "%s %ss (exit %s); ", $1, $2, $3 }' "$TDIR/build.txt" 2>/dev/null)
+            echo "| **Waktu build Gradle** | ${BT:-NOT VERIFIED (tak tercatat)} |"
             echo "| **Laporan Claude** | workflow \"Android CI Artifact for Claude\" (paralel, artifact \`laporan-untuk-claude\`) |"
           } >> "$GITHUB_STEP_SUMMARY"
 
