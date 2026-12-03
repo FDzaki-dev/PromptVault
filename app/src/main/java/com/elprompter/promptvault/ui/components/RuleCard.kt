@@ -1,18 +1,22 @@
 package com.elprompter.promptvault.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -20,15 +24,32 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.Rule
 
+private val PatternChipShape = RoundedCornerShape(6.dp)
+private val TouchTarget = 48.dp
+private const val DISABLED_RULE_ALPHA = 0.72f
+private const val DISABLED_CONTROL_ALPHA = 0.38f
+private const val BADGE_TINT_ALPHA = 0.16f
+private const val CHIP_TINT_ALPHA = 0.08f
+private const val DIVIDER_ALPHA = 0.25f
+
+/**
+ * Kartu satu rule di daftar Kelola Rule. Dua zona: kepala (lencana prioritas, nama folder, pola dalam chip monospace,
+ * saklar aktif di kanan) dan bilah aksi di bawah garis tipis (naik/turun di kiri, ubah/hapus di kanan). Rule nonaktif
+ * ditampilkan sedikit redup. Semua kontrol interaktif tetap berhitbox minimum 48dp. Wrap-content, tanpa `fillMaxSize`.
+ */
 @Composable
 fun RuleCard(
     rule: Rule,
@@ -43,44 +64,74 @@ fun RuleCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptics = LocalHapticFeedback.current
+    VaultCard(modifier = modifier.fillMaxWidth()) {
+        Column {
+            RuleCardHeader(
+                rule = rule,
+                priority = priority,
+                hasOverlapWarning = hasOverlapWarning,
+                onToggleEnabled = onToggleEnabled
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = DIVIDER_ALPHA)
+            )
+            RuleCardActions(
+                canMoveUp = canMoveUp,
+                canMoveDown = canMoveDown,
+                onMoveUp = onMoveUp,
+                onMoveDown = onMoveDown,
+                onEdit = onEdit,
+                onDelete = onDelete
+            )
+        }
+    }
+}
+
+/** Kepala kartu: lencana prioritas | nama folder + pola (+ pengecualian, peringatan tumpang tindih) | saklar aktif. */
+@Composable
+private fun RuleCardHeader(
+    rule: Rule,
+    priority: Int,
+    hasOverlapWarning: Boolean,
+    onToggleEnabled: (Boolean) -> Unit
+) {
     val colors = MaterialTheme.colorScheme
-    // UI-03 fix: layout 2-baris. Sebelumnya SEMUA kontrol (reorder, teks,
-    // switch, edit, delete) dipaksa dalam 1 Row -- lebar teks jadi sangat
-    // sempit di device sempit/nama panjang. Sekarang metadata (baris atas)
-    // dan kontrol aksi (baris bawah) dipisah, masing-masing dapat ruang
-    // penuh. Semua kontrol interaktif di baris aksi disamakan ke touch
-    // target minimum ~48dp (bukan 28dp seperti sebelumnya).
-    VaultCard(modifier = modifier
-        .fillMaxWidth()
-        .padding(vertical = 4.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            // Baris atas: metadata rule. maxLines+overflow terencana supaya
-            // nama folder/pattern panjang tidak memaksa komposisi melebar
-            // tak terkendali (UI-03), dan casing asli dipertahankan (UI-14
-            // -- sebelumnya .uppercase() paksa, kini nama tampil apa adanya,
-            // label "PRIORITAS #n" tetap kecil/uppercase krn itu memang
-            // label, bukan identitas nama folder).
-            Text(stringResource(R.string.rule_card_priority_label, priority), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+    val haptics = LocalHapticFeedback.current
+    val contentAlpha = if (rule.enabled) 1f else DISABLED_RULE_ALPHA
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PriorityBadge(priority = priority, active = rule.enabled)
+        // maxLines + overflow: nama/pola panjang tidak boleh memaksa kartu melebar (UI-03); casing asli dipertahankan (UI-14).
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 rule.folderName,
                 style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface,
+                color = colors.onSurface.copy(alpha = contentAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 rule.pattern,
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                color = colors.onSurfaceVariant,
+                color = colors.onSurfaceVariant.copy(alpha = contentAlpha),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .background(colors.onSurface.copy(alpha = CHIP_TINT_ALPHA), PatternChipShape)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             )
             if (rule.excludePattern.isNotBlank()) {
                 Text(
                     stringResource(R.string.rule_card_exclude_prefix, rule.excludePattern),
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    color = colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariant.copy(alpha = contentAlpha),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -92,44 +143,104 @@ fun RuleCard(
                     style = MaterialTheme.typography.labelSmall
                 )
             }
-
-            Spacer(modifier = Modifier.size(8.dp))
-
-            // [Fix UI polish, 2026-08-16] Baris kontrol SEBELUMNYA
-            // `spacedBy(4.dp)` + `Spacer(weight(1f))` di tengah -- efeknya
-            // chevron naik/turun numpuk RAPAT di ujung kiri, sementara
-            // switch+edit+hapus numpuk RAPAT di ujung kanan, nyisain 1
-            // celah kosong lebar persis di tengah (asimetris, bukan
-            // proporsional). `Arrangement.SpaceEvenly` (TANPA Spacer
-            // manual) sebarkan jarak antar SEMUA 5 kontrol secara merata
-            // di lebar penuh -- baris jadi seimbang kiri-kanan, bukan cuma
-            // 2 gerombolan nempel tepi.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.rule_card_move_up_cd), tint = if (canMoveUp) colors.primary else colors.onSurfaceVariant)
-                }
-                IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.rule_card_move_down_cd), tint = if (canMoveDown) colors.primary else colors.onSurfaceVariant)
-                }
-                TactileSwitch(
-                    checked = rule.enabled,
-                    onCheckedChange = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggleEnabled(it)
-                    },
-                    accentColor = colors.primary
-                )
-                IconButton(onClick = onEdit, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                    Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.action_edit), tint = colors.onSurfaceVariant)
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = colors.onSurfaceVariant)
-                }
-            }
         }
+        TactileSwitch(
+            checked = rule.enabled,
+            onCheckedChange = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onToggleEnabled(it)
+            },
+            accentColor = colors.primary
+        )
+    }
+}
+
+/** Lencana bulat bernomor urutan prioritas. Teks dibaca TalkBack lewat string "PRIORITAS #n", bukan angka polos. */
+@Composable
+private fun PriorityBadge(priority: Int, active: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (active) colors.primary else colors.onSurfaceVariant
+    val description = stringResource(R.string.rule_card_priority_label, priority)
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 32.dp, minHeight = 32.dp)
+            .background(tint.copy(alpha = BADGE_TINT_ALPHA), CircleShape)
+            .padding(horizontal = 6.dp)
+            .clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(priority.toString(), style = MaterialTheme.typography.labelLarge, color = tint)
+    }
+}
+
+/** Bilah aksi: kelompok urutan (naik/turun) di kiri, kelompok ubah/hapus di kanan. */
+@Composable
+private fun RuleCardActions(
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val activeMove = colors.primary
+    val inactiveMove = colors.onSurfaceVariant.copy(alpha = DISABLED_CONTROL_ALPHA)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row {
+            ActionIcon(
+                icon = Icons.Filled.KeyboardArrowUp,
+                description = stringResource(R.string.rule_card_move_up_cd),
+                tint = if (canMoveUp) activeMove else inactiveMove,
+                enabled = canMoveUp,
+                onClick = onMoveUp
+            )
+            ActionIcon(
+                icon = Icons.Filled.KeyboardArrowDown,
+                description = stringResource(R.string.rule_card_move_down_cd),
+                tint = if (canMoveDown) activeMove else inactiveMove,
+                enabled = canMoveDown,
+                onClick = onMoveDown
+            )
+        }
+        Row {
+            ActionIcon(
+                icon = Icons.Filled.Edit,
+                description = stringResource(R.string.action_edit),
+                tint = colors.onSurfaceVariant,
+                enabled = true,
+                onClick = onEdit
+            )
+            ActionIcon(
+                icon = Icons.Filled.Delete,
+                description = stringResource(R.string.action_delete),
+                tint = colors.onSurfaceVariant,
+                enabled = true,
+                onClick = onDelete
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionIcon(
+    icon: ImageVector,
+    description: String,
+    tint: Color,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.sizeIn(minWidth = TouchTarget, minHeight = TouchTarget)
+    ) {
+        Icon(icon, contentDescription = description, tint = tint)
     }
 }

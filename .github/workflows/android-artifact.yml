@@ -61,12 +61,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # [Batch 1.0.85] `cache: 'gradle'` setup-java diganti `gradle/actions/setup-gradle@v6` (`cache-provider: basic`): cache Gradle User Home
+      # disimpan ulang di tiap run main (setup-java hanya menyimpan bila hash berkas *.gradle* berubah). SEBELUM bootstrap wrapper
+      # (belum ada gradle-wrapper.jar yang divalidasi). Semua invocation di bawah TETAP `--no-build-cache` (peringatan kompilator harus
+      # tercetak), jadi yang dipercepat hanya dependensi/transform. Rollback: kembalikan `cache: 'gradle'` dan hapus langkah setup-gradle.
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
+
+      - name: Set up Gradle (cache Gradle User Home)
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
       # [Batch 1.0.60, tahap 9d-2] compileSdk 37 butuh platform `android-37.0` (id paket API 37 bernama minor-versioned); fallback `android-37`. `build-tools;36.0.0` = syarat AGP 9.2 (Batch 1.0.59).

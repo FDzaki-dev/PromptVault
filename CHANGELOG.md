@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI+UI] Cache Gradle persisten, build debug ganda dibuang; kartu Rule dirombak -- Batch 1.0.85 (2026-12-03)
+
+Laporan user: menunggu ~5 menit untuk perbaikan kecil; layout kartu rule di Kelola Rule aneh dan kurang estetik. Dasar: CI run 88 (Batch 1.0.84) LULUS (tes 237, ArchUnit 8/0, SpotBugs 0, detekt 0, lint 0 error + 3 warning versi).
+
+- Akar waktu tunggu, dari sumber workflow (durasi per langkah NOT VERIFIED: API GitHub kena rate limit di sandbox): (1) `build.yml` mengompilasi DUA kali, `assembleDebug` lalu `assembleRelease` (varian terpisah: KSP + Kotlin + resource dikerjakan dua kali), padahal varian debug sudah diperiksa `android-artifact.yml` di tiap push; (2) `cache: 'gradle'` milik setup-java hanya MENYIMPAN cache saat hash berkas Gradle berubah, jadi build-cache membeku di run pertama.
+- `build.yml`: pemeriksaan + dekode secret keystore dipindah ke sebelum build; `assembleDebug` kini hanya jalan bila secret TIDAK lengkap (cadangan); retry "plugin tak ter-resolve" (Batch 1.0.18) dipindah ke langkah release (log percobaan pertama `gradle-build-release-attempt1.log`); step log gagal debug hanya bila step debug yang gagal.
+- `build.yml` + `android-artifact.yml`: `setup-java cache: gradle` diganti `gradle/actions/setup-gradle@v6`, `cache-provider: basic` (open-source di atas actions/cache; BUKAN penyedia `enhanced` yang berlisensi Terms of Use Gradle), ditaruh sebelum bootstrap wrapper. Cache Gradle User Home kini disimpan ulang di tiap run main. Semua invocation `android-artifact.yml` tetap `--no-build-cache` (peringatan kompilator harus tercetak).
+- Batas jujur: modul tunggal, jadi kompilasi Kotlin/KSP/R8 tetap penuh bila sumber berubah; cache hanya mempercepat dependensi/transform/tugas yang inputnya sama. Penghematan utama = build debug ganda dibuang. Run PERTAMA setelah batch ini dingin (cache baru dibangun, kunci berbeda dari cache lama): bandingkan durasi mulai run kedua.
+- `ui/components/RuleCard.kt` (satu-satunya berkas UI): kartu dua zona. Kepala = lencana bulat nomor prioritas | nama folder + pola dalam chip monospace | saklar aktif di kanan atas (dulu di baris bawah, terpisah dari nama). Di bawah garis tipis: bilah aksi, naik/turun di kiri, ubah/hapus di kanan. Rule nonaktif sedikit redup (alpha 0,72); panah naik/turun yang tak bisa dipakai diredupkan (alpha 0,38). Label "PRIORITAS #n" dipertahankan sebagai deskripsi TalkBack lencana. Hitbox semua kontrol tetap minimum 48dp. Padding vertikal ganda 4dp dibuang (jarak antarkartu ~20dp -> 12dp; cukup untuk sorot kedalaman 8dp): lebih banyak kartu muat di layar. Tanpa perubahan logika, string, atau kontrak.
+- 3 berkas kode/CI (2 workflow + `RuleCard.kt`), tanpa tes baru (harapan CI 237).
+
+NOT VERIFIED: durasi CI, cache hit, tampilan kartu di HP (6 tema) dan kontras teks redup. Rollback: `RuleCard.kt` ke Batch 1.0.84; workflow: kembalikan `cache: 'gradle'` di setup-java, hapus langkah setup-gradle, kembalikan blok "Build debug APK" tanpa `if` di atas langkah secret.
+
 ## [FIX] Back: easing komit (jalur yang benar-benar dipakai) -- Batch 1.0.84 (2026-12-03)
 
 Laporan user (video baru, build 1.0.83): gestur back masih perlu dihaluskan. Koreksi atas Batch 1.0.82.

@@ -1,7 +1,9 @@
 name: Build Sortify Release APK
 
 # Batch 1.0.0 — adaptasi `build.yml` Boomly (lihat komentar Batch 11/40/42/55/65/236/291/320 di sana) ke Sortify.
-# Workflow ini = build debug (cek kompilasi) + build signed release + artifact APK + GitHub Release + ringkasan run.
+# Workflow ini = build signed release (bila secret keystore lengkap; jalur debug hanya sebagai cadangan bila secret kosong)
+# + artifact APK + GitHub Release + ringkasan run. [Batch 1.0.85] Build debug TIDAK lagi jalan bila release bisa dibuat:
+# `assembleRelease` mengompilasi sumber yang sama, dan kompilasi varian debug sudah diperiksa `android-artifact.yml` di tiap push.
 # Analisis statis (detekt/lint/SpotBugs/ArchUnit) dan tes unit TIDAK lagi di sini: pindah ke `android-artifact.yml`
 # (NON-BLOCKING, laporan ringkas `laporan-untuk-claude.txt`). Sebelumnya tes unit memblokir rilis (`testDebugUnitTest`
 # satu invocation dengan `assembleRelease`); sekarang kegagalan tes tidak lagi menahan APK (sesuai konstitusi pipeline).
@@ -71,14 +73,23 @@ jobs:
           echo "Terdeteksi versionName: $VERSION"
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
 
-      # `cache: 'gradle'` (Boomly Batch 40): cache ~/.gradle/caches + wrapper dists; key = hash build.gradle.kts /
-      # settings.gradle.kts / gradle.properties, invalidate otomatis bila dependency berubah.
+      # [Batch 1.0.85] Cache Gradle: `cache: 'gradle'` milik setup-java DIGANTI `gradle/actions/setup-gradle@v6`. setup-java hanya MENYIMPAN cache
+      # bila kunci (hash berkas *.gradle*) berubah, jadi hasil build-cache (`org.gradle.caching=true`) membeku di run pertama; setup-gradle
+      # menyimpan ulang Gradle User Home (dependensi, transform, build-cache) di tiap run main. `cache-provider: basic` = implementasi
+      # open-source di atas actions/cache (bukan penyedia `enhanced` berlisensi Terms of Use Gradle). Posisi SEBELUM bootstrap wrapper:
+      # belum ada gradle-wrapper.jar yang divalidasi. Rollback: kembalikan `cache: 'gradle'` ke setup-java dan hapus langkah setup-gradle.
+      # CATATAN: cache hanya mempercepat unduh/transform dependensi dan tugas yang inputnya tak berubah; kompilasi Kotlin/R8 tetap penuh
+      # bila sumber berubah (modul tunggal). Efek waktu NOT VERIFIED sampai dibandingkan dengan run sebelumnya.
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
+
+      - name: Set up Gradle (cache Gradle User Home)
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
       # [Batch 1.0.60, tahap 9d-2] compileSdk 37 butuh platform `android-37.0` (id paket API 37 bernama minor-versioned); fallback `android-37`. `build-tools;36.0.0` = syarat AGP 9.2 (Batch 1.0.59).
@@ -124,40 +135,9 @@ jobs:
             chmod +x gradlew
           } 2>&1 | tee gradle-wrapper-bootstrap.log
 
-      # Build debug SELALU jalan dan tidak butuh secret apa pun — verifikasi kompilasi independen dari status keystore.
-      # [Batch 1.0.18] Retry 1x HANYA untuk pola "plugin tak ter-resolve" (insiden run 12-13 laporan dan run 255 build.yml: cache Gradle
-      # Actions rusak/kecil, plugin KSP yang versinya sah dilaporkan "was not found in any of the following sources"). Kegagalan lain
-      # (kompilasi, tes, dsb) TIDAK di-retry. Retry membuang ~/.gradle/caches/modules-2 + `--refresh-dependencies`; wrapper dists tetap.
-      # Log percobaan pertama disimpan di gradle-build-debug-attempt1.log (ikut terunggah lewat `*.log` bila gagal lagi).
-      - name: Build debug APK
-        run: |
-          set -o pipefail
-          if ! ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-build-debug.log; then
-            if grep -q "was not found in any of the following sources" gradle-build-debug.log; then
-              echo "::warning::Plugin Gradle tak ter-resolve (pola cache rusak); bersihkan modules-2 lalu ulang 1x dengan --refresh-dependencies."
-              cp gradle-build-debug.log gradle-build-debug-attempt1.log
-              ./gradlew --stop || true
-              rm -rf "$HOME/.gradle/caches/modules-2"
-              ./gradlew assembleDebug --stacktrace --refresh-dependencies 2>&1 | tee gradle-build-debug.log
-            else
-              exit 1
-            fi
-          fi
-
-      - name: Upload failure log (debug build)
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: log_fail_v${{ steps.version.outputs.name }}-debug-run${{ github.run_number }}
-          path: |
-            *.log
-            **/build/reports/**
-          retention-days: 14
-          if-no-files-found: warn
-
-      # Dari sini setara job "release" — CUMA jalan bila keempat secret keystore lengkap. Bila belum, step-step ini
-      # di-skip (bukan gagal). Bila "Build debug APK" gagal, SEMUA step berikut otomatis ke-skip juga (perilaku standar
-      # GitHub Actions untuk step tanpa `if: failure()`/`if: always()`).
+      # [Batch 1.0.85] Dipindah ke SEBELUM build: hasil pemeriksaan secret menentukan varian yang dibangun (release bila lengkap, debug
+      # hanya bila tidak). Step release hanya jalan bila keempat secret keystore lengkap; bila build gagal, step berikutnya otomatis
+      # ke-skip (perilaku standar GitHub Actions untuk step tanpa `if: failure()`/`if: always()`).
       # Nama secret: nama baru didahulukan, lalu nama lama Sortify (lihat kepala berkas).
       - name: Check keystore secret availability
         id: secret_check
@@ -194,8 +174,45 @@ jobs:
           }
           echo "Keystore valid."
 
-      # Daemon Gradle/Kotlin dari "Build debug APK" masih panas (1 job = 1 VM = 1 daemon).
-      # `id: build_release` dipakai step upload log di bawah untuk membedakan "beneran gagal" vs "di-skip".
+      # [Batch 1.0.85] Build debug HANYA bila secret keystore tidak lengkap (cadangan: kompilasi tetap diperiksa walau APK rilis tak bisa
+      # ditandatangani). Bila secret lengkap, `assembleRelease` di bawah sudah mengompilasi sumber yang sama dan varian debug diperiksa
+      # `android-artifact.yml`: build debug kedua hanya membuang menit (KSP + Kotlin + resource dikerjakan dua kali).
+      # [Batch 1.0.18] Retry 1x HANYA untuk pola "plugin tak ter-resolve" (insiden run 12-13 laporan dan run 255 build.yml: cache Gradle
+      # Actions rusak/kecil, plugin KSP yang versinya sah dilaporkan "was not found in any of the following sources"). Kegagalan lain
+      # (kompilasi, tes, dsb) TIDAK di-retry. Retry membuang ~/.gradle/caches/modules-2 + `--refresh-dependencies`; wrapper dists tetap.
+      # Log percobaan pertama disimpan di gradle-build-debug-attempt1.log (ikut terunggah lewat `*.log` bila gagal lagi).
+      - name: Build debug APK
+        id: build_debug
+        if: steps.secret_check.outputs.has_secret != 'true'
+        run: |
+          set -o pipefail
+          if ! ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-build-debug.log; then
+            if grep -q "was not found in any of the following sources" gradle-build-debug.log; then
+              echo "::warning::Plugin Gradle tak ter-resolve (pola cache rusak); bersihkan modules-2 lalu ulang 1x dengan --refresh-dependencies."
+              cp gradle-build-debug.log gradle-build-debug-attempt1.log
+              ./gradlew --stop || true
+              rm -rf "$HOME/.gradle/caches/modules-2"
+              ./gradlew assembleDebug --stacktrace --refresh-dependencies 2>&1 | tee gradle-build-debug.log
+            else
+              exit 1
+            fi
+          fi
+
+      - name: Upload failure log (debug build)
+        if: failure() && steps.build_debug.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: log_fail_v${{ steps.version.outputs.name }}-debug-run${{ github.run_number }}
+          path: |
+            *.log
+            **/build/reports/**
+          retention-days: 14
+          if-no-files-found: warn
+
+      # [Batch 1.0.85] Build utama bila secret lengkap (daemon dingin: waktu start Gradle pindah dari build debug yang dihapus).
+      # Retry 1x untuk pola "plugin tak ter-resolve" DIPINDAH ke sini dari build debug (logikanya sama persis, lihat catatan Batch 1.0.18);
+      # log percobaan pertama = gradle-build-release-attempt1.log. `id: build_release` dipakai step upload log di bawah untuk membedakan
+      # "beneran gagal" vs "di-skip".
       - name: Build signed release APK
         id: build_release
         if: steps.secret_check.outputs.has_secret == 'true'
@@ -206,7 +223,17 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -o pipefail
-          ./gradlew assembleRelease --stacktrace 2>&1 | tee gradle-build-release.log
+          if ! ./gradlew assembleRelease --stacktrace 2>&1 | tee gradle-build-release.log; then
+            if grep -q "was not found in any of the following sources" gradle-build-release.log; then
+              echo "::warning::Plugin Gradle tak ter-resolve (pola cache rusak); bersihkan modules-2 lalu ulang 1x dengan --refresh-dependencies."
+              cp gradle-build-release.log gradle-build-release-attempt1.log
+              ./gradlew --stop || true
+              rm -rf "$HOME/.gradle/caches/modules-2"
+              ./gradlew assembleRelease --stacktrace --refresh-dependencies 2>&1 | tee gradle-build-release.log
+            else
+              exit 1
+            fi
+          fi
 
       # `failure()` polos dievaluasi di level JOB: bila debug gagal, step release ke-SKIP namun job tetap failing -> log
       # release yang menyesatkan ikut terunggah. `steps.build_release.outcome == 'failure'` hanya true bila step ini
