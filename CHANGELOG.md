@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [CI] Lint tidak menganalisis file tes -- Batch 1.0.94 (2026-12-04)
+
+Pilihan user setelah laporan run 97 / `SRT_waktu-rilis_run331` (Batch 1.0.93, hijau): "Pangkas lint file tes".
+Hasil Batch 1.0.93: Bootstrap wrapper HIT di kedua workflow (langkah tak muncul lagi; restore cache wrapper 1 dtk); job 5m10s -> 3m52s, Gradle 3m57s -> 2m48s, rilis 133 -> 94 dtk, R8 ~82 -> ~48 dtk.
+Manfaat heap 6 GB TIDAK terbukti: hampir semua task ikut lebih cepat (SpotBugs 30 -> 20, ArchUnit 12 -> 9, tes 8 -> 5, yang tak memakai heap daemon), langkah jaringan malah lebih lambat (checkout 1 -> 6 dtk); R8 48 dtk setara run 95 di heap 3 GB (51 dtk). Heap 6 GB dibiarkan (tanpa OOM).
+
+- `app/build.gradle.kts` blok `lint {}`: `ignoreTestSources = true`. Target: tiga task analisis file tes di `lintDebug` (`lintAnalyzeDebugUnitTest` ~15 dtk, `lintAnalyzeDebugAndroidTest`, dua `generate...LintModel`; total ~29 dtk di run 97). Perkiraan hemat ~25 dtk, NOT VERIFIED (bisa jadi task tetap ada tetapi lebih ringan).
+- Konsekuensi (dokumentasi DSL lint): pemeriksaan khusus file tes hilang; pemakaian resource dari file tes tak dihitung. Dicek: 4 string yang dipakai tes (`*_notif_title`) juga dipakai di `src/main`; `src/androidTest` tidak ada. Harapan: lint tetap 0 error + 2 warning.
+- Aplikasi tidak berubah. Rollback: hapus baris `ignoreTestSources` di Batch 1.0.93.
+
 ## [CI] Heap daemon Gradle 3 -> 6 GB (uji pemangkas R8) -- Batch 1.0.93 (2026-12-04)
 
 Laporan CI run 96 (commit 24d61d9, Batch 1.0.92) dan `SRT_waktu-rilis_run330` HIJAU: semua exit Gradle 0, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, tes 237 LULUS, lint 0 error + 2 warning (`OldTargetApi`, serialization-json 1.13.0).

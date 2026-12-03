@@ -106,6 +106,12 @@ android {
     // khusus varian release tak lagi menggagalkan build rilis. Rollback: hapus blok `lint {}` ini.
     lint {
         checkReleaseBuilds = false
+        // [Batch 1.0.94, waktu CI] `lintDebug` menjalankan analisis terpisah untuk file tes (`lintAnalyzeDebugUnitTest`, `lintAnalyzeDebugAndroidTest`,
+        // `generateDebug{UnitTest,AndroidTest}LintModel`) = ~29 dtk di run 97 (15 + 8 + 6). `ignoreTestSources = true` = saran resmi tim lint untuk
+        // mempercepat ("lint should really ignore all test sources"). Konsekuensi (dokumentasi DSL): pemeriksaan khusus file tes dan penghitungan pemakaian
+        // resource dari file tes ikut hilang. Dicek di sumber: satu-satunya tes yang memakai `R.*` (4 string notifikasi) juga dipakai di `src/main`, jadi
+        // `UnusedResources` tidak diharapkan muncul; `src/androidTest` tidak ada. Penghematan = PERKIRAAN dari log, NOT VERIFIED. Rollback: hapus baris ini.
+        ignoreTestSources = true
     }
 
     compileOptions {
