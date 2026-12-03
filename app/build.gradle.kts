@@ -13,6 +13,7 @@ plugins {
     // [Batch 1.0.0, adaptasi CI Boomly] detekt dideklarasikan di modul ini (bukan root).
     // [Batch 1.0.15, toolchain tahap 3] detekt 1.23.6 -> 1.23.8 (dibangun thd Kotlin 2.0.21 = Kotlin proyek; 1.23.6 dibangun thd 1.9.23). Rollback: 1.23.6.
     // [Batch 1.0.57] Kotlin proyek 2.2.21 > Kotlin detekt 1.23.8 (2.0.21): detekt tidak dinaikkan (satu variabel per batch); false positive detekt typed pada Kotlin 2.2 dilaporkan komunitas -> baca laporan CI dulu.
+    // [Batch 1.0.90] Kotlin proyek 2.3.21: komunitas melaporkan banyak false positive detekt 1.23.x TYPED di Kotlin 2.3 (detekt polos tak terdampak). Bila `detektDebug` melonjak: bukti dulu, baru putuskan.
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
 }
 
@@ -98,6 +99,13 @@ android {
         debug {
             isMinifyEnabled = false
         }
+    }
+
+    // [Batch 1.0.90, waktu build] `assembleRelease` (build.yml) otomatis menjalankan lintVital (lint varian release, hanya isu Fatal) sebelum APK jadi; lint penuh sudah jalan di
+    // `android-artifact.yml` (`lintDebug`, paralel, non-blocking). Perkiraan hemat ~15-30 dtk: NOT VERIFIED (tak ada rincian per task build.yml). Isi APK tidak berubah; efek samping: isu Fatal
+    // khusus varian release tak lagi menggagalkan build rilis. Rollback: hapus blok `lint {}` ini.
+    lint {
+        checkReleaseBuilds = false
     }
 
     compileOptions {

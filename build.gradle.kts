@@ -19,8 +19,13 @@ plugins {
     // [Batch 1.0.57, toolchain tahap 9c] Kotlin 2.1.20 -> 2.2.21 (rilis 2.2.x terakhir; syarat AGP 9.2: KGP >= 2.2.10) bersama plugin yang wajib satu versi: Compose compiler,
     // serialization, dan KSP 2.2.21-2.0.5 (seri 2.0.x = KSP2 bawaan; KSP1 dilepas di KSP 2.3.0). Satu paket dengan migrasi `kotlinOptions` -> `compilerOptions` di app/build.gradle.kts
     // (DSL lama = error di KGP 2.2). Rollback: semua kembali 2.1.20 dan KSP 2.1.20-1.0.32 (KSP1), pulihkan blok `kotlinOptions { jvmTarget = "17" }`.
-    id("org.jetbrains.kotlin.android") version "2.2.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.21" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.2.21" apply false
-    id("com.google.devtools.ksp") version "2.2.21-2.0.5" apply false
+    // [Batch 1.0.90, kenaikan bertahap langkah 2] Kotlin 2.2.21 -> 2.3.21 (rilis 2.3.x terakhir, 23 Apr 2026) bersama plugin Compose compiler + serialization (versi sama)
+    // dan KSP 2.2.21-2.0.5 -> 2.3.7 (sejak KSP 2.3.0 versi KSP tidak lagi berawalan versi Kotlin; 2.3.7 = pasangan 2.3.21 pada PR pembaruan dependensi proyek lain, BUKAN bukti CI proyek ini).
+    // AGP 9.2.0 + Gradle 9.9.3 tidak disentuh. Efek yang diketahui: plugin `org.jetbrains.kotlin.android` deprecated (peringatan Gradle, bukan galat) untuk AGP >= 9.0 dengan builtInKotlin=false;
+    // detekt 1.23.8 (dibangun Kotlin 2.0.21) dilaporkan komunitas memberi banyak false positive pada detekt TYPED di Kotlin 2.3 -> baca laporan CI dulu. kotlinx-serialization-json 1.8.1 tidak disentuh
+    // (langkah 3: Kotlin 2.4.x + serialization 1.13.0). Rollback: tiga plugin Kotlin 2.2.21 + KSP 2.2.21-2.0.5 (VERIFIED CI run 61-93).
+    id("org.jetbrains.kotlin.android") version "2.3.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.3.21" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.3.21" apply false
+    id("com.google.devtools.ksp") version "2.3.7" apply false
 }

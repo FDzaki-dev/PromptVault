@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TOOLCHAIN + CI] Kotlin 2.3.21 + KSP 2.3.7, lintVital rilis dimatikan -- Batch 1.0.90 (2026-12-04)
+
+Laporan CI run 93 (Batch 1.0.89) HIJAU: semua exit Gradle 0, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, tes 237 LULUS, lint 0 error + 1 warning, peringatan kompilator 2.
+Keluhan user: waktu build tetap ~4 menit walau cache HIT. Penyebab (dari laporan): cache hanya menghemat unduhan; kompilasi Kotlin + lint + R8 modul tunggal tetap penuh tiap push; overhead tetap ~55 dtk.
+
+- `build.gradle.kts`: Kotlin + plugin Compose compiler + plugin serialization 2.2.21 -> 2.3.21; KSP 2.2.21-2.0.5 -> 2.3.7. Pra-uji kotlinc 2.2.21 vs 2.3.21 tanpa classpath Android: tak ada galat baru selain kaskade referensi pustaka (bukan pengganti build).
+- `app/build.gradle.kts`: `lint { checkReleaseBuilds = false }` (lintVital tak lagi jalan di `assembleRelease`; lint penuh tetap di `android-artifact.yml`) + catatan risiko detekt typed di Kotlin 2.3.
+- Risiko terbuka: false positive detekt typed, peringatan deprecated plugin `kotlin-android`, kecocokan KSP 2.3.7. Rollback: plugin Kotlin 2.2.21 + KSP 2.2.21-2.0.5; hapus blok `lint {}`.
+
 ## [LIBRARY] Compose BOM 2026.11.01 -> 2026.12.00 (langkah 1 kenaikan bertahap) -- Batch 1.0.89 (2026-12-03)
 
 Laporan CI run 92 (commit 0b9209a = Batch 1.0.88) HIJAU: semua exit Gradle 0, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, tes 237 LULUS, lint 0 error + 3 warning, peringatan kompilator 2; plugin Kotlin ter-resolve, cache Gradle tersimpan (1367 MB), `build.yml` sukses dan merilis APK. Batch 1.0.88 VERIFIED CI.
