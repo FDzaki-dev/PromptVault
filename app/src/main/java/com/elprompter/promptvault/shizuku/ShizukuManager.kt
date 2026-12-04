@@ -5,10 +5,11 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
-import android.os.ParcelFileDescriptor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import java.io.File
 
@@ -76,7 +77,8 @@ object ShizukuManager {
             // Batch 1.0.74: 4 -> 5 karena collectPermissionDump ditambah di AIDL (tab Shizuku).
             // Batch 1.0.76: 5 -> 6 karena collectPermissionDump dihapus lagi dari AIDL; proses user-service lama tidak dipakai ulang.
             // Batch 1.0.99: 6 -> 7 karena installApk ditambah di AIDL (instal diam-diam); proses lama tidak punya method itu.
-            .version(7)
+            // Batch 1.0.101: 7 -> 8 karena installApk diganti installBegin/installWrite/installFinish (transfer per potongan).
+            .version(8)
     }
 
     private val serviceConnection = object : ServiceConnection {
@@ -156,25 +158,43 @@ object ShizukuManager {
     }
 
     /**
-     * Batch 1.0.99: instal APK di [apkPath] diam-diam lewat service Shizuku. BLOKIR (menunggu `pm install`, bisa belasan
-     * detik): panggil dari `Dispatchers.IO`. fd baca APK dikirim lewat Binder karena proses service tidak bisa membuka
-     * cacheDir app. Pada instal sukses untuk paket app sendiri, sistem mematikan proses app sebelum balasan tiba, jadi
-     * fungsi ini mungkin tidak pernah kembali: itu hasil normal, bukan galat. Tidak melempar; semua kegagalan menjadi
-     * [SilentInstall.Result] dengan success = false (service belum siap, berkas tak valid, galat Binder).
+     * Batch 1.0.101: pastikan service siap sebelum instal diam-diam. Bila status bukan READY, segarkan (ping + izin + bind
+     * ulang bila perlu) dan tunggu paling lama [timeoutMs] hanya selama BINDING; NOT_RUNNING/izin ditolak/dll tidak ditunggu.
+     */
+    suspend fun awaitReady(timeoutMs: Long): Boolean {
+        if (_status.value != Status.READY) refreshStatus()
+        if (_status.value == Status.BINDING) withTimeoutOrNull(timeoutMs) { _status.first { it != Status.BINDING } }
+        return _status.value == Status.READY
+    }
+
+    /**
+     * Batch 1.0.101: instal APK di [apkPath] diam-diam lewat service Shizuku; APK dialirkan per potongan lewat Binder
+     * ([SilentInstall.pump]), bukan fd berkas. BLOKIR (menunggu instal, bisa belasan detik): panggil dari `Dispatchers.IO`.
+     * Pada instal sukses untuk paket app sendiri, sistem mematikan proses app sebelum balasan tiba, jadi fungsi ini mungkin
+     * tidak pernah kembali: itu hasil normal. Tidak melempar; semua kegagalan menjadi [SilentInstall.Result] success = false.
      */
     fun installApkSilently(apkPath: String): SilentInstall.Result {
-        val svc = service ?: return SilentInstall.Result(false, SilentInstall.failure("service Shizuku belum siap"))
+        val svc = service
+            ?: return SilentInstall.Result(false, SilentInstall.failure("service Shizuku belum siap (status=${_status.value})"))
+        var began = false
         return try {
             val file = File(apkPath)
             val size = file.length()
-            if (!SilentInstall.isValidApkSize(size)) {
-                SilentInstall.Result(false, SilentInstall.failure("ukuran APK tidak valid: $size"))
+            val begin = if (SilentInstall.isValidApkSize(size)) {
+                SilentInstall.parseReply(svc.installBegin(size))
             } else {
-                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                    SilentInstall.parseReply(svc.installApk(pfd, size))
-                }
+                SilentInstall.Result(false, SilentInstall.failure("ukuran APK tidak valid: $size"))
+            }
+            if (!begin.success) {
+                begin
+            } else {
+                began = true
+                file.inputStream().use { input -> SilentInstall.pump(input) { chunk -> svc.installWrite(chunk) } }
+                began = false
+                SilentInstall.parseReply(svc.installFinish())
             }
         } catch (e: Exception) {
+            if (began) runCatching { svc.installFinish() }
             SilentInstall.Result(false, SilentInstall.failure(e.stackTraceToString()))
         }
     }

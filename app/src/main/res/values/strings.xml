@@ -200,6 +200,7 @@
     <string name="settings_update_available_fmt">Versi baru tersedia: v%1$s (saat ini v%2$s)</string>
     <string name="settings_update_download_install">Unduh &amp; Pasang</string>
     <string name="update_silent_installing">Memasang pembaruan lewat Shizuku. Aplikasi akan tertutup, buka lagi setelah selesai.</string>
+    <string name="update_silent_failed">Instal diam-diam gagal, memakai installer sistem. %1$s</string>
     <string name="settings_update_progress_percent_fmt">%1$d%% — %2$d KB</string>
     <string name="settings_update_progress_bytes_fmt">%1$d KB terunduh</string>
     <string name="settings_update_install_now">Pasang Sekarang</string>

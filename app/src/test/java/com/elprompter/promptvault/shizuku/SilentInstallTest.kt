@@ -7,11 +7,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.io.InputStream
 
 /**
- * Batch 1.0.99: logika murni instal diam-diam via Shizuku. Eksekusi proses memakai `/bin/sh` (ada di runner CI Linux)
- * sebagai pengganti `pm`; `pm`, Binder, dan Shizuku sendiri tidak diuji di sini.
+ * Batch 1.0.99/1.0.101: logika murni instal diam-diam via Shizuku. Eksekusi proses memakai `/bin/sh` (ada di runner CI Linux)
+ * sebagai pengganti `cmd package`; `cmd`, Binder, dan Shizuku sendiri tidak diuji di sini.
  */
 class SilentInstallTest {
 
@@ -25,12 +26,12 @@ class SilentInstallTest {
     }
 
     @Test
-    fun `install command is fixed pm install replace with stdin size and nothing else`() {
+    fun `install command is fixed cmd package install replace with stdin size and nothing else`() {
         assertNull(SilentInstall.installCommand(0))
         assertNull(SilentInstall.installCommand(-5))
         val cmd = SilentInstall.installCommand(1234)
         assertNotNull(cmd)
-        assertEquals(listOf("pm", "install", "-r", "-S", "1234"), cmd)
+        assertEquals(listOf("/system/bin/cmd", "package", "install", "-r", "-S", "1234"), cmd)
     }
 
     @Test
@@ -78,61 +79,105 @@ class SilentInstallTest {
         assertTrue(odd.detail.startsWith(SilentInstall.FAILURE_PREFIX))
     }
 
+    /** Jalankan alur sisi app + service: [SilentInstall.pump] ke [SilentInstall.Session.write], lalu finish. */
+    private fun drive(
+        command: List<String>,
+        data: InputStream,
+        expected: Long = -1L,
+        writeTimeoutMs: Long = 20_000,
+        finishTimeoutMs: Long = 20_000
+    ): String {
+        val session = SilentInstall.Session.start(command, expected, writeTimeoutMs)
+        data.use { SilentInstall.pump(it) { chunk -> session.write(chunk) } }
+        return session.finish(finishTimeoutMs)
+    }
+
     @Test
-    fun `run streams the whole apk to stdin and reports success`() {
+    fun `session streams the whole apk in chunks and reports success`() {
         val data = ByteArray(300_000) { (it % 251).toByte() }
-        // Pengganti pm: baca stdin sampai habis, hitung byte, lapor Success hanya bila jumlahnya cocok.
+        // Pengganti cmd: baca stdin sampai habis, hitung byte, lapor Success hanya bila jumlahnya cocok.
         val script = "n=\$(wc -c | tr -d ' '); if [ \"\$n\" = \"300000\" ]; then echo Success; else echo \"Failure bytes=\$n\"; exit 1; fi"
-        val reply = SilentInstall.run(listOf("/bin/sh", "-c", script), ByteArrayInputStream(data), timeoutMs = 20_000)
+        val reply = drive(listOf("/bin/sh", "-c", script), ByteArrayInputStream(data), expected = 300_000)
         assertEquals(SilentInstall.RESULT_OK, reply)
     }
 
     @Test
-    fun `run reports raw failure output and exit code`() {
+    fun `session reports raw failure output and exit code`() {
         val script = "cat >/dev/null; echo 'Failure [INSTALL_FAILED_ALREADY_EXISTS]' 1>&2; exit 1"
-        val reply = SilentInstall.run(listOf("/bin/sh", "-c", script), ByteArrayInputStream(ByteArray(10)), timeoutMs = 20_000)
+        val reply = drive(listOf("/bin/sh", "-c", script), ByteArrayInputStream(ByteArray(10)))
         assertTrue(reply, reply.startsWith(SilentInstall.FAILURE_PREFIX))
         assertTrue(reply, reply.contains("INSTALL_FAILED_ALREADY_EXISTS"))
         assertTrue(reply, reply.contains("exit=1"))
     }
 
     @Test
-    fun `run survives a process that exits without reading stdin`() {
-        val reply = SilentInstall.run(
-            listOf("/bin/sh", "-c", "echo 'Failure [INSTALL_FAILED_INVALID_APK]'; exit 1"),
-            ByteArrayInputStream(ByteArray(2_000_000)),
-            timeoutMs = 20_000
-        )
-        assertFalse(reply == SilentInstall.RESULT_OK)
+    fun `short upload is reported with written and expected byte counts`() {
+        val script = "cat >/dev/null; echo 'Failure [INSTALL_FAILED_INVALID_APK]'; exit 1"
+        val reply = drive(listOf("/bin/sh", "-c", script), ByteArrayInputStream(ByteArray(100)), expected = 5_000)
+        assertTrue(reply, reply.contains("tulis=100/5000"))
         assertTrue(reply, reply.contains("INSTALL_FAILED_INVALID_APK"))
     }
 
     @Test
-    fun `run times out a hanging process and closes the apk stream`() {
-        var closed = false
-        val stream = object : InputStream() {
-            override fun read(): Int = -1
-            override fun close() {
-                closed = true
-            }
-        }
-        val reply = SilentInstall.run(listOf("/bin/sh", "-c", "exec sleep 30"), stream, timeoutMs = 300)
-        assertTrue(reply, reply.startsWith(SilentInstall.FAILURE_PREFIX))
-        assertTrue(reply, reply.contains("waktu habis"))
-        assertTrue("stream APK harus ditutup", closed)
+    fun `session survives a process that exits without reading stdin and keeps the write error`() {
+        val reply = drive(
+            listOf("/bin/sh", "-c", "echo 'Failure [INSTALL_FAILED_INVALID_APK]'; exit 1"),
+            ByteArrayInputStream(ByteArray(2_000_000)),
+            expected = 2_000_000
+        )
+        assertFalse(reply == SilentInstall.RESULT_OK)
+        assertTrue(reply, reply.contains("INSTALL_FAILED_INVALID_APK"))
+        assertTrue(reply, reply.contains("galat="))
     }
 
     @Test
-    fun `run reports start failure and closes the apk stream`() {
-        var closed = false
-        val stream = object : InputStream() {
-            override fun read(): Int = -1
-            override fun close() {
-                closed = true
-            }
-        }
-        val reply = SilentInstall.run(listOf("/nonexistent/dir/bin"), stream, timeoutMs = 1_000)
+    fun `finish times out a hanging process`() {
+        val reply = drive(listOf("/bin/sh", "-c", "exec sleep 30"), ByteArrayInputStream(ByteArray(0)), finishTimeoutMs = 300)
         assertTrue(reply, reply.startsWith(SilentInstall.FAILURE_PREFIX))
-        assertTrue("stream APK harus ditutup", closed)
+        assertTrue(reply, reply.contains("waktu habis"))
+    }
+
+    @Test
+    fun `write times out when the process never reads stdin`() {
+        val session = SilentInstall.Session.start(listOf("/bin/sh", "-c", "exec sleep 30"), 4_000_000L, 300)
+        val accepted = session.write(ByteArray(4_000_000))
+        assertFalse(accepted)
+        assertTrue(session.writeError.orEmpty(), session.writeError.orEmpty().contains("waktu habis menulis"))
+        val reply = session.finish(5_000)
+        assertTrue(reply, reply.startsWith(SilentInstall.FAILURE_PREFIX))
+        assertTrue(reply, reply.contains("galat=waktu habis menulis"))
+    }
+
+    @Test
+    fun `start failure throws IOException`() {
+        var thrown = false
+        try {
+            SilentInstall.Session.start(listOf("/nonexistent/dir/bin"))
+        } catch (_: IOException) {
+            thrown = true
+        }
+        assertTrue(thrown)
+    }
+
+    @Test
+    fun `pump sends exact chunks and reports the total`() {
+        val sizes = mutableListOf<Int>()
+        val total = SilentInstall.pump(ByteArrayInputStream(ByteArray(300_000))) { chunk ->
+            sizes.add(chunk.size)
+            true
+        }
+        assertEquals(300_000L, total)
+        assertEquals(listOf(SilentInstall.CHUNK_BYTES, SilentInstall.CHUNK_BYTES, 300_000 - 2 * SilentInstall.CHUNK_BYTES), sizes)
+    }
+
+    @Test
+    fun `pump stops at the first rejected chunk`() {
+        var calls = 0
+        val total = SilentInstall.pump(ByteArrayInputStream(ByteArray(1_000_000))) {
+            calls++
+            calls < 2
+        }
+        assertEquals(2, calls)
+        assertEquals(SilentInstall.CHUNK_BYTES.toLong(), total)
     }
 }

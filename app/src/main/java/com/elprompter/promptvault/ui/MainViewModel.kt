@@ -49,6 +49,9 @@ import java.util.Date
 import java.util.Locale
 import java.text.SimpleDateFormat
 
+/** Batch 1.0.101: batas tunggu Shizuku berstatus BINDING sebelum instal diam-diam menyerah ke installer sistem. */
+private const val SILENT_READY_WAIT_MS = 3_000L
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val ruleRepository = RuleRepository(application)
@@ -911,32 +914,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** `true` selama satu instal diam-diam berjalan; mencegah ketukan ganda memulai dua `pm install`. */
+    /** `true` selama satu pemasangan berjalan; mencegah ketukan ganda memulai dua instal. */
     private var silentInstallRunning = false
 
     /**
-     * Batch 1.0.99: pasang APK pembaruan di [filePath]. Bila Shizuku [ShizukuManager.Status.READY]: instal diam-diam lewat
-     * `pm install` ([ShizukuManager.installApkSilently]), tanpa dialog sistem; [onSilentStarted] dipanggil lebih dulu
-     * (UI memberi tahu bahwa aplikasi akan tertutup). Instal sukses pada paket app sendiri mematikan proses app, jadi tidak
-     * ada langkah sesudahnya. Bila Shizuku belum siap atau instal gagal, [onFallback] membuka installer sistem (dialog
-     * konfirmasi seperti sebelumnya); kegagalan dicatat mentah di log Pemulihan. Callback jalan di thread utama.
+     * Batch 1.0.101: pasang APK pembaruan di [filePath]. Shizuku dipastikan siap lebih dulu ([ShizukuManager.awaitReady],
+     * menunggu hanya selama BINDING). Siap: instal diam-diam ([ShizukuManager.installApkSilently]); [onSilentStarted] dipanggil
+     * lebih dulu (UI memberi tahu bahwa aplikasi akan tertutup). Instal sukses pada paket app sendiri mematikan proses app,
+     * jadi tidak ada langkah sesudahnya. Tidak siap atau gagal: alasan mentah dicatat di log Pemulihan dan dikirim ke
+     * [onSilentFailed] (UI menampilkannya), lalu [onFallback] membuka installer sistem. Callback jalan di thread utama.
      */
-    fun installUpdate(filePath: String, onSilentStarted: () -> Unit, onFallback: () -> Unit) {
-        if (ShizukuManager.status.value != ShizukuManager.Status.READY) {
-            onFallback()
-            return
-        }
+    fun installUpdate(
+        filePath: String,
+        onSilentStarted: () -> Unit,
+        onSilentFailed: (String) -> Unit,
+        onFallback: () -> Unit
+    ) {
         if (silentInstallRunning) return
         silentInstallRunning = true
         viewModelScope.launch {
             try {
-                onSilentStarted()
-                val result = withContext(Dispatchers.IO) { ShizukuManager.installApkSilently(filePath) }
-                if (!result.success) {
+                val failure: String? = if (!ShizukuManager.awaitReady(SILENT_READY_WAIT_MS)) {
+                    "Shizuku belum siap (status ${ShizukuManager.status.value})"
+                } else {
+                    onSilentStarted()
+                    val result = withContext(Dispatchers.IO) { ShizukuManager.installApkSilently(filePath) }
+                    if (result.success) null else result.detail
+                }
+                if (failure != null) {
                     activityLogRepository.addRecovery(
                         LogLevel.WARNING,
-                        "Instal diam-diam via Shizuku gagal, memakai installer sistem. ${result.detail}"
+                        "Instal diam-diam via Shizuku gagal, memakai installer sistem. $failure"
                     )
+                    onSilentFailed(failure)
                     onFallback()
                 }
             } finally {

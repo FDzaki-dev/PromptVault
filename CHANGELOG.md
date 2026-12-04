@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [SHIZUKU] Instal diam-diam: transfer APK per potongan + galat terlihat -- Batch 1.0.101 (2026-12-05)
+
+Laporan user: instal diam-diam tidak aktif sama sekali padahal Shizuku aktif (dialog installer sistem tetap muncul). Bukti dari kode, bukan dari HP (log Pemulihan tidak dikirim): (a) jalur "Shizuku belum READY" jatuh ke dialog TANPA log/toast; (b) galat baca stdin di thread penulis ditelan (`catch IOException` kosong), jadi alasan asli hilang; (c) fd berkas `cacheDir` yang dikirim ke proses shell tidak pernah terbukti bisa dibaca; (d) `pm` memakai PATH env service.
+
+- AIDL: `installApk(fd, size)` diganti `installBegin(size)` / `installWrite(byte[])` / `installFinish()`; UserService `.version(7)` -> `.version(8)`. APK dialirkan per 128 KB lewat Binder biasa (tanpa fd).
+- `SilentInstall.kt`: `Session` (stdin per potongan, batas tulis 60 dtk, galat tulis + `tulis=N/M byte` ikut di balasan), `pump` (sisi app), perintah `/system/bin/cmd package install -r -S <ukuran>` (path absolut, setara `pm`); batas rincian 300 -> 400 karakter.
+- `ShizukuManager.awaitReady`: segarkan status dan tunggu (maks 3 dtk) hanya selama BINDING. `MainViewModel.installUpdate`: tidak siap atau gagal -> log Pemulihan + toast alasan (`update_silent_failed`) -> installer sistem.
+- Tes: `SilentInstallTest` 11 -> 15 (menurut hitungan `@Test`); tes 285 -> 289. Terverifikasi di sandbox: kotlinc 2.2.21 mengompilasi `SilentInstall.kt` + tes, 15/15 lulus di JVM nyata dengan `/bin/sh` sebagai pengganti `cmd`; berkas lain hanya diparse (galat = referensi pustaka Android).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Penyebab pasti di HP NOT VERIFIED; bila masih gagal, toast/log Pemulihan kini memuat alasannya.
+
 ## [TEMA + WAKTU BUILD] Burgundy Frost (tema ke-8) dan pemangkasan jalur rilis -- Batch 1.0.100 (2026-12-04)
 
 Permintaan user: (1) tema Burgundy dipadukan skema warna cold, ornamen statis berkelas, kesan old money; (2) maksimalkan lagi waktu kompilasi sampai mentok. Catatan user: instal diam-diam (1.0.99) belum terverifikasi karena baru dipasang sekali. Bahan: `SRT_waktu-rilis_run337` = rilis 130 dtk (exit 0): R8 ~49, KSP ~25, konfigurasi 10.

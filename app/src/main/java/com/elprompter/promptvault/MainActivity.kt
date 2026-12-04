@@ -562,6 +562,13 @@ private fun PromptVaultRoot(
                         onSilentStarted = {
                             Toast.makeText(context, R.string.update_silent_installing, Toast.LENGTH_LONG).show()
                         },
+                        onSilentFailed = { detail ->
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.update_silent_failed, detail.take(SILENT_FAIL_TOAST_CHARS)),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        },
                         onFallback = { installApk(context, filePath) }
                     )
                 },
@@ -743,6 +750,9 @@ private fun hasManageStoragePermission(context: Context): Boolean {
         readGranted && writeGranted
     }
 }
+
+/** Batch 1.0.101: panjang maksimum rincian kegagalan instal diam-diam di toast (rincian penuh ada di log Pemulihan). */
+private const val SILENT_FAIL_TOAST_CHARS = 160
 
 /**
  * [Fitur baru 2026-08-19, Release Downloader Spec] Picu instalasi APK yang

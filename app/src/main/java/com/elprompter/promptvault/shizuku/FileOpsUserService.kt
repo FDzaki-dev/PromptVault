@@ -1,6 +1,5 @@
 package com.elprompter.promptvault.shizuku
 
-import android.os.ParcelFileDescriptor
 import java.io.File
 
 /**
@@ -118,21 +117,39 @@ class FileOpsUserService : IFileOpsService.Stub() {
         }
     }
 
+    private val installLock = Any()
+    private var installSession: SilentInstall.Session? = null
+
     /**
-     * Batch 1.0.99: instal APK diam-diam. [apk] dialirkan ke `pm install -r -S <size>` ([SilentInstall.run]); perintah
-     * di-hardcode ([SilentInstall.installCommand]) dan APK tidak dibaca dari path, jadi folder privat app tidak perlu
-     * dapat diakses. Balasan [SilentInstall.RESULT_OK] atau [SilentInstall.failure] dengan keluaran mentah `pm`;
-     * kegagalan tak terduga dikembalikan sebagai stacktrace mentah (bukan melempar lewat Binder).
+     * Batch 1.0.101: mulai instal diam-diam ([SilentInstall.Session]). Sesi usang yang belum selesai dihentikan lebih dulu.
+     * Perintah di-hardcode ([SilentInstall.installCommand]); kegagalan dikembalikan sebagai teks (bukan lewat Binder).
      */
-    override fun installApk(apk: ParcelFileDescriptor?, size: Long): String {
-        if (apk == null) return SilentInstall.failure("fd APK null")
-        val command = SilentInstall.installCommand(size)
-        if (command == null) {
-            runCatching { apk.close() }
-            return SilentInstall.failure("ukuran APK tidak valid: $size")
+    override fun installBegin(size: Long): String {
+        val command = SilentInstall.installCommand(size) ?: return SilentInstall.failure("ukuran APK tidak valid: $size")
+        synchronized(installLock) {
+            installSession?.abort()
+            installSession = null
+            return try {
+                installSession = SilentInstall.Session.start(command, size)
+                SilentInstall.RESULT_OK
+            } catch (e: Exception) {
+                SilentInstall.failure("gagal menjalankan ${command.first()}: $e")
+            }
         }
+    }
+
+    /** Satu potongan APK ke stdin; `false` = tak ada sesi, potongan null, atau pipa putus/waktu habis (rincian di [installFinish]). */
+    override fun installWrite(chunk: ByteArray?): Boolean {
+        val session = synchronized(installLock) { installSession }
+        return session != null && chunk != null && session.write(chunk)
+    }
+
+    /** Akhiri sesi: balasan [SilentInstall.RESULT_OK] atau [SilentInstall.failure] dengan keluaran mentah dan jumlah byte tertulis. */
+    override fun installFinish(): String {
+        val session = synchronized(installLock) { installSession.also { installSession = null } }
+            ?: return SilentInstall.failure("tidak ada sesi instal")
         return try {
-            SilentInstall.run(command, ParcelFileDescriptor.AutoCloseInputStream(apk))
+            session.finish()
         } catch (e: Exception) {
             SilentInstall.failure(e.stackTraceToString())
         }
