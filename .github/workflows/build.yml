@@ -114,14 +114,15 @@ jobs:
 
       # [Batch 1.0.52, tahap 9b] compileSdk 36.1 butuh platform `android-36.1`; dipasang eksplisit (runner mungkin belum memilikinya).
       # [Batch 1.0.60, tahap 9d-2] compileSdk 37 butuh platform `android-37.0` (id paket API 37 bernama minor-versioned); fallback `android-37`. `build-tools;36.0.0` = syarat AGP 9.2 (Batch 1.0.59).
-      # [Batch 1.0.64, tahap 9d-4] compileSdk 37.1 butuh platform `android-37.1` (pola id sama dengan `android-36.1`); id belum terbukti di sdkmanager = NOT VERIFIED. Platform 37.0 dipasang sebagai cadangan/fallback SpotBugs.
+      # [Batch 1.0.64, tahap 9d-4] compileSdk 37.1 butuh platform `android-37.1` (pola id sama dengan `android-36.1`); id belum terbukti di sdkmanager = NOT VERIFIED. Platform 37.0 dulu ikut dipasang sebagai cadangan SpotBugs.
+      # [Batch 1.0.100] Di build.yml platform 37.0 TIDAK lagi dipasang bersama 37.1 (SpotBugs hanya jalan di android-artifact.yml, yang tetap memasang keduanya); hanya jadi cadangan bila 37.1 gagal. Hemat satu unduhan platform: PERKIRAAN, NOT VERIFIED.
       # `continue-on-error`: bila id paket salah / jaringan gagal, langkah build di bawah tetap menentukan lulus/gagal (AGP mencoba unduh otomatis).
       - name: Install Android SDK platform 37.1
         continue-on-error: true
         run: |
           SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager")"
           echo "sdkmanager: $SDKM"
-          { "$SDKM" --install "platforms;android-37.1" "platforms;android-37.0" "build-tools;36.0.0" || "$SDKM" --install "platforms;android-37.0" "build-tools;36.0.0"; } || echo "::warning::Pemasangan platform android-37.x / build-tools 36.0.0 gagal; AGP akan mencoba unduh otomatis."
+          { "$SDKM" --install "platforms;android-37.1" "build-tools;36.0.0" || "$SDKM" --install "platforms;android-37.0" "build-tools;36.0.0"; } || echo "::warning::Pemasangan platform android-37.x / build-tools 36.0.0 gagal; AGP akan mencoba unduh otomatis."
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
           [ -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms/android-37.1" ] || echo "::warning::Platform android-37.1 TIDAK terpasang (id sdkmanager belum terbukti); AGP akan mencoba unduh otomatis."
 
@@ -252,9 +253,14 @@ jobs:
               echo "probe $(date -u +%H:%M:%S) $(curl -sS -I -L -o /dev/null --max-time 20 -w 'HTTP %{http_code} ip=%{remote_ip}' "$BASE/$PPATH" 2>&1) <- $BASE/$PPATH" | tee -a gradle-plugin-probe.log
             done
           }
+          # [Batch 1.0.100, waktu build] Flag KHUSUS CI bersih satu-invocation (tidak mengubah isi APK): `--no-configuration-cache` (cache konfigurasi tak pernah dipakai ulang di runner baru, hanya menambah
+          # waktu simpan; `GITHUB_RUN_NUMBER` juga mengubah inputnya tiap run), `kotlin.incremental=false` dan `ksp.incremental=false` (build bersih: pencatatan inkremental = overhead tanpa manfaat),
+          # `kotlin.compiler.execution.strategy=in-process` (kompilasi Kotlin di JVM daemon Gradle yang sudah hangat, tanpa memulai daemon Kotlin terpisah). Semua EFEK WAKTU = PERKIRAAN, NOT VERIFIED
+          # (butuh banding `SRT_waktu-rilis`). Rollback: kosongkan array FAST.
+          FAST=(--no-configuration-cache -Pkotlin.incremental=false -Pksp.incremental=false -Pkotlin.compiler.execution.strategy=in-process)
           ATTEMPT=1
           EXTRA=()
-          until ./gradlew assembleDebug --stacktrace "${EXTRA[@]}" 2>&1 | tee gradle-build-debug.log; do
+          until ./gradlew assembleDebug --stacktrace "${FAST[@]}" "${EXTRA[@]}" 2>&1 | tee gradle-build-debug.log; do
             if [ "$ATTEMPT" -ge 3 ] || ! grep -q "was not found in any of the following sources" gradle-build-debug.log; then exit 1; fi
             cp gradle-build-debug.log "gradle-build-debug-attempt${ATTEMPT}.log"
             echo "::warning::Plugin Gradle tak ter-resolve (percobaan $ATTEMPT/3); probe HTTP, jeda $((ATTEMPT * ${RETRY_BASE_SECONDS:-30})) dtk, bersihkan modules-2, ulang dengan --refresh-dependencies --info."
@@ -350,9 +356,14 @@ jobs:
               echo "probe $(date -u +%H:%M:%S) $(curl -sS -I -L -o /dev/null --max-time 20 -w 'HTTP %{http_code} ip=%{remote_ip}' "$BASE/$PPATH" 2>&1) <- $BASE/$PPATH" | tee -a gradle-plugin-probe.log
             done
           }
+          # [Batch 1.0.100, waktu build] Flag KHUSUS CI bersih satu-invocation (tidak mengubah isi APK): `--no-configuration-cache` (cache konfigurasi tak pernah dipakai ulang di runner baru, hanya menambah
+          # waktu simpan; `GITHUB_RUN_NUMBER` juga mengubah inputnya tiap run), `kotlin.incremental=false` dan `ksp.incremental=false` (build bersih: pencatatan inkremental = overhead tanpa manfaat),
+          # `kotlin.compiler.execution.strategy=in-process` (kompilasi Kotlin di JVM daemon Gradle yang sudah hangat, tanpa memulai daemon Kotlin terpisah). Semua EFEK WAKTU = PERKIRAAN, NOT VERIFIED
+          # (butuh banding `SRT_waktu-rilis`). Rollback: kosongkan array FAST.
+          FAST=(--no-configuration-cache -Pkotlin.incremental=false -Pksp.incremental=false -Pkotlin.compiler.execution.strategy=in-process)
           ATTEMPT=1
           EXTRA=()
-          until { ./gradlew assembleRelease --stacktrace "${EXTRA[@]}" 2>&1 | tee -p gradle-build-release.log | "${FILTER[@]}"; GR_RC=${PIPESTATUS[0]}; [ "$GR_RC" -eq 0 ]; }; do
+          until { ./gradlew assembleRelease --stacktrace "${FAST[@]}" "${EXTRA[@]}" 2>&1 | tee -p gradle-build-release.log | "${FILTER[@]}"; GR_RC=${PIPESTATUS[0]}; [ "$GR_RC" -eq 0 ]; }; do
             if [ "$ATTEMPT" -ge 3 ] || ! grep -q "was not found in any of the following sources" gradle-build-release.log; then exit 1; fi
             cp gradle-build-release.log "gradle-build-release-attempt${ATTEMPT}.log"
             echo "::warning::Plugin Gradle tak ter-resolve (percobaan $ATTEMPT/3); probe HTTP, jeda $((ATTEMPT * ${RETRY_BASE_SECONDS:-30})) dtk, bersihkan modules-2, ulang dengan --refresh-dependencies --info."
@@ -377,36 +388,6 @@ jobs:
             **/build/reports/**
           retention-days: 14
           if-no-files-found: warn
-
-      # [Batch 1.0.86] Simpan cache Gradle setelah build (sebelum langkah rilis). Daemon dihentikan dulu; < 200 MB = tak lengkap -> tidak disimpan.
-      - name: Ukur cache Gradle + hentikan daemon (sebelum simpan)
-        id: cache_prep
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          ./gradlew --stop > /dev/null 2>&1 || true
-          mkdir -p "$RUNNER_TEMP/ci-timing"
-          MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
-          MB=${MB:-0}
-          echo "$MB" > "$RUNNER_TEMP/ci-timing/cache-mb-end.txt"
-          echo "Gradle caches sebelum simpan: $MB MB"
-          if [ "$MB" -ge 200 ]; then
-            echo "save=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "save=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Cache Gradle hanya $MB MB (< 200 MB): dianggap tak lengkap, TIDAK disimpan."
-          fi
-
-      - name: Save Gradle cache
-        id: gradle_cache_save
-        if: ${{ !cancelled() && steps.cache_prep.outputs.save == 'true' && steps.gradle_cache.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v5
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-v1-build-${{ github.sha }}
 
       # Nama APK = kontrak in-app updater (`PromptVault-v<versi>.apk`; updater memakai asset pertama berakhiran .apk).
       - name: Rename APK with dynamic version
@@ -515,6 +496,38 @@ jobs:
           gh release edit "v${{ steps.version.outputs.name }}" --latest --repo "${{ github.repository }}"
           echo "Latest release dipaksa ke v${{ steps.version.outputs.name }}"
 
+      # [Batch 1.0.86] Simpan cache Gradle setelah build. [Batch 1.0.100] DIPINDAH ke SETELAH Release terbit: ukur + hentikan daemon + simpan (~11+ dtk, cache ~3 GB) tadinya menahan unggah APK
+      # dan publish Release; kini APK sampai ke pengguna lebih dulu, cache disimpan sesudahnya (`!cancelled()` tetap: tersimpan juga bila langkah rilis gagal). Daemon dihentikan dulu; < 200 MB = tak lengkap -> tidak disimpan.
+      - name: Ukur cache Gradle + hentikan daemon (sebelum simpan)
+        id: cache_prep
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          ./gradlew --stop > /dev/null 2>&1 || true
+          mkdir -p "$RUNNER_TEMP/ci-timing"
+          MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
+          MB=${MB:-0}
+          echo "$MB" > "$RUNNER_TEMP/ci-timing/cache-mb-end.txt"
+          echo "Gradle caches sebelum simpan: $MB MB"
+          du -sm "$HOME/.gradle/caches"/* 2>/dev/null | sort -rn | head -6 | awk '{ n = split($2, p, "/"); printf "%s %sMB; ", p[n], $1 }' > "$RUNNER_TEMP/ci-timing/cache-dirs.txt"
+          if [ "$MB" -ge 200 ]; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "save=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Cache Gradle hanya $MB MB (< 200 MB): dianggap tak lengkap, TIDAK disimpan."
+          fi
+
+      - name: Save Gradle cache
+        id: gradle_cache_save
+        if: ${{ !cancelled() && steps.cache_prep.outputs.save == 'true' && steps.gradle_cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-v1-build-${{ github.sha }}
+
       # Ringkasan run (Boomly, adaptasi template SONIX): 100% aditif, `continue-on-error`, jalan SETELAH release — tidak bisa
       # menunda/menggagalkan rilis. Laporan analisis ada di workflow paralel "Android CI Artifact for Claude".
       # [Batch 1.0.91] Pengukuran waktu jalur rilis (R8 vs kompilasi vs sisanya). Informatif, tidak memengaruhi hasil job. Hapus bila tak diperlukan lagi.
@@ -528,6 +541,10 @@ jobs:
             echo "Runner: $(cat "$TDIR/runner.txt" 2>/dev/null || echo 'n/a (NOT VERIFIED)')"
             echo "Langkah Gradle rilis (dtk): $(awk -F'|' '{ printf "%s %ss (exit %s); ", $1, $2, $3 }' "$TDIR/build.txt" 2>/dev/null || echo 'n/a')"
             echo "Cache ~/.gradle/caches (MB): $(cat "$TDIR/cache-mb-restore.txt" 2>/dev/null || echo n/a) setelah restore -> $(cat "$TDIR/cache-mb-end.txt" 2>/dev/null || echo n/a) sebelum simpan"
+            echo "Isi cache (terbesar dulu): $(cat "$TDIR/cache-dirs.txt" 2>/dev/null || echo 'n/a')"
+            TOT=$(grep -c '^> Task ' gradle-build-release.log 2>/dev/null); FCC=$(grep -c -E '^> Task .* FROM-CACHE$' gradle-build-release.log 2>/dev/null); UTD=$(grep -c -E '^> Task .* UP-TO-DATE$' gradle-build-release.log 2>/dev/null)
+            echo "Task rilis: total ${TOT:-n/a}, FROM-CACHE ${FCC:-n/a}, UP-TO-DATE ${UTD:-n/a}"
+            echo "Flag percepatan Batch 1.0.100: --no-configuration-cache, kotlin.incremental=false, ksp.incremental=false, Kotlin in-process; JVM -XX:+UseParallelGC; ikon extended diganti 21 ikon lokal"
             echo "Selisih waktu header task = PERKIRAAN lama task (paralel bisa menggeser); hanya >= 2 dtk; START = sebelum task pertama (konfigurasi + resolve):"
             cat "$TDIR/tasks-release.txt" 2>/dev/null || echo "NOT VERIFIED (tidak tercatat: build rilis tak jalan atau perl tak tersedia)"
           } > "$TDIR/waktu-rilis.txt"

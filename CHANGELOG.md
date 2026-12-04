@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TEMA + WAKTU BUILD] Burgundy Frost (tema ke-8) dan pemangkasan jalur rilis -- Batch 1.0.100 (2026-12-04)
+
+Permintaan user: (1) tema Burgundy dipadukan skema warna cold, ornamen statis berkelas, kesan old money; (2) maksimalkan lagi waktu kompilasi sampai mentok. Catatan user: instal diam-diam (1.0.99) belum terverifikasi karena baru dipasang sekali. Bahan: `SRT_waktu-rilis_run337` = rilis 130 dtk (exit 0): R8 ~49, KSP ~25, konfigurasi 10.
+
+- Tema `BURGUNDY_FROST`: permukaan navy-slate dingin, primary claret (rose-burgundy), secondary es baja biru, tertiary emas antik (peringatan), slate platina. Latar statis `burgundyBackdrop()`: garis kapur, bingkai ganda + berlian sudut, medali guilloche (rosette 12 lingkaran), kilau es, kabut anggur, dua lapis arkade; kartu: mahkota sudut + garis plakat. Kode: `BurgundyTokens.kt` baru + 6 berkas kode + `strings.xml`; tes baru `BurgundyTokensTest`, `BurgundyPaletteContrastTest`.
+- Waktu build: (a) `material-icons-extended` diganti `material-icons-core` + 21 ikon lokal (`AppIcons*.kt`, SVG resmi Google, package sama: UI tidak berubah) agar R8 tak membaca ribuan kelas ikon; (b) `gradle.properties`: `-XX:+UseParallelGC` untuk daemon Gradle dan Kotlin; (c) `build.yml`: flag `--no-configuration-cache`, `kotlin.incremental=false`, `ksp.incremental=false`, Kotlin in-process; platform 37.0 tak dipasang; simpan cache Gradle dipindah SESUDAH Release terbit; laporan waktu memuat isi cache dan hitungan task.
+- Sengaja TIDAK dilakukan: `-dontoptimize` R8 (menurunkan performa runtime, kandidat penyebab scroll lambat), lepas obfuscation-off, ganti Room ke codegen Kotlin.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Efek waktu semua = PERKIRAAN; ikon dan tema belum dilihat di HP.
+
 ## [SHIZUKU] Instal diam-diam pembaruan app via Shizuku -- Batch 1.0.99 (2026-12-04)
 
 Permintaan user: pasang mekanisme silent install pada app via Shizuku. Dibaca sebagai pembaruan app sendiri (updater GitHub sudah ada).

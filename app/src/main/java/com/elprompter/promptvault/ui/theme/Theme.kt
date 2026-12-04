@@ -350,6 +350,47 @@ private val DesertColors: ColorScheme = darkColorScheme(
     scrim = Color.Black
 )
 
+/**
+ * [Batch 1.0.100] Skema Burgundy Frost. Pola PERSIS [DesertColors]: `background` TRANSPARAN dengan sengaja, latar nyata (langit navy,
+ * kabut anggur, medali guilloche, arkade) digambar sekali oleh `burgundyBackdrop` di root `MainActivity`; `inverseOnSurface` memakai
+ * [BurgundyBase]. Neutral/aksen/kontras: lihat `BurgundyTokens.kt`; error memakai palet bersama.
+ */
+private val BurgundyColors: ColorScheme = darkColorScheme(
+    primary = BurgundyClaret,
+    onPrimary = BurgundyOnClaret,
+    primaryContainer = BurgundyClaretContainer,
+    onPrimaryContainer = BurgundyOnClaretContainer,
+    secondary = BurgundyIce,
+    onSecondary = BurgundyOnIce,
+    secondaryContainer = BurgundyIceContainer,
+    onSecondaryContainer = BurgundyOnIceContainer,
+    tertiary = BurgundyGold,
+    onTertiary = BurgundyOnGold,
+    tertiaryContainer = BurgundyGoldContainer,
+    onTertiaryContainer = BurgundyOnGoldContainer,
+    background = Color.Transparent,
+    onBackground = BurgundyTextPrimary,
+    surface = BurgundySurfaceLow,
+    onSurface = BurgundyTextPrimary,
+    surfaceVariant = BurgundySurfaceHigh,
+    onSurfaceVariant = BurgundyTextSecondary,
+    surfaceContainer = BurgundySurfaceContainer,
+    surfaceContainerHigh = BurgundySurfaceHigh,
+    surfaceContainerHighest = BurgundySurfaceHighest,
+    surfaceContainerLow = BurgundySurfaceLow,
+    surfaceContainerLowest = BurgundySurfaceLowest,
+    inverseSurface = BurgundyTextPrimary,
+    inverseOnSurface = BurgundyBase,
+    inversePrimary = BurgundyClaret,
+    error = ErrorRed,
+    onError = OnErrorRed,
+    errorContainer = ErrorContainer,
+    onErrorContainer = OnErrorContainer,
+    outline = BurgundyOutline,
+    outlineVariant = BurgundyOutlineVariant,
+    scrim = Color.Black
+)
+
 private val VaultExtra = VaultExtraColors(slate = SettingsAccent, slateContainer = SettingsAccentContainer)
 private val CupertinoExtra = VaultExtraColors(slate = CupertinoIndigo, slateContainer = CupertinoIndigoContainer)
 private val NeumorphismExtra = VaultExtraColors(slate = NeoMagenta, slateContainer = NeoMagentaContainer)
@@ -357,6 +398,7 @@ private val GlassExtra = VaultExtraColors(slate = GlassGlacier, slateContainer =
 private val CosmicExtra = VaultExtraColors(slate = CosmicPulsar, slateContainer = CosmicPulsarContainer)
 private val ForestExtra = VaultExtraColors(slate = ForestAquamarine, slateContainer = ForestAquamarineContainer)
 private val DesertExtra = VaultExtraColors(slate = DesertTitanium, slateContainer = DesertTitaniumContainer)
+private val BurgundyExtra = VaultExtraColors(slate = BurgundyPlatinum, slateContainer = BurgundyPlatinumContainer)
 
 val LocalVaultExtraColors = staticCompositionLocalOf { VaultExtra }
 
@@ -486,6 +528,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.COSMIC_ORANGE -> CosmicOrangeColors
         ThemeStyleOption.MIDNIGHT_FOREST -> ForestColors
         ThemeStyleOption.DESERT_TITANIUM -> DesertColors
+        ThemeStyleOption.BURGUNDY_FROST -> BurgundyColors
         else -> PromptVaultColors
     }
     val typography = when (themeStyle) {
@@ -507,6 +550,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.COSMIC_ORANGE -> CosmicExtra
         ThemeStyleOption.MIDNIGHT_FOREST -> ForestExtra
         ThemeStyleOption.DESERT_TITANIUM -> DesertExtra
+        ThemeStyleOption.BURGUNDY_FROST -> BurgundyExtra
         else -> VaultExtra
     }
     CompositionLocalProvider(

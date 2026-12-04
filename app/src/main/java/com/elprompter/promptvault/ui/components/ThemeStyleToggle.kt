@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
  * (Batch 1.0.43) Opsi ke-6: Midnight Forest (`ForestTokens.kt`), aturan yang sama.
  *
  * (Batch 1.0.98) Opsi ke-7: Desert Titanium (`DesertTokens.kt`), aturan yang sama.
+ *
+ * (Batch 1.0.100) Opsi ke-8: Burgundy Frost (`BurgundyTokens.kt`), aturan yang sama.
  */
 @Composable
 fun ThemeStyleToggle(
@@ -91,6 +93,11 @@ fun ThemeStyleToggle(
             label = stringResource(R.string.theme_toggle_desert_titanium),
             checked = selected == ThemeStyleOption.DESERT_TITANIUM,
             onCheckedChange = { if (it) onSelect(ThemeStyleOption.DESERT_TITANIUM) }
+        )
+        ThemeStyleSwitchRow(
+            label = stringResource(R.string.theme_toggle_burgundy_frost),
+            checked = selected == ThemeStyleOption.BURGUNDY_FROST,
+            onCheckedChange = { if (it) onSelect(ThemeStyleOption.BURGUNDY_FROST) }
         )
     }
 }

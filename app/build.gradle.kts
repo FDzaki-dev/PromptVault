@@ -219,7 +219,11 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
+    // [Batch 1.0.100, waktu build rilis] `material-icons-extended` DIGANTI `material-icons-core` (eksplisit; ikon inti: Add, Close, Delete, Edit, Lock, Refresh, Settings, KeyboardArrow*, AutoMirrored.ArrowBack).
+    // Alasan: `minifyReleaseWithR8` = ~49 dtk dari 130 dtk jalur rilis (SRT_waktu-rilis_run337) dan R8 harus membaca seluruh isi AAR extended (ribuan kelas ikon) padahal app memakai 21 ikon extended.
+    // 21 ikon itu kini lokal (`src/main/java/androidx/compose/material/icons/{filled,automirrored/filled}/AppIcons*.kt`, data SVG resmi Google, package sama supaya import/pemakaian di UI TIDAK berubah).
+    // Efek ke waktu = PERKIRAAN, NOT VERIFIED (butuh run CI); tampilan ikon di HP NOT VERIFIED. Rollback: pulihkan baris `material-icons-extended` dan HAPUS kedua berkas AppIcons*.kt.
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.navigation:navigation-compose:2.10.2")
 
     // [Batch 1.0.19, toolchain tahap 2b cluster 5] datastore-preferences 1.1.1 -> 1.1.7 (20 Mei 2025; rilis 1.1.x terakhir, dependensi kompilasi tetap kotlin-stdlib 1.8.22).

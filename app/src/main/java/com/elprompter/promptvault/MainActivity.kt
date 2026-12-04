@@ -96,6 +96,7 @@ import com.elprompter.promptvault.ui.screens.SkippedFilesScreen
 import com.elprompter.promptvault.ui.theme.AppBackground
 import com.elprompter.promptvault.ui.theme.LocalThemeStyle
 import com.elprompter.promptvault.ui.theme.PromptVaultTheme
+import com.elprompter.promptvault.ui.theme.burgundyBackdrop
 import com.elprompter.promptvault.ui.theme.cosmicBackdrop
 import com.elprompter.promptvault.ui.theme.desertBackdrop
 import com.elprompter.promptvault.ui.theme.forestBackdrop
@@ -193,6 +194,9 @@ class MainActivity : ComponentActivity() {
                 } else if (themeStyle == ThemeStyleOption.DESERT_TITANIUM) {
                     // [Batch 1.0.98] Desert Titanium: aturan sama (layer offscreen statis, WAJIB saudara Surface).
                     Box(modifier = Modifier.fillMaxSize().desertBackdrop())
+                } else if (themeStyle == ThemeStyleOption.BURGUNDY_FROST) {
+                    // [Batch 1.0.100] Burgundy Frost: aturan sama (layer offscreen statis, WAJIB saudara Surface).
+                    Box(modifier = Modifier.fillMaxSize().burgundyBackdrop())
                 }
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     PromptVaultRoot(
@@ -648,6 +652,7 @@ private fun PopSheet(
                 ThemeStyleOption.COSMIC_ORANGE -> Box(modifier = Modifier.fillMaxSize().cosmicBackdrop())
                 ThemeStyleOption.MIDNIGHT_FOREST -> Box(modifier = Modifier.fillMaxSize().forestBackdrop())
                 ThemeStyleOption.DESERT_TITANIUM -> Box(modifier = Modifier.fillMaxSize().desertBackdrop())
+                ThemeStyleOption.BURGUNDY_FROST -> Box(modifier = Modifier.fillMaxSize().burgundyBackdrop())
                 else -> Unit
             }
         }

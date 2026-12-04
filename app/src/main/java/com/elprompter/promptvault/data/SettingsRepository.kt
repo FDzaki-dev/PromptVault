@@ -59,8 +59,11 @@ enum class ConflictStrategy {
  * (Batch 1.0.98) `DESERT_TITANIUM` ditambah -- gaya ke-7, permintaan eksplisit user (tema "Desert Titanium": palet
  * titanium + emas champagne + ambar + turkuas, ornamen statis khas). Ditambah di AKHIR dan kompatibel mundur: nilai lama
  * tetap terbaca, nama enum yang tersimpan tidak berubah.
+ *
+ * (Batch 1.0.100) `BURGUNDY_FROST` ditambah -- gaya ke-8, permintaan eksplisit user (tema Burgundy dipadukan skema warna dingin,
+ * ornamen statis berkelas, kesan old money). Ditambah di AKHIR dan kompatibel mundur, alasan sama dengan Desert Titanium.
  */
-enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE, MIDNIGHT_FOREST, DESERT_TITANIUM }
+enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE, MIDNIGHT_FOREST, DESERT_TITANIUM, BURGUNDY_FROST }
 
 /**
  * [Batch 1.0.75] Cuplikan SELURUH pengaturan pengguna yang ikut dicadangkan ke file JSON (ekspor manual

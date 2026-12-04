@@ -313,6 +313,17 @@ private val DesertDepth = DepthSpec(
     sheenAlpha = 0.09f, rimLightAlpha = 0.42f, rimDarkAlpha = 0.46f, lipDarkAlpha = 0.56f, lipLightAlpha = 0.20f
 )
 
+// Burgundy Frost (Batch 1.0.100): badan navy-slate dingin, sorot = rose pucat (tepi anggur bercahaya), bayangan hampir hitam kebiruan.
+// Luminans bodyHi <= permukaan terterang tema (BurgundySurfaceHighest): kontras teks yang sudah diaudit tidak turun (dicek di BurgundyPaletteContrastTest).
+private val BurgundyDepth = DepthSpec(
+    bodyHi = Color(0xFF252A36), bodyLo = Color(0xFF141720),
+    wellDark = Color(0xFF080A10), wellLight = Color(0xFF1B1F2A),
+    shadow = Color(0xFF020307), shadowAlpha = 0.86f,
+    highlight = Color(0xFFF0C2CE), highlightAlpha = 0.22f,
+    insetShadowAlpha = 0.88f, insetHighlightAlpha = 0.20f,
+    sheenAlpha = 0.06f, rimLightAlpha = 0.40f, rimDarkAlpha = 0.46f, lipDarkAlpha = 0.56f, lipLightAlpha = 0.20f
+)
+
 /** Spesifikasi kedalaman per gaya tema (tetap, TIDAK bergantung warna dinamis wallpaper -> kontras sorot/bayangan terjamin). */
 fun depthSpecFor(style: ThemeStyleOption): DepthSpec = when (style) {
     ThemeStyleOption.MATERIAL3 -> Material3Depth
@@ -322,6 +333,7 @@ fun depthSpecFor(style: ThemeStyleOption): DepthSpec = when (style) {
     ThemeStyleOption.COSMIC_ORANGE -> CosmicDepth
     ThemeStyleOption.MIDNIGHT_FOREST -> ForestDepth
     ThemeStyleOption.DESERT_TITANIUM -> DesertDepth
+    ThemeStyleOption.BURGUNDY_FROST -> BurgundyDepth
 }
 
 /** Spesifikasi kedalaman aktif (diisi `PromptVaultTheme`); gaya tema aktif ada di `LocalThemeStyle` (Theme.kt). */
@@ -363,12 +375,14 @@ internal fun Modifier.depthOrnament(style: ThemeStyleOption): Modifier = when (s
     ThemeStyleOption.COSMIC_ORANGE -> cosmicCardOrnament()
     ThemeStyleOption.MIDNIGHT_FOREST -> forestCardOrnament()
     ThemeStyleOption.DESERT_TITANIUM -> desertCardOrnament()
+    ThemeStyleOption.BURGUNDY_FROST -> burgundyCardOrnament()
     else -> this
 }
 
 /** [Batch 1.0.98] Gaya yang punya ornamen kartu (satu sumber kebenaran untuk `TactileSurface` dan [DepthCardFace]). */
 internal fun ThemeStyleOption.hasCardOrnament(): Boolean =
-    this == ThemeStyleOption.COSMIC_ORANGE || this == ThemeStyleOption.MIDNIGHT_FOREST || this == ThemeStyleOption.DESERT_TITANIUM
+    this == ThemeStyleOption.COSMIC_ORANGE || this == ThemeStyleOption.MIDNIGHT_FOREST || this == ThemeStyleOption.DESERT_TITANIUM ||
+        this == ThemeStyleOption.BURGUNDY_FROST
 
 private val NoPress: () -> Float = { 0f }
 
