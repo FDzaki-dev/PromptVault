@@ -52,6 +52,9 @@ import java.text.SimpleDateFormat
 /** Batch 1.0.101: batas tunggu Shizuku berstatus BINDING sebelum instal diam-diam menyerah ke installer sistem. */
 private const val SILENT_READY_WAIT_MS = 3_000L
 
+/** Batch 1.0.102: batas tunggu dialog izin Shizuku (user harus mengetuk Izinkan di aplikasi Shizuku). */
+private const val SHIZUKU_PERMISSION_WAIT_MS = 30_000L
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val ruleRepository = RuleRepository(application)
@@ -421,8 +424,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setScanConcurrency(value) }
     }
 
-    /** [Fitur baru 2026-08-17, integrasi Shizuku] Minta izin Shizuku -- no-op aman kalau Shizuku belum terpasang/jalan (lihat ShizukuManager.requestPermission). */
-    fun requestShizukuPermission() = ShizukuManager.requestPermission()
+    /** Batch 1.0.102: minta izin Shizuku, tunggu hasil dialog, lalu laporkan hasilnya ke UI (toast). Callback di thread utama. */
+    fun requestShizukuPermission(onResult: (ShizukuManager.Outcome) -> Unit) {
+        viewModelScope.launch { onResult(ShizukuManager.requestPermissionAndWait(SHIZUKU_PERMISSION_WAIT_MS)) }
+    }
+
+    /** Batch 1.0.102: tombol "Cek Ulang Status": segarkan, tunggu selesai menyambung, laporkan hasil nyata ke UI. */
+    fun recheckShizukuStatus(onResult: (ShizukuManager.Outcome) -> Unit) {
+        viewModelScope.launch { onResult(ShizukuManager.recheck(SILENT_READY_WAIT_MS)) }
+    }
 
     /** [Fitur baru 2026-08-17, integrasi Shizuku] Cek ulang status manual, mis. setelah user balik dari app Shizuku Manager. */
     fun refreshShizukuStatus() = ShizukuManager.refreshStatus()
@@ -934,8 +944,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         silentInstallRunning = true
         viewModelScope.launch {
             try {
-                val failure: String? = if (!ShizukuManager.awaitReady(SILENT_READY_WAIT_MS)) {
-                    "Shizuku belum siap (status ${ShizukuManager.status.value})"
+                val failure: String? = if (!ShizukuManager.awaitReady(SILENT_READY_WAIT_MS, SHIZUKU_PERMISSION_WAIT_MS)) {
+                    val status = ShizukuManager.status.value
+                    "Shizuku belum siap (status $status)" +
+                        if (status == ShizukuManager.Status.PERMISSION_DENIED) ": izin belum diberikan, buka halaman Shizuku" else ""
                 } else {
                     onSilentStarted()
                     val result = withContext(Dispatchers.IO) { ShizukuManager.installApkSilently(filePath) }

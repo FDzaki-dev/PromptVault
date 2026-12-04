@@ -200,6 +200,14 @@
     <string name="settings_update_available_fmt">Versi baru tersedia: v%1$s (saat ini v%2$s)</string>
     <string name="settings_update_download_install">Unduh &amp; Pasang</string>
     <string name="update_silent_installing">Memasang pembaruan lewat Shizuku. Aplikasi akan tertutup, buka lagi setelah selesai.</string>
+    <string name="shizuku_fb_ready">Shizuku siap. Instal diam-diam aktif.</string>
+    <string name="shizuku_fb_denied">Izin Shizuku belum diberikan. Ketuk Izinkan di dialog Shizuku, atau buka aplikasi Shizuku lalu izinkan Sortify.</string>
+    <string name="shizuku_fb_denied_forever">Izin ditolak permanen oleh Shizuku, dialog tidak akan muncul lagi. Buka aplikasi Shizuku, izinkan Sortify, lalu kembali ke sini.</string>
+    <string name="shizuku_fb_not_running">Shizuku belum berjalan atau belum terpasang. Jalankan Shizuku dulu, lalu cek ulang.</string>
+    <string name="shizuku_fb_binding">Masih menyambung ke Shizuku. Cek ulang beberapa detik lagi.</string>
+    <string name="shizuku_fb_error">Gagal menyambung ke layanan Shizuku. Coba cek ulang.</string>
+    <string name="shizuku_open_app_button">Buka Aplikasi Shizuku</string>
+    <string name="shizuku_open_app_missing">Aplikasi Shizuku tidak ditemukan.</string>
     <string name="update_silent_failed">Instal diam-diam gagal, memakai installer sistem. %1$s</string>
     <string name="settings_update_progress_percent_fmt">%1$d%% — %2$d KB</string>
     <string name="settings_update_progress_bytes_fmt">%1$d KB terunduh</string>

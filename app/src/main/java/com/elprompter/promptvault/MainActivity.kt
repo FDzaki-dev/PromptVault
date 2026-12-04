@@ -80,6 +80,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.elprompter.promptvault.data.promptVaultDataStore
 import com.elprompter.promptvault.data.ThemeStyleOption
+import com.elprompter.promptvault.shizuku.ShizukuManager
 import com.elprompter.promptvault.ui.MainViewModel
 import com.elprompter.promptvault.ui.Routes
 import com.elprompter.promptvault.ui.screens.ActivityLogScreen
@@ -588,8 +589,12 @@ private fun PromptVaultRoot(
                 shizukuDestPath = shizukuDestPath,
                 onUseShizukuChanged = { viewModel.setUseShizuku(it) },
                 onShizukuDestPathChanged = { viewModel.setShizukuDestPath(it) },
-                onRequestPermission = { viewModel.requestShizukuPermission() },
+                onRequestPermission = {
+                    viewModel.requestShizukuPermission { showShizukuOutcome(context, it) }
+                },
                 onRefreshStatus = { viewModel.refreshShizukuStatus() },
+                onRecheckStatus = { viewModel.recheckShizukuStatus { showShizukuOutcome(context, it) } },
+                onOpenShizukuApp = { openShizukuApp(context) },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -748,6 +753,29 @@ private fun hasManageStoragePermission(context: Context): Boolean {
             true
         }
         readGranted && writeGranted
+    }
+}
+
+/** Batch 1.0.102: umpan balik nyata untuk aksi manual di halaman Shizuku (sebelumnya tombol tanpa toast sama sekali). */
+private fun showShizukuOutcome(context: Context, outcome: ShizukuManager.Outcome) {
+    val message = when (outcome.status) {
+        ShizukuManager.Status.READY -> R.string.shizuku_fb_ready
+        ShizukuManager.Status.PERMISSION_DENIED ->
+            if (outcome.permanentlyDenied) R.string.shizuku_fb_denied_forever else R.string.shizuku_fb_denied
+        ShizukuManager.Status.NOT_RUNNING, ShizukuManager.Status.NOT_INSTALLED -> R.string.shizuku_fb_not_running
+        ShizukuManager.Status.BINDING -> R.string.shizuku_fb_binding
+        ShizukuManager.Status.ERROR -> R.string.shizuku_fb_error
+    }
+    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+}
+
+/** Batch 1.0.102: buka aplikasi Shizuku (izin bisa diberikan manual di sana); toast bila tidak terpasang/tidak terlihat. */
+private fun openShizukuApp(context: Context) {
+    val launch = context.packageManager.getLaunchIntentForPackage(ShizukuManager.MANAGER_PACKAGE)
+    if (launch == null) {
+        Toast.makeText(context, R.string.shizuku_open_app_missing, Toast.LENGTH_LONG).show()
+    } else {
+        context.startActivity(launch)
     }
 }
 

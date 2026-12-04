@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [SHIZUKU] Izin otomatis + umpan balik nyata di halaman Shizuku -- Batch 1.0.102 (2026-12-05)
+
+Laporan user + `diag_logcat_20261205_074227` (app 1.0.339, Android 16, Infinix X6855): "izin Shizuku tidak pernah didapat otomatis, dan sesudah diberikan tombol Cek Ulang Status tidak berguna, tanpa toast". Bukti log: `ShizukuProvider: binder received` tepat saat start, tetapi TIDAK ada permintaan izin sama sekali. Akar: status berhenti di `PERMISSION_DENIED` (tidak ada yang pernah memanggil `requestPermission`), padahal instal diam-diam (1.0.99/1.0.101) mensyaratkan `READY`; tombol-tombol halaman Shizuku tidak memberi umpan balik apa pun.
+
+- `ShizukuManager`: izin diminta OTOMATIS sekali per proses saat binder pertama diterima; `requestPermissionAndWait` (menunggu hasil dialog, mendeteksi tolak-permanen lewat `shouldShowRequestPermissionRationale`), `recheck` (menunggu selesai menyambung), `Outcome`; `awaitReady` kini juga meminta izin dan menunggu dialog (maks 30 dtk) sebelum menyerah ke installer sistem.
+- `ShizukuScreen`: status disegarkan otomatis saat kembali dari aplikasi Shizuku (`ON_RESUME`); tombol baru "Buka Aplikasi Shizuku"; "Minta Izin" dan "Cek Ulang Status" kini menampilkan toast hasil nyata (siap / izin belum diberikan / ditolak permanen / Shizuku belum jalan / masih menyambung / gagal).
+- `AndroidManifest.xml`: `moe.shizuku.manager.permission.API_V23` dideklarasikan eksplisit + `<queries>` paket Shizuku. `strings.xml` 8 string baru.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Tanpa tes baru (logika bergantung API Shizuku); tes tetap 289. Penyebab tombol Cek Ulang "tidak berguna" setelah izin diberikan: dugaan = status tidak berubah karena izin memang belum pernah masuk + tanpa umpan balik; NOT VERIFIED.
+
 ## [SHIZUKU] Instal diam-diam: transfer APK per potongan + galat terlihat -- Batch 1.0.101 (2026-12-05)
 
 Laporan user: instal diam-diam tidak aktif sama sekali padahal Shizuku aktif (dialog installer sistem tetap muncul). Bukti dari kode, bukan dari HP (log Pemulihan tidak dikirim): (a) jalur "Shizuku belum READY" jatuh ke dialog TANPA log/toast; (b) galat baca stdin di thread penulis ditelan (`catch IOException` kosong), jadi alasan asli hilang; (c) fd berkas `cacheDir` yang dikirim ke proses shell tidak pernah terbukti bisa dibaca; (d) `pm` memakai PATH env service.

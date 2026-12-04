@@ -24,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.shizuku.ShizukuManager
 import com.elprompter.promptvault.ui.components.SectionHeader
@@ -57,12 +59,16 @@ fun ShizukuScreen(
     onShizukuDestPathChanged: (String) -> Unit,
     onRequestPermission: () -> Unit,
     onRefreshStatus: () -> Unit,
+    onRecheckStatus: () -> Unit,
+    onOpenShizukuApp: () -> Unit,
     onBack: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
 
     // Segarkan status saat halaman dibuka supaya indikator izin tidak basi (aman: sama dengan tombol "Cek Ulang Status").
     LaunchedEffect(Unit) { onRefreshStatus() }
+    // Batch 1.0.102: izin biasanya diberikan di aplikasi Shizuku lalu user kembali ke sini -> segarkan otomatis saat kembali.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefreshStatus() }
 
     Scaffold(
         topBar = { VaultTopBar(title = stringResource(id = R.string.shizuku_title), onBack = onBack) }
@@ -116,8 +122,14 @@ fun ShizukuScreen(
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
                             ) { Text(stringResource(R.string.settings_shizuku_request_permission)) }
                         }
+                        if (shizukuStatus.permissionGranted != true) {
+                            OutlinedButton(
+                                onClick = onOpenShizukuApp,
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
+                            ) { Text(stringResource(R.string.shizuku_open_app_button)) }
+                        }
                         OutlinedButton(
-                            onClick = onRefreshStatus,
+                            onClick = onRecheckStatus,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurfaceVariant)
                         ) { Text(stringResource(R.string.settings_shizuku_recheck_status)) }
                     }

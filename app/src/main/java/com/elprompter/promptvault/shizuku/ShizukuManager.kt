@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,12 @@ object ShizukuManager {
             }
     }
 
+    /** Paket aplikasi Shizuku Manager (untuk dibuka user bila izin harus diberikan manual di sana). */
+    const val MANAGER_PACKAGE = "moe.shizuku.privileged.api"
+
+    /** Hasil aksi manual: [status] terkini; [permanentlyDenied] = Shizuku menolak permanen (dialog izin tidak akan muncul lagi). */
+    data class Outcome(val status: Status, val permanentlyDenied: Boolean = false)
+
     private const val REQUEST_CODE = 9100
 
     private val _status = MutableStateFlow(Status.NOT_INSTALLED)
@@ -58,6 +65,14 @@ object ShizukuManager {
         private set
 
     private var appContext: Context? = null
+
+    /** Batch 1.0.102: izin diminta otomatis SEKALI per proses saat binder pertama diterima (dialog muncul di Shizuku). */
+    @Volatile
+    private var autoRequested = false
+
+    /** Menunggu hasil dialog izin Shizuku; diselesaikan [permissionResultListener]. */
+    @Volatile
+    private var pendingPermission: CompletableDeferred<Boolean>? = null
     private var listenersRegistered = false
 
     private val userServiceArgs by lazy {
@@ -93,7 +108,10 @@ object ShizukuManager {
         }
     }
 
-    private val binderReceivedListener = Shizuku.OnBinderReceivedListener { refreshStatus() }
+    private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+        refreshStatus()
+        autoRequestPermissionOnce()
+    }
 
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
         service = null
@@ -103,7 +121,9 @@ object ShizukuManager {
     private val permissionResultListener =
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode == REQUEST_CODE) {
-                if (grantResult == PackageManager.PERMISSION_GRANTED) bindService() else _status.value = Status.PERMISSION_DENIED
+                val granted = grantResult == PackageManager.PERMISSION_GRANTED
+                if (granted) bindService() else _status.value = Status.PERMISSION_DENIED
+                pendingPermission?.complete(granted)
             }
         }
 
@@ -147,7 +167,14 @@ object ShizukuManager {
         if (service == null) bindService() else _status.value = Status.READY
     }
 
-    fun requestPermission() {
+    /** `true` bila Shizuku menolak PERMANEN ("jangan tanya lagi"): [requestPermission] tidak akan memunculkan dialog. */
+    private fun isPermanentlyDenied(): Boolean = try {
+        Shizuku.shouldShowRequestPermissionRationale()
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun requestPermission() {
         try {
             if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
                 Shizuku.requestPermission(REQUEST_CODE)
@@ -157,13 +184,56 @@ object ShizukuManager {
         }
     }
 
-    /**
-     * Batch 1.0.101: pastikan service siap sebelum instal diam-diam. Bila status bukan READY, segarkan (ping + izin + bind
-     * ulang bila perlu) dan tunggu paling lama [timeoutMs] hanya selama BINDING; NOT_RUNNING/izin ditolak/dll tidak ditunggu.
-     */
-    suspend fun awaitReady(timeoutMs: Long): Boolean {
-        if (_status.value != Status.READY) refreshStatus()
+    private fun autoRequestPermissionOnce() {
+        if (autoRequested || _status.value != Status.PERMISSION_DENIED) return
+        autoRequested = true
+        if (!isPermanentlyDenied()) requestPermission()
+    }
+
+    private suspend fun awaitBindingDone(timeoutMs: Long) {
         if (_status.value == Status.BINDING) withTimeoutOrNull(timeoutMs) { _status.first { it != Status.BINDING } }
+    }
+
+    private fun outcome(): Outcome {
+        val status = _status.value
+        return Outcome(status, status == Status.PERMISSION_DENIED && isPermanentlyDenied())
+    }
+
+    /**
+     * Batch 1.0.102: cek ulang status dan TUNGGU sampai selesai menyambung (maks [bindWaitMs]) supaya UI bisa memberi
+     * umpan balik nyata; hanya segarkan, tidak meminta izin.
+     */
+    suspend fun recheck(bindWaitMs: Long): Outcome {
+        refreshStatus()
+        awaitBindingDone(bindWaitMs)
+        return outcome()
+    }
+
+    /**
+     * Batch 1.0.102: minta izin Shizuku dan tunggu hasil dialog (maks [timeoutMs]); izin yang sudah diberikan hanya
+     * menyambung. Ditolak permanen = tidak ada dialog ([Outcome.permanentlyDenied]): user harus mengizinkan di aplikasi Shizuku.
+     */
+    suspend fun requestPermissionAndWait(timeoutMs: Long, bindWaitMs: Long = 3_000L): Outcome {
+        refreshStatus()
+        if (_status.value == Status.PERMISSION_DENIED && !isPermanentlyDenied()) {
+            val pending = CompletableDeferred<Boolean>()
+            pendingPermission = pending
+            requestPermission()
+            withTimeoutOrNull(timeoutMs) { pending.await() }
+            pendingPermission = null
+        }
+        awaitBindingDone(bindWaitMs)
+        return outcome()
+    }
+
+    /**
+     * Batch 1.0.102: pastikan service siap sebelum instal diam-diam. Status bukan READY: segarkan; izin belum ada ->
+     * minta izin dan tunggu dialog Shizuku (maks [permissionWaitMs]); lalu tunggu BINDING (maks [bindWaitMs]).
+     */
+    suspend fun awaitReady(bindWaitMs: Long, permissionWaitMs: Long): Boolean {
+        if (_status.value != Status.READY) refreshStatus()
+        if (_status.value == Status.PERMISSION_DENIED) requestPermissionAndWait(permissionWaitMs, bindWaitMs)
+        awaitBindingDone(bindWaitMs)
         return _status.value == Status.READY
     }
 
