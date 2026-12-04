@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [TEMA] Desert Titanium, tema ke-7 -- Batch 1.0.98 (2026-12-04)
+
+Permintaan user: tema desert titanium, komposisi warna lebih dari satu, kesan mewah, ornamen statis yang khas. Laporan user atas Batch 1.0.97: `SRT_laporan-untuk-claude_run101` + `SRT_waktu-rilis_run335` = HIJAU (tes 237, ArchUnit 8/0, SpotBugs 0, detekt 0, lint 0 error + 1 warning, rilis sukses).
+
+- Palet: grafit titanium + champagne (primary) + turkuas oasis (secondary, hemat) + ambar (tertiary) + perak titanium (slate); merah hanya error.
+- Latar statis `desertBackdrop()` (satu layer offscreen, sibling `Surface` di root dan `PopSheet`): medalion matahari bercincin dan bersinar, kilau empat titik, bintang, tiga lapis bukit pasir bergaris puncak champagne, kilau satin diagonal, serat sikat.
+- Kartu: kipas Art Deco (kanan-atas) dan riak pasir (kanan-bawah), sprite `ImageBitmap` prarender per densitas.
+- Kode: `DesertTokens.kt` baru; `SettingsRepository.kt` (nilai enum `DESERT_TITANIUM` di akhir, kompatibel), `Theme.kt`, `Depth.kt`, `InsetWellTokens.kt`, `TactileSurface.kt`, `MainActivity.kt`, `ThemeStyleToggle.kt`, `strings.xml`. Tes: `DesertTokensTest` (15) dan `DesertPaletteContrastTest` (5) baru, `DepthTokensTest` diubah (tes 237 -> 257).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Kompilasi Compose, lint, detekt, SpotBugs, ArchUnit, R8, dan tampilan di HP belum terbukti; pratinjau sandbox = mock skia, bukan render Compose.
+- Strong skipping: tetap mati lewat `featureFlag=-StrongSkipping` (Batch 1.0.97), tanpa perubahan; efeknya NOT VERIFIED.
+
 ## [TOOLCHAIN] Langkah 3 ulang: Kotlin 2.4.21, strong skipping tetap mati lewat opsi kompilator -- Batch 1.0.97 (2026-12-04)
 
 Laporan user: `SRT_laporan-untuk-claude_run100.zip` = Batch 1.0.96 HIJAU (commit 1d8ee44): semua exit Gradle 0, ArchUnit 8/0, SpotBugs 0, detekt 0, detekt typed 0, tes 237 LULUS, lint 0 error + 2 warning, peringatan kompilator 2 (diterima); `build.yml` rilis sukses (APK ditandatangani 98 dtk, Release terbit). Pertanyaan "lanjut ke tahap mana?" dijawab user "Pilihkan untukku".

@@ -55,8 +55,12 @@ enum class ConflictStrategy {
  *
  * (Batch 1.0.43) `MIDNIGHT_FOREST` ditambah -- gaya ke-6, permintaan eksplisit user (tema "Midnight Forest" dengan
  * ornamen khas, tanpa membebani GPU). Kompatibel mundur dengan alasan yang sama.
+ *
+ * (Batch 1.0.98) `DESERT_TITANIUM` ditambah -- gaya ke-7, permintaan eksplisit user (tema "Desert Titanium": palet
+ * titanium + emas champagne + ambar + turkuas, ornamen statis khas). Ditambah di AKHIR dan kompatibel mundur: nilai lama
+ * tetap terbaca, nama enum yang tersimpan tidak berubah.
  */
-enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE, MIDNIGHT_FOREST }
+enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE, MIDNIGHT_FOREST, DESERT_TITANIUM }
 
 /**
  * [Batch 1.0.75] Cuplikan SELURUH pengaturan pengguna yang ikut dicadangkan ke file JSON (ekspor manual

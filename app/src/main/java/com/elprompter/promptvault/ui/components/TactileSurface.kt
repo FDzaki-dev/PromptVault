@@ -26,9 +26,9 @@ import com.elprompter.promptvault.ui.theme.depthInset
 import com.elprompter.promptvault.ui.theme.depthOrnament
 import com.elprompter.promptvault.ui.theme.depthPressInput
 import com.elprompter.promptvault.ui.theme.depthRaised
+import com.elprompter.promptvault.ui.theme.hasCardOrnament
 import com.elprompter.promptvault.ui.theme.rememberDepthPress
 import com.elprompter.promptvault.ui.theme.tinted
-import com.elprompter.promptvault.data.ThemeStyleOption
 
 /**
  * Batch 1.0.70: primitif permukaan SATU-SATUNYA app, kini bermesin kedalaman `ui/theme/Depth.kt` (port penuh Depth.kt VideoResizer) di SEMUA
@@ -71,7 +71,7 @@ fun TactileSurface(
         elevation >= TactileTokens.TactileElevationCta -> DepthSize.MEDIUM
         else -> DepthSize.SMALL
     }
-    val ornament = card && !recessed && (style == ThemeStyleOption.COSMIC_ORANGE || style == ThemeStyleOption.MIDNIGHT_FOREST)
+    val ornament = card && !recessed && style.hasCardOrnament()
     // Ornamen DI BELAKANG isi; `propagateMinConstraints = true` WAJIB (min-constraint Surface harus sampai ke isi, bila tidak isi menciut ke kiri-atas).
     val face: @Composable () -> Unit = if (ornament) {
         {

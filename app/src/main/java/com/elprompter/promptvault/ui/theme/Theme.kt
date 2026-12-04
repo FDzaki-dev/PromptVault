@@ -309,12 +309,54 @@ private val ForestColors: ColorScheme = darkColorScheme(
     scrim = Color.Black
 )
 
+/**
+ * [Batch 1.0.98] Skema Desert Titanium. Pola PERSIS [ForestColors]: `background` TRANSPARAN dengan sengaja, latar nyata
+ * (langit titanium, medali matahari, bukit pasir) digambar sekali oleh `desertBackdrop` di root `MainActivity`;
+ * `inverseOnSurface` memakai [DesertBase]. Neutral/aksen/kontras: lihat `DesertTokens.kt`; error memakai palet bersama.
+ */
+private val DesertColors: ColorScheme = darkColorScheme(
+    primary = DesertChampagne,
+    onPrimary = DesertOnChampagne,
+    primaryContainer = DesertChampagneContainer,
+    onPrimaryContainer = DesertOnChampagneContainer,
+    secondary = DesertOasis,
+    onSecondary = DesertOnOasis,
+    secondaryContainer = DesertOasisContainer,
+    onSecondaryContainer = DesertOnOasisContainer,
+    tertiary = DesertAmber,
+    onTertiary = DesertOnAmber,
+    tertiaryContainer = DesertAmberContainer,
+    onTertiaryContainer = DesertOnAmberContainer,
+    background = Color.Transparent,
+    onBackground = DesertTextPrimary,
+    surface = DesertSurfaceLow,
+    onSurface = DesertTextPrimary,
+    surfaceVariant = DesertSurfaceHigh,
+    onSurfaceVariant = DesertTextSecondary,
+    surfaceContainer = DesertSurfaceContainer,
+    surfaceContainerHigh = DesertSurfaceHigh,
+    surfaceContainerHighest = DesertSurfaceHighest,
+    surfaceContainerLow = DesertSurfaceLow,
+    surfaceContainerLowest = DesertSurfaceLowest,
+    inverseSurface = DesertTextPrimary,
+    inverseOnSurface = DesertBase,
+    inversePrimary = DesertChampagne,
+    error = ErrorRed,
+    onError = OnErrorRed,
+    errorContainer = ErrorContainer,
+    onErrorContainer = OnErrorContainer,
+    outline = DesertOutline,
+    outlineVariant = DesertOutlineVariant,
+    scrim = Color.Black
+)
+
 private val VaultExtra = VaultExtraColors(slate = SettingsAccent, slateContainer = SettingsAccentContainer)
 private val CupertinoExtra = VaultExtraColors(slate = CupertinoIndigo, slateContainer = CupertinoIndigoContainer)
 private val NeumorphismExtra = VaultExtraColors(slate = NeoMagenta, slateContainer = NeoMagentaContainer)
 private val GlassExtra = VaultExtraColors(slate = GlassGlacier, slateContainer = GlassGlacierContainer)
 private val CosmicExtra = VaultExtraColors(slate = CosmicPulsar, slateContainer = CosmicPulsarContainer)
 private val ForestExtra = VaultExtraColors(slate = ForestAquamarine, slateContainer = ForestAquamarineContainer)
+private val DesertExtra = VaultExtraColors(slate = DesertTitanium, slateContainer = DesertTitaniumContainer)
 
 val LocalVaultExtraColors = staticCompositionLocalOf { VaultExtra }
 
@@ -443,6 +485,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.GLASSMORPHISM -> GlassColors
         ThemeStyleOption.COSMIC_ORANGE -> CosmicOrangeColors
         ThemeStyleOption.MIDNIGHT_FOREST -> ForestColors
+        ThemeStyleOption.DESERT_TITANIUM -> DesertColors
         else -> PromptVaultColors
     }
     val typography = when (themeStyle) {
@@ -463,6 +506,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.GLASSMORPHISM -> GlassExtra
         ThemeStyleOption.COSMIC_ORANGE -> CosmicExtra
         ThemeStyleOption.MIDNIGHT_FOREST -> ForestExtra
+        ThemeStyleOption.DESERT_TITANIUM -> DesertExtra
         else -> VaultExtra
     }
     CompositionLocalProvider(

@@ -80,6 +80,9 @@ object InsetWellTokens {
     /** [Batch 1.0.43] Midnight Forest: sama dengan Cosmic Orange (sumur sedang); ornamen hutan memberi kesan ruang, bukan kedalaman ekstra. */
     private val ForestWell = Profile(depthDp = 7f, shadowAlpha = 0.66f, rimAlpha = 0.16f, floorLiftAlpha = 0.04f)
 
+    /** [Batch 1.0.98] Desert Titanium: sumur sedang (di antara Cosmic dan Cupertino-card), rim sedikit lebih terang = tepi logam. */
+    private val DesertWell = Profile(depthDp = 6f, shadowAlpha = 0.64f, rimAlpha = 0.20f, floorLiftAlpha = 0.04f)
+
     /**
      * [Batch 1.0.35] Profil KHUSUS kartu (`VaultCard`, `well = true`). Penyebab kartu terlihat datar di 1.0.34:
      * bayangan hitam di atas fill gelap (0xFF181A20) hanya turun ~10-25 level dan tepi atas/kiri jadi LEBIH
@@ -98,6 +101,9 @@ object InsetWellTokens {
     /** [Batch 1.0.43] Kartu Midnight Forest. Alas 0.10 di fill 0xFF111A30: teks sekunder 0xFFC2CDE4 tetap >= 6,6:1 (lihat `ForestTokens.kt`). */
     private val CardForestWell = Profile(depthDp = 11f, shadowAlpha = 0.90f, rimAlpha = 0.30f, floorLiftAlpha = 0.10f)
 
+    /** [Batch 1.0.98] Kartu Desert Titanium. Alas 0.10 di permukaan terterang 0xFF292D37: teks sekunder 0xFFCFC8BC tetap 6,05:1 (lihat `DesertTokens.kt`). */
+    private val CardDesertWell = Profile(depthDp = 11f, shadowAlpha = 0.90f, rimAlpha = 0.34f, floorLiftAlpha = 0.10f)
+
     /** Pure. Neumorphism paling dalam; Cupertino paling halus (flat iOS). */
     fun profile(style: ThemeStyleOption): Profile = when (style) {
         ThemeStyleOption.NEUMORPHISM -> Neumorphism
@@ -106,6 +112,7 @@ object InsetWellTokens {
         ThemeStyleOption.CUPERTINO -> Cupertino
         ThemeStyleOption.COSMIC_ORANGE -> CosmicWell
         ThemeStyleOption.MIDNIGHT_FOREST -> ForestWell
+        ThemeStyleOption.DESERT_TITANIUM -> DesertWell
     }
 
     /** Pure. Profil sumur untuk kartu besar; urutan kekuatan antar gaya sama dgn [profile]. */
@@ -116,6 +123,7 @@ object InsetWellTokens {
         ThemeStyleOption.CUPERTINO -> CardCupertino
         ThemeStyleOption.COSMIC_ORANGE -> CardCosmicWell
         ThemeStyleOption.MIDNIGHT_FOREST -> CardForestWell
+        ThemeStyleOption.DESERT_TITANIUM -> CardDesertWell
     }
 
     /**

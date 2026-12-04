@@ -96,6 +96,7 @@ import com.elprompter.promptvault.ui.theme.AppBackground
 import com.elprompter.promptvault.ui.theme.LocalThemeStyle
 import com.elprompter.promptvault.ui.theme.PromptVaultTheme
 import com.elprompter.promptvault.ui.theme.cosmicBackdrop
+import com.elprompter.promptvault.ui.theme.desertBackdrop
 import com.elprompter.promptvault.ui.theme.forestBackdrop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -188,6 +189,9 @@ class MainActivity : ComponentActivity() {
                 } else if (themeStyle == ThemeStyleOption.MIDNIGHT_FOREST) {
                     // [Batch 1.0.43] Midnight Forest: aturan sama dengan Cosmic (layer offscreen statis, WAJIB saudara Surface).
                     Box(modifier = Modifier.fillMaxSize().forestBackdrop())
+                } else if (themeStyle == ThemeStyleOption.DESERT_TITANIUM) {
+                    // [Batch 1.0.98] Desert Titanium: aturan sama (layer offscreen statis, WAJIB saudara Surface).
+                    Box(modifier = Modifier.fillMaxSize().desertBackdrop())
                 }
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     PromptVaultRoot(
@@ -634,6 +638,7 @@ private fun PopSheet(
             when (themeStyle) {
                 ThemeStyleOption.COSMIC_ORANGE -> Box(modifier = Modifier.fillMaxSize().cosmicBackdrop())
                 ThemeStyleOption.MIDNIGHT_FOREST -> Box(modifier = Modifier.fillMaxSize().forestBackdrop())
+                ThemeStyleOption.DESERT_TITANIUM -> Box(modifier = Modifier.fillMaxSize().desertBackdrop())
                 else -> Unit
             }
         }

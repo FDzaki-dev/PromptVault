@@ -28,6 +28,7 @@ class DepthTokensTest {
         ThemeStyleOption.GLASSMORPHISM -> Palette(neutral.secondary, listOf(Color(0xFFA8D8EA), Color(0xFF8FE3D9), Color(0xFFC3B8EA), Color(0xFFE4978B)))
         ThemeStyleOption.COSMIC_ORANGE -> Palette(Color(0xFFC9BFC4), listOf(Color(0xFFFF8F40), Color(0xFFC1A8FF), Color(0xFFFFC95C), Color(0xFFE4978B)))
         ThemeStyleOption.MIDNIGHT_FOREST -> Palette(Color(0xFFB4C4BB), listOf(Color(0xFF7ED9A0), Color(0xFF9CCFE3), Color(0xFFE9C95B), Color(0xFFE4978B)))
+        ThemeStyleOption.DESERT_TITANIUM -> Palette(Color(0xFFCFC8BC), listOf(Color(0xFFE9D3A1), Color(0xFF6FCFC2), Color(0xFFF0A94F), Color(0xFFE4978B)))
         ThemeStyleOption.MATERIAL3 -> neutral
     }
 

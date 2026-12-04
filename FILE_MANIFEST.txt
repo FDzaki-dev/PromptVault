@@ -1,5 +1,5 @@
 # FILE_MANIFEST.txt -- Sortify (dulu PromptVault)
-# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.87, 2026-12-03
+# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.98, 2026-12-04
 
 .github/workflows/android-artifact.yml
 .github/workflows/build.yml
@@ -72,6 +72,7 @@ app/src/main/java/com/elprompter/promptvault/ui/theme/Color.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/CosmicTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/CupertinoTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/Depth.kt
+app/src/main/java/com/elprompter/promptvault/ui/theme/DesertTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/ForestTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/GlassTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/InsetWellTokens.kt
@@ -122,6 +123,8 @@ app/src/test/java/com/elprompter/promptvault/shizuku/DiagnosticCommandsTest.kt
 app/src/test/java/com/elprompter/promptvault/shizuku/ShizukuStatusPermissionTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/CosmicTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/DepthTokensTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/DesertPaletteContrastTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/DesertTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/ForestPaletteContrastTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/ForestTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/InsetWellTokensTest.kt

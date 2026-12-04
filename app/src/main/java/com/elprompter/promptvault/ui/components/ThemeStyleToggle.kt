@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
  * "menekan switch yang sedang ON tidak berbuat apa-apa" TIDAK berubah.
  *
  * (Batch 1.0.43) Opsi ke-6: Midnight Forest (`ForestTokens.kt`), aturan yang sama.
+ *
+ * (Batch 1.0.98) Opsi ke-7: Desert Titanium (`DesertTokens.kt`), aturan yang sama.
  */
 @Composable
 fun ThemeStyleToggle(
@@ -84,6 +86,11 @@ fun ThemeStyleToggle(
             label = stringResource(R.string.theme_toggle_midnight_forest),
             checked = selected == ThemeStyleOption.MIDNIGHT_FOREST,
             onCheckedChange = { if (it) onSelect(ThemeStyleOption.MIDNIGHT_FOREST) }
+        )
+        ThemeStyleSwitchRow(
+            label = stringResource(R.string.theme_toggle_desert_titanium),
+            checked = selected == ThemeStyleOption.DESERT_TITANIUM,
+            onCheckedChange = { if (it) onSelect(ThemeStyleOption.DESERT_TITANIUM) }
         )
     }
 }

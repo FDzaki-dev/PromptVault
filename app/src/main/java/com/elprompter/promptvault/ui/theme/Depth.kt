@@ -301,6 +301,18 @@ private val ForestDepth = DepthSpec(
     sheenAlpha = 0.10f, rimLightAlpha = 0.36f, rimDarkAlpha = 0.46f, lipDarkAlpha = 0.56f, lipLightAlpha = 0.18f
 )
 
+// Desert Titanium (Batch 1.0.98): badan titanium grafit dingin, sorot = champagne pucat (tepi emas logam), bayangan hampir hitam.
+// Luminans bodyHi (0,023) <= permukaan terterang tema (0,026): kontras teks yang sudah diaudit tidak turun. Titik badan
+// terterang (bodyHi + sorot*sheen): teks sekunder 6,85:1, champagne 7,74:1, turkuas 6,16:1, ambar 5,68:1, titanium 6,12:1, merah 4,93:1.
+private val DesertDepth = DepthSpec(
+    bodyHi = Color(0xFF262A33), bodyLo = Color(0xFF15171D),
+    wellDark = Color(0xFF090A0E), wellLight = Color(0xFF1D2028),
+    shadow = Color(0xFF020203), shadowAlpha = 0.86f,
+    highlight = Color(0xFFF3DDA8), highlightAlpha = 0.24f,
+    insetShadowAlpha = 0.88f, insetHighlightAlpha = 0.20f,
+    sheenAlpha = 0.09f, rimLightAlpha = 0.42f, rimDarkAlpha = 0.46f, lipDarkAlpha = 0.56f, lipLightAlpha = 0.20f
+)
+
 /** Spesifikasi kedalaman per gaya tema (tetap, TIDAK bergantung warna dinamis wallpaper -> kontras sorot/bayangan terjamin). */
 fun depthSpecFor(style: ThemeStyleOption): DepthSpec = when (style) {
     ThemeStyleOption.MATERIAL3 -> Material3Depth
@@ -309,6 +321,7 @@ fun depthSpecFor(style: ThemeStyleOption): DepthSpec = when (style) {
     ThemeStyleOption.GLASSMORPHISM -> GlassDepth
     ThemeStyleOption.COSMIC_ORANGE -> CosmicDepth
     ThemeStyleOption.MIDNIGHT_FOREST -> ForestDepth
+    ThemeStyleOption.DESERT_TITANIUM -> DesertDepth
 }
 
 /** Spesifikasi kedalaman aktif (diisi `PromptVaultTheme`); gaya tema aktif ada di `LocalThemeStyle` (Theme.kt). */
@@ -343,14 +356,19 @@ internal fun DepthSpec.tinted(color: Color, darkContent: Boolean): DepthSpec =
     }
 
 /**
- * Batch 1.0.70: ornamen kartu khas gaya (sprite statis yang sudah ada: nebula/rasi untuk Cosmic Orange, sulur/pinus untuk Midnight Forest).
- * Gaya lain: tanpa ornamen. Dipasang SEBAGAI saudara di belakang isi kartu (bukan digambar di dalam bake badan): sprite-nya sudah di-cache per densitas.
+ * Batch 1.0.70: ornamen kartu khas gaya (sprite statis yang sudah ada: nebula/rasi untuk Cosmic Orange, sulur/pinus untuk Midnight Forest,
+ * kipas Art Deco + riak pasir untuk Desert Titanium [Batch 1.0.98]). Gaya lain: tanpa ornamen. Dipasang SEBAGAI saudara di belakang isi kartu (bukan digambar di dalam bake badan): sprite-nya sudah di-cache per densitas.
  */
 internal fun Modifier.depthOrnament(style: ThemeStyleOption): Modifier = when (style) {
     ThemeStyleOption.COSMIC_ORANGE -> cosmicCardOrnament()
     ThemeStyleOption.MIDNIGHT_FOREST -> forestCardOrnament()
+    ThemeStyleOption.DESERT_TITANIUM -> desertCardOrnament()
     else -> this
 }
+
+/** [Batch 1.0.98] Gaya yang punya ornamen kartu (satu sumber kebenaran untuk `TactileSurface` dan [DepthCardFace]). */
+internal fun ThemeStyleOption.hasCardOrnament(): Boolean =
+    this == ThemeStyleOption.COSMIC_ORANGE || this == ThemeStyleOption.MIDNIGHT_FOREST || this == ThemeStyleOption.DESERT_TITANIUM
 
 private val NoPress: () -> Float = { 0f }
 
@@ -1003,12 +1021,12 @@ fun DepthCard(
 }
 
 /**
- * Batch 1.0.70: isi kartu + ornamen khas gaya di belakangnya (hanya Cosmic Orange / Midnight Forest). Tanpa ornamen, isi diteruskan APA ADANYA
+ * Batch 1.0.70: isi kartu + ornamen khas gaya di belakangnya (hanya gaya dengan [hasCardOrnament]). Tanpa ornamen, isi diteruskan APA ADANYA
  * (tanpa node tambahan). `propagateMinConstraints = true` WAJIB pada pembungkus: tanpa itu min-constraint kartu tak sampai ke isi (isi menciut ke kiri-atas).
  */
 @Composable
 private fun ColumnScope.DepthCardFace(style: ThemeStyleOption, ornament: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    if (ornament && (style == ThemeStyleOption.COSMIC_ORANGE || style == ThemeStyleOption.MIDNIGHT_FOREST)) {
+    if (ornament && style.hasCardOrnament()) {
         Box(propagateMinConstraints = true) {
             Box(modifier = Modifier.matchParentSize().depthOrnament(style))
             Column(content = content)
