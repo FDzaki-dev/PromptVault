@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -551,7 +552,15 @@ private fun PromptVaultRoot(
                 onCheckForUpdate = { viewModel.checkForUpdate() },
                 onDismissUpdateCheck = { viewModel.dismissUpdateCheck() },
                 onDownloadUpdate = { asset -> viewModel.downloadUpdate(asset) },
-                onInstallUpdate = { filePath -> installApk(context, filePath) },
+                onInstallUpdate = { filePath ->
+                    viewModel.installUpdate(
+                        filePath = filePath,
+                        onSilentStarted = {
+                            Toast.makeText(context, R.string.update_silent_installing, Toast.LENGTH_LONG).show()
+                        },
+                        onFallback = { installApk(context, filePath) }
+                    )
+                },
                 githubToken = githubToken,
                 onGithubTokenChanged = { viewModel.setGithubToken(it) },
                 onClearGithubToken = { viewModel.clearGithubToken() },
@@ -733,9 +742,11 @@ private fun hasManageStoragePermission(context: Context): Boolean {
 /**
  * [Fitur baru 2026-08-19, Release Downloader Spec] Picu instalasi APK yang
  * sudah selesai diunduh ke cacheDir/updates/ ([UpdateRepository.downloadApk])
- * lewat dialog installer sistem -- BUKAN instal diam-diam (app pihak ketiga
- * TIDAK PERNAH boleh self-install tanpa konfirmasi user, ini batasan OS,
- * bukan pilihan desain). Reuse FileProvider yang SUDAH dideklarasikan di
+ * lewat dialog installer sistem. Sejak Batch 1.0.99 ini jalur CADANGAN: bila
+ * Shizuku siap, `MainViewModel.installUpdate` memasang diam-diam lewat
+ * `pm install` dan baru memanggil fungsi ini bila gagal/tidak siap (tanpa
+ * Shizuku, app pihak ketiga tidak boleh self-install tanpa konfirmasi user,
+ * itu batasan OS). Reuse FileProvider yang SUDAH dideklarasikan di
  * manifest (authorities `${applicationId}.fileprovider`, sebelumnya
  * disiapkan tapi belum ada pemakai nyata) -- content:// URI wajib sejak
  * Android 7 (scoped file access), file:// URI langsung akan ditolak sistem.

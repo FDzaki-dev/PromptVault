@@ -5,10 +5,12 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import rikka.shizuku.Shizuku
+import java.io.File
 
 /**
  * [Fitur baru 2026-08-17 -- integrasi Shizuku] Titik tunggal siklus hidup
@@ -73,7 +75,8 @@ object ShizukuManager {
             // Batch 1.0.42: 3 -> 4 karena batas baris/karakter logcat di service naik (kontrak AIDL tetap).
             // Batch 1.0.74: 4 -> 5 karena collectPermissionDump ditambah di AIDL (tab Shizuku).
             // Batch 1.0.76: 5 -> 6 karena collectPermissionDump dihapus lagi dari AIDL; proses user-service lama tidak dipakai ulang.
-            .version(6)
+            // Batch 1.0.99: 6 -> 7 karena installApk ditambah di AIDL (instal diam-diam); proses lama tidak punya method itu.
+            .version(7)
     }
 
     private val serviceConnection = object : ServiceConnection {
@@ -149,6 +152,30 @@ object ShizukuManager {
             }
         } catch (e: Exception) {
             // Shizuku tidak terpasang/tidak jalan -- diam, status sudah NOT_RUNNING dari refreshStatus().
+        }
+    }
+
+    /**
+     * Batch 1.0.99: instal APK di [apkPath] diam-diam lewat service Shizuku. BLOKIR (menunggu `pm install`, bisa belasan
+     * detik): panggil dari `Dispatchers.IO`. fd baca APK dikirim lewat Binder karena proses service tidak bisa membuka
+     * cacheDir app. Pada instal sukses untuk paket app sendiri, sistem mematikan proses app sebelum balasan tiba, jadi
+     * fungsi ini mungkin tidak pernah kembali: itu hasil normal, bukan galat. Tidak melempar; semua kegagalan menjadi
+     * [SilentInstall.Result] dengan success = false (service belum siap, berkas tak valid, galat Binder).
+     */
+    fun installApkSilently(apkPath: String): SilentInstall.Result {
+        val svc = service ?: return SilentInstall.Result(false, SilentInstall.failure("service Shizuku belum siap"))
+        return try {
+            val file = File(apkPath)
+            val size = file.length()
+            if (!SilentInstall.isValidApkSize(size)) {
+                SilentInstall.Result(false, SilentInstall.failure("ukuran APK tidak valid: $size"))
+            } else {
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                    SilentInstall.parseReply(svc.installApk(pfd, size))
+                }
+            }
+        } catch (e: Exception) {
+            SilentInstall.Result(false, SilentInstall.failure(e.stackTraceToString()))
         }
     }
 

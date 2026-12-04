@@ -1,5 +1,5 @@
 # FILE_MANIFEST.txt -- Sortify (dulu PromptVault)
-# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.98, 2026-12-04
+# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.99, 2026-12-04
 
 .github/workflows/android-artifact.yml
 .github/workflows/build.yml
@@ -37,6 +37,7 @@ app/src/main/java/com/elprompter/promptvault/data/db/MoveHistoryEntity.kt
 app/src/main/java/com/elprompter/promptvault/shizuku/DiagnosticCommands.kt
 app/src/main/java/com/elprompter/promptvault/shizuku/FileOpsUserService.kt
 app/src/main/java/com/elprompter/promptvault/shizuku/ShizukuManager.kt
+app/src/main/java/com/elprompter/promptvault/shizuku/SilentInstall.kt
 app/src/main/java/com/elprompter/promptvault/ui/MainViewModel.kt
 app/src/main/java/com/elprompter/promptvault/ui/Navigation.kt
 app/src/main/java/com/elprompter/promptvault/ui/components/EmptyState.kt
@@ -121,6 +122,7 @@ app/src/test/java/com/elprompter/promptvault/data/RuleRepositoryPureLogicTest.kt
 app/src/test/java/com/elprompter/promptvault/data/SettingsRepositoryConstantsTest.kt
 app/src/test/java/com/elprompter/promptvault/shizuku/DiagnosticCommandsTest.kt
 app/src/test/java/com/elprompter/promptvault/shizuku/ShizukuStatusPermissionTest.kt
+app/src/test/java/com/elprompter/promptvault/shizuku/SilentInstallTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/CosmicTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/DepthTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/DesertPaletteContrastTest.kt

@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [SHIZUKU] Instal diam-diam pembaruan app via Shizuku -- Batch 1.0.99 (2026-12-04)
+
+Permintaan user: pasang mekanisme silent install pada app via Shizuku. Dibaca sebagai pembaruan app sendiri (updater GitHub sudah ada).
+
+- `IFileOpsService.aidl`: `installApk(in ParcelFileDescriptor apk, long size)` di akhir antarmuka; UserService `.version(6)` -> `.version(7)`.
+- `SilentInstall.kt` baru: perintah `pm install -r -S <ukuran>` di-hardcode, APK dialirkan lewat stdin, sukses hanya bila exit 0 dan baris `Success`, kegagalan = keluaran mentah `pm`; timeout 180 dtk menghentikan paksa proses.
+- `FileOpsUserService.kt`, `ShizukuManager.kt` (`installApkSilently`), `MainViewModel.kt` (`installUpdate`: Shizuku READY -> diam-diam, selain itu atau gagal -> dialog installer sistem; kegagalan dicatat di log Pemulihan), `MainActivity.kt`, `strings.xml`.
+- Tes: `SilentInstallTest` (11) baru; tes 257 -> 268. Dijalankan di sandbox pada JVM nyata dengan `/bin/sh` sebagai pengganti `pm` (shim JUnit).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED (`pm install` lewat UserService, kematian proses app setelah instal, nasib service non-daemon, penolakan OEM belum terbukti). Aplikasi tidak dibuka ulang otomatis setelah instal.
+
 ## [TEMA] Desert Titanium, tema ke-7 -- Batch 1.0.98 (2026-12-04)
 
 Permintaan user: tema desert titanium, komposisi warna lebih dari satu, kesan mewah, ornamen statis yang khas. Laporan user atas Batch 1.0.97: `SRT_laporan-untuk-claude_run101` + `SRT_waktu-rilis_run335` = HIJAU (tes 237, ArchUnit 8/0, SpotBugs 0, detekt 0, lint 0 error + 1 warning, rilis sukses).

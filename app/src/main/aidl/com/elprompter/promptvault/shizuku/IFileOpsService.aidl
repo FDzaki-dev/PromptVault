@@ -1,5 +1,7 @@
 package com.elprompter.promptvault.shizuku;
 
+import android.os.ParcelFileDescriptor;
+
 // Kontrak IPC ke proses UserService yang dijalankan Shizuku (UID shell/adb,
 // atau root -- tergantung backend Shizuku aktif di device user), TERPISAH
 // dari proses app ini dan TIDAK terikat sandbox Scoped Storage biasa.
@@ -33,6 +35,13 @@ interface IFileOpsService {
     // tidak valid). Batch 1.0.41: parameter packageName ditambah, collectPermissionDump
     // dihapus (user hanya mau satu tombol logcat).
     String collectLogcat(int pid, int maxLines, String packageName);
+
+    // Batch 1.0.99: instal APK diam-diam. `apk` = fd baca APK dari proses app (service berjalan sebagai shell/root dan
+    // TIDAK bisa membaca cacheDir app), `size` = jumlah byte yang dialirkan ke `pm install -r -S <size>`. Perintah
+    // di-hardcode di service (SilentInstall.installCommand), tidak ada perintah bebas dari app. Balasan: "OK" atau
+    // "FAIL: <keluaran mentah pm>"; lihat SilentInstall.parseReply. Method BARU ditaruh PALING AKHIR supaya nomor
+    // transaksi method lama tidak bergeser.
+    String installApk(in ParcelFileDescriptor apk, long size);
 
     // Batch 1.0.76: collectPermissionDump (dumpsys perizinan, Batch 1.0.74) dihapus atas permintaan user (hanya butuh
     // indikator izin Shizuku di layar). Method itu method TERAKHIR, jadi nomor transaksi method lain tidak bergeser.

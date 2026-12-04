@@ -911,6 +911,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** `true` selama satu instal diam-diam berjalan; mencegah ketukan ganda memulai dua `pm install`. */
+    private var silentInstallRunning = false
+
+    /**
+     * Batch 1.0.99: pasang APK pembaruan di [filePath]. Bila Shizuku [ShizukuManager.Status.READY]: instal diam-diam lewat
+     * `pm install` ([ShizukuManager.installApkSilently]), tanpa dialog sistem; [onSilentStarted] dipanggil lebih dulu
+     * (UI memberi tahu bahwa aplikasi akan tertutup). Instal sukses pada paket app sendiri mematikan proses app, jadi tidak
+     * ada langkah sesudahnya. Bila Shizuku belum siap atau instal gagal, [onFallback] membuka installer sistem (dialog
+     * konfirmasi seperti sebelumnya); kegagalan dicatat mentah di log Pemulihan. Callback jalan di thread utama.
+     */
+    fun installUpdate(filePath: String, onSilentStarted: () -> Unit, onFallback: () -> Unit) {
+        if (ShizukuManager.status.value != ShizukuManager.Status.READY) {
+            onFallback()
+            return
+        }
+        if (silentInstallRunning) return
+        silentInstallRunning = true
+        viewModelScope.launch {
+            try {
+                onSilentStarted()
+                val result = withContext(Dispatchers.IO) { ShizukuManager.installApkSilently(filePath) }
+                if (!result.success) {
+                    activityLogRepository.addRecovery(
+                        LogLevel.WARNING,
+                        "Instal diam-diam via Shizuku gagal, memakai installer sistem. ${result.detail}"
+                    )
+                    onFallback()
+                }
+            } finally {
+                silentInstallRunning = false
+            }
+        }
+    }
+
     fun resetDownloadState() {
         _downloadState.value = DownloadState.Idle
     }

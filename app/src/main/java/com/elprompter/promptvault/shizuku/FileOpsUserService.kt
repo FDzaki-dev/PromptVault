@@ -1,5 +1,6 @@
 package com.elprompter.promptvault.shizuku
 
+import android.os.ParcelFileDescriptor
 import java.io.File
 
 /**
@@ -114,6 +115,26 @@ class FileOpsUserService : IFileOpsService.Stub() {
                 )
         } catch (e: Exception) {
             DiagnosticCommands.header("logcat") + "# EXCEPTION\n" + e.stackTraceToString()
+        }
+    }
+
+    /**
+     * Batch 1.0.99: instal APK diam-diam. [apk] dialirkan ke `pm install -r -S <size>` ([SilentInstall.run]); perintah
+     * di-hardcode ([SilentInstall.installCommand]) dan APK tidak dibaca dari path, jadi folder privat app tidak perlu
+     * dapat diakses. Balasan [SilentInstall.RESULT_OK] atau [SilentInstall.failure] dengan keluaran mentah `pm`;
+     * kegagalan tak terduga dikembalikan sebagai stacktrace mentah (bukan melempar lewat Binder).
+     */
+    override fun installApk(apk: ParcelFileDescriptor?, size: Long): String {
+        if (apk == null) return SilentInstall.failure("fd APK null")
+        val command = SilentInstall.installCommand(size)
+        if (command == null) {
+            runCatching { apk.close() }
+            return SilentInstall.failure("ukuran APK tidak valid: $size")
+        }
+        return try {
+            SilentInstall.run(command, ParcelFileDescriptor.AutoCloseInputStream(apk))
+        } catch (e: Exception) {
+            SilentInstall.failure(e.stackTraceToString())
         }
     }
 
