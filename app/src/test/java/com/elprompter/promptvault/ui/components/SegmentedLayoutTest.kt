@@ -1,0 +1,69 @@
+package com.elprompter.promptvault.ui.components
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Batch 1.0.104: matematika tata letak `SegmentedControl` (lebar sel, posisi kiri sel, regangan lensa). Murni JVM tanpa Compose;
+ * perilaku seret/animasi lensa dan tampilan kedalaman hanya bisa diuji di HP.
+ */
+class SegmentedLayoutTest {
+
+    @Test
+    fun equalWidths_fillAvailableExactlyIncludingGaps() {
+        for (available in listOf(300, 301, 302, 357, 1080)) {
+            val widths = tabEqualWidths(available, gap = 4, count = 3)
+            assertEquals("available=$available", available, widths.sum() + 4 * 2)
+        }
+    }
+
+    @Test
+    fun equalWidths_remainderGoesToLeftmostCellsOnePixelEach() {
+        // 3 sel, celah 4: ruang = 301 - 8 = 293 -> 97 * 3 = 291, sisa 2 -> dua sel kiri 98.
+        assertArrayEquals(intArrayOf(98, 98, 97), tabEqualWidths(301, gap = 4, count = 3))
+    }
+
+    @Test
+    fun equalWidths_neverNegative_andEmptyForNoCells() {
+        assertTrue(tabEqualWidths(5, gap = 4, count = 3).all { it >= 0 })
+        assertEquals(0, tabEqualWidths(100, gap = 4, count = 0).size)
+    }
+
+    @Test
+    fun cellLefts_equalLayout_areContiguousWithGap() {
+        val widths = tabEqualWidths(301, gap = 4, count = 3)
+        val lefts = tabCellLefts(widths, gap = 4, layoutWidth = 301)
+        assertArrayEquals(intArrayOf(0, 102, 204), lefts)
+    }
+
+    @Test
+    fun cellLefts_slackIsSharedAcrossCountPlusOneSpaces() {
+        // total = 60 + 60 + 60 + 2 * 4 = 188; layout 200 -> sisa 12 -> 3 per celah tambahan (4 celah).
+        val lefts = tabCellLefts(intArrayOf(60, 60, 60), gap = 4, layoutWidth = 200)
+        assertArrayEquals(intArrayOf(3, 70, 137), lefts)
+        // Jarak antar-sel tetap = celah + bagian sisa.
+        assertEquals(7, lefts[1] - (lefts[0] + 60))
+    }
+
+    @Test
+    fun cellLefts_overflowPacksCellsWithGapOnly() {
+        val lefts = tabCellLefts(intArrayOf(120, 80, 150), gap = 4, layoutWidth = 120 + 80 + 150 + 8)
+        assertArrayEquals(intArrayOf(0, 124, 208), lefts)
+    }
+
+    @Test
+    fun cellLefts_emptyForNoCells() {
+        assertEquals(0, tabCellLefts(IntArray(0), gap = 4, layoutWidth = 100).size)
+    }
+
+    @Test
+    fun stretchFraction_isZeroAtRest_symmetric_andCapped() {
+        assertEquals(0f, tabStretchFraction(0f), 0f)
+        assertEquals(tabStretchFraction(900f), tabStretchFraction(-900f), 0f)
+        val max = tabStretchFraction(1_000_000f)
+        assertEquals(0.12f, max, 1e-6f)
+        assertTrue(tabStretchFraction(1200f) in 0.01f..max)
+    }
+}

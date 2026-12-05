@@ -1,12 +1,13 @@
 package com.elprompter.promptvault.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -17,132 +18,134 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.elprompter.promptvault.ui.theme.TactileTokens
+import androidx.compose.ui.util.lerp
+import com.elprompter.promptvault.ui.theme.DepthSize
+import com.elprompter.promptvault.ui.theme.LocalDepthSpec
+import com.elprompter.promptvault.ui.theme.depthInset
+import com.elprompter.promptvault.ui.theme.depthRaised
+import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
- * Segmented control (pil berisi, bukan garis bawah tab Material biasa) --
- * lebih jelas mana yang aktif, dan terasa lebih "sentuh" di layar sempit.
- * Semua warna theme-aware supaya kontrasnya tetap benar.
+ * Navbar/tab segmen dengan "lensa" yang bisa diseret (mekanisme dijiplak dari video referensi user, Batch 1.0.104), bergaya kedalaman.
  *
- * v8.0.0 -- Glassmorphism -> Material 3 murni: wadah track sekarang
- * [TactileSurface] `recessed = true` (Surface M3 baku, tonal+shadow
- * elevation, TANPA border kaca) supaya terbaca sebagai "slot" -- pilihan
- * aktif digambar sebagai pil [TactileSurface] TIMBUL kecil di atasnya
- * ([TactileTokens.TactileElevationControl]), pilihan tidak-aktif rata tanpa
- * elevasi. Warna `colors.primary`/`colors.surfaceVariant` TIDAK berubah.
+ * Mekanisme:
+ * - Sentuh di mana saja pada bar: bar membesar sedikit dan lensa menyusul jari. Seret: lensa mengikuti jari dan meregang menurut kecepatan.
+ *   Lepas: lensa menetap di tab terdekat (pegas) dan tab itu BARU dipilih saat itu ([onSelect]); tab terpilih sebelum sentuhan tetap
+ *   beraksen selama seretan. Ketukan biasa = sentuh-lepas di satu tab. Pilihan yang berubah dari luar (mis. geser halaman) menggerakkan lensa ke tab itu.
+ * - Warna aksen label HANYA tampak di dalam lensa (salinan label beraksen dipotong ke area lensa), sehingga huruf yang separuh
+ *   tertutup lensa separuh beraksen, sama seperti video.
+ * - Kedalaman: tab tak terpilih TIMBUL ([depthRaised]); lensa = sumur CEKUNG ([depthInset]) yang menutupi tab di bawahnya. Lensa
+ *   berukuran tetap (di-bake sekali) lalu digeser/diskalakan lewat layer grafis, jadi tidak ada bake ulang selama seretan.
  *
- * [Roadmap Fase 1.2, 2026-08-18] 2 fix TalkBack/touch-target, KEDUANYA
- * ADITIF (tidak menyentuh `onClick`/`interactionSource`/`pressScale` yang
- * sudah teruji, nol risiko regresi interaksi):
- * 1. Dulu TIDAK ADA semantics `selected`/`Role.Tab` sama sekali -- screen
- *    reader cuma baca label polos ("Log", "Undo Pemindahan") tanpa pernah
- *    bilang mana yang aktif atau bahwa ini grup pilihan tunggal. Ditambah
- *    `Modifier.semantics { role = Role.Tab; selected = ... }` per segmen +
- *    `Modifier.selectableGroup()` di Row induk.
- * 2. Padding vertikal tiap segmen 9dp -> 14dp (tinggi total ~38dp -> 48dp,
- *    titleSmall lineHeight 20dp + 14+14 = 48dp) -- di bawah standar target
- *    sentuh minimum Android (48dp) sebelumnya.
+ * Mode gulir: bila label terpanjang + [EQUAL_MIN_SIDE_PADDING] x 2 tidak muat di bagian sama-rata (diukur dengan teks nyata), tab memakai
+ * lebar alami di `horizontalScroll` dan tab terpilih digulirkan ke area terlihat (perilaku Batch 1.0.103). Di mode ini geseran jari
+ * TETAP menggulir bar (tidak menyeret lensa); ketukan tetap memindahkan lensa. Pada layar normal mode sama-rata dipakai.
  *
- * (2026-09-12, lanjutan "matangkan" rombak MATERIAL3 gemstone/diagonal-notch)
- * Track & pil aktif SEBELUMNYA `RoundedCornerShape(12.dp)`/`(10.dp)` literal
- * TETAP (0 ikut berubah opsi gaya apapun) -- salah satu dari "~11 titik
- * literal" yang sengaja ditunda, dicatat eksplisit di javadoc
- * `CupertinoShapes`/`GlassShapes` (`Shapes.kt`). Component ini PALING
- * kentara/prominent (segmented control tab "Beranda"/"Tampilan" di Home,
- * selalu terlihat di 4 gaya) -- diprioritaskan ditutup duluan saat diminta
- * lanjut. Diganti `MaterialTheme.shapes.medium` (track)/`.small` (pil aktif)
- * -- radius PERSIS sama utk MATERIAL3 di skala M3 baku lama (12dp/~8dp,
- * "parity footprint" thd tampilan sebelum rombak shape), TAPI sekarang
- * genuinely ikut identitas shape MASING-MASING dari ke-4 gaya (diagonal
- * notch/Cupertino membulat besar/CutCorner Neumorphism/RoundedCorner besar
- * Glass) -- bukan cuma warna+tipografi yang berubah per gaya, sekarang shape
- * track/pil paling menonjol di Home ikut juga. 0 breaking, `MaterialTheme`
- * sudah di-import & dipakai (`colors`) di file ini sebelumnya.
- *
- * [Batch 1.0.103] Navbar BISA DIGULIR ke samping bila label tidak muat. Ukuran dipastikan dari pengukuran teks nyata
- * (`rememberTextMeasurer`, gaya `titleSmall`, sama dengan label yang digambar): bila label TERPANJANG masih muat di bagian
- * sama-rata tiap segmen (dengan jarak minimal [EQUAL_MIN_SIDE_PADDING] di kiri-kanan), tata letak LAMA dipakai apa adanya
- * (segmen sama lebar, `weight(1f)`, tanpa gulir). Bila tidak muat (layar sempit, font besar, atau opsi bertambah): segmen
- * memakai lebar alami + [SCROLL_SIDE_PADDING] kiri-kanan di dalam `Row` yang `horizontalScroll`; bila ternyata total lebar alami
- * masih lebih kecil dari lebar track, sisa ruang dibagi rata (`SpaceEvenly`) sehingga track tetap terisi. Segmen terpilih otomatis
- * digulirkan ke area terlihat (`BringIntoViewRequester`), mis. saat tab berpindah karena geser halaman. Semantics TalkBack
- * (`Role.Tab`, `selected`, `selectableGroup`), feedback tekan, dan bentuk track/pil TIDAK berubah. Efek gulir BELUM terverifikasi di HP.
+ * Semantics TalkBack: `Role.Tab` + `selected` + aksi klik per tab, `selectableGroup` di grup. Tinggi tab 48dp (14 + 20 + 14, target sentuh minimum).
+ * Tinggi total bar tetap 54dp seperti sebelumnya. Perilaku di HP BELUM terverifikasi.
  */
 @Composable
 fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    // [Fix audit P2 #UI-18, 2026-08-15] Sebelumnya `selected = index ==
-    // selectedIndex` polos -- kalau caller kirim index di luar range
-    // options (mis. 0-based vs 1-based ketukar, atau options berubah tapi
-    // state index belum di-reset), TIDAK ADA segment yang keliatan
-    // terpilih, bukan crash tapi state visual jadi hilang tanpa jejak.
-    // Diklem ke range valid di sini (boundary component, bukan di tiap
-    // caller) supaya selalu ada 1 segment terpilih selama `options` tidak
-    // kosong -- hardening, belum ada laporan bug aktif dari ini.
+    // Indeks di luar rentang diklem supaya selalu ada satu tab terpilih selama `options` tidak kosong (hardening audit P2 UI-18).
     val effectiveIndex = if (options.isEmpty()) -1 else selectedIndex.coerceIn(0, options.lastIndex)
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.titleSmall
-    // [Batch 1.0.103] Lebar label terpanjang (px) dari pengukuran nyata; dihitung ulang hanya bila opsi/gaya/kerapatan berubah.
+    // Lebar label terpanjang (px) dari pengukuran nyata; dihitung ulang hanya bila opsi/gaya/kerapatan berubah.
     val longestLabelPx = remember(options, labelStyle, density, textMeasurer) {
         options.maxOfOrNull { label ->
             textMeasurer.measure(text = label, style = labelStyle, softWrap = false, maxLines = 1).size.width
         } ?: 0
     }
+    val scope = rememberCoroutineScope()
+    val state = remember(options.size) { LensState(options.size, scope) }
+    val selectedState = rememberUpdatedState(effectiveIndex)
+    val onSelectState = rememberUpdatedState(onSelect)
+    val readSelected: () -> Int = remember { { selectedState.value } }
+    val dispatchSelect: (Int) -> Unit = remember { { index: Int -> onSelectState.value(index) } }
+    // Lensa menuju tab terpilih bila tidak sedang disentuh: pertama kali tata letak siap (tanpa animasi), saat pilihan berubah dari luar,
+    // dan saat tata letak berubah (rotasi, ukuran font).
+    LaunchedEffect(state, effectiveIndex, state.layoutStamp) {
+        if (effectiveIndex >= 0 && state.layoutStamp > 0 && !state.pressed) state.settle(effectiveIndex)
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val trackPaddingPx = with(density) { TRACK_PADDING.toPx() }
         val trackInnerPx = constraints.maxWidth - with(density) { (TRACK_PADDING * 2).roundToPx() }
-        val equalSharePx = if (options.isEmpty()) 0 else trackInnerPx / options.size
+        val gapPx = with(density) { CELL_GAP.roundToPx() }
+        val equalSharePx = if (options.isEmpty()) 0 else (trackInnerPx - gapPx * (options.size - 1)) / options.size
         val minRoomPx = with(density) { (EQUAL_MIN_SIDE_PADDING * 2).roundToPx() }
         val fitsEqually = !constraints.hasBoundedWidth || longestLabelPx + minRoomPx <= equalSharePx
         TactileSurface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().graphicsLayer {
+                val p = state.press.value
+                scaleX = 1f + BAR_PRESS_SCALE_X * p
+                scaleY = 1f + BAR_PRESS_SCALE_Y * p
+            },
             shape = MaterialTheme.shapes.medium,
             color = colors.surfaceVariant,
             recessed = true
         ) {
             if (fitsEqually) {
-                Row(modifier = Modifier.padding(TRACK_PADDING).selectableGroup()) {
-                    options.forEachIndexed { index, label ->
-                        Segment(
-                            label = label,
-                            selected = index == effectiveIndex,
-                            scrollable = false,
-                            onClick = { onSelect(index) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            } else {
-                // `fillMaxWidth()` SEBELUM `horizontalScroll`: batas bawah lebar (min) = lebar track tetap diteruskan ke Row,
-                // jadi `SpaceEvenly` hanya membagi sisa ruang bila total lebar segmen < track; bila lebih lebar, Row menggulir.
-                Row(
+                TabLens(
+                    options = options,
+                    selectedIndex = effectiveIndex,
+                    scrollable = false,
+                    minContentWidthPx = trackInnerPx,
+                    state = state,
+                    onSelect = dispatchSelect,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                        .lensGestures(state, dragEnabled = true, insetPx = trackPaddingPx, selectedIndex = readSelected, onSelect = dispatchSelect)
                         .padding(TRACK_PADDING)
-                        .selectableGroup(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    options.forEachIndexed { index, label ->
-                        Segment(
-                            label = label,
-                            selected = index == effectiveIndex,
-                            scrollable = true,
-                            onClick = { onSelect(index) },
-                            modifier = Modifier
-                        )
-                    }
+                        .selectableGroup()
+                )
+            } else {
+                // `fillMaxWidth()` SEBELUM `horizontalScroll`: batas bawah lebar = lebar track diteruskan ke isi, jadi sisa ruang hanya dibagi
+                // bila total lebar tab lebih kecil dari track; bila lebih lebar, isi menggulir.
+                Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    TabLens(
+                        options = options,
+                        selectedIndex = effectiveIndex,
+                        scrollable = true,
+                        minContentWidthPx = trackInnerPx,
+                        state = state,
+                        onSelect = dispatchSelect,
+                        modifier = Modifier
+                            .lensGestures(state, dragEnabled = false, insetPx = trackPaddingPx, selectedIndex = readSelected, onSelect = dispatchSelect)
+                            .padding(TRACK_PADDING)
+                            .selectableGroup()
+                    )
                 }
             }
         }
@@ -150,80 +153,350 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
 }
 
 /**
- * Satu segmen. [scrollable] = false: dipasang di `Row` sama-rata (caller memberi `weight(1f)` lewat [modifier]); true: lebar alami
- * + [SCROLL_SIDE_PADDING] kiri-kanan, dan segmen terpilih digulirkan ke area terlihat.
+ * Tata letak satu kesatuan: urutan anak = [options].size sel (timbul + label biasa), 1 lensa (sumur cekung), lalu [options].size label beraksen.
+ * Urutan penempatan = urutan gambar, jadi lensa menutupi sel di bawahnya dan label beraksen (dipotong ke lensa) ada di atas lensa.
+ * Posisi tiap sel dihitung di sini dan diumumkan ke [state] (dibaca fase gambar), bukan diukur ulang dari luar.
  */
 @Composable
-private fun Segment(
-    label: String,
-    selected: Boolean,
+private fun TabLens(
+    options: List<String>,
+    selectedIndex: Int,
     scrollable: Boolean,
-    onClick: () -> Unit,
+    minContentWidthPx: Int,
+    state: LensState,
+    onSelect: (Int) -> Unit,
     modifier: Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    val interactionSource = remember { MutableInteractionSource() }
-    val bringIntoView = remember { BringIntoViewRequester() }
-    // Hanya di mode gulir; di mode sama-rata tidak ada yang perlu digulirkan (dan tidak boleh menggeser induk lain).
-    LaunchedEffect(selected, scrollable) {
-        if (scrollable && selected) bringIntoView.bringIntoView()
-    }
-    val horizontalPadding = if (scrollable) SCROLL_SIDE_PADDING else 0.dp
-    if (selected) {
-        TactileSurface(
-            modifier = modifier
-                .bringIntoViewRequester(bringIntoView)
-                .semantics { role = Role.Tab; this.selected = true },
-            shape = MaterialTheme.shapes.small,
-            color = colors.primary,
-            elevation = TactileTokens.TactileElevationControl,
-            onClick = onClick,
-            interactionSource = interactionSource
-        ) {
-            Text(
-                label,
-                color = colors.onPrimary,
-                style = MaterialTheme.typography.titleSmall,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = (if (scrollable) Modifier else Modifier.fillMaxWidth())
-                    .padding(horizontal = horizontalPadding, vertical = 14.dp)
-            )
+    val spec = LocalDepthSpec.current
+    val cellShape = MaterialTheme.shapes.small
+    val labelStyle = MaterialTheme.typography.titleSmall
+    val labelModifier = Modifier.padding(
+        horizontal = if (scrollable) SCROLL_SIDE_PADDING else 0.dp,
+        vertical = CELL_VERTICAL_PADDING
+    )
+    Layout(
+        modifier = modifier,
+        content = {
+            options.forEachIndexed { index, label ->
+                val isSelected = index == selectedIndex
+                val bringIntoView = remember { BringIntoViewRequester() }
+                // Hanya di mode gulir; di mode sama-rata tidak ada yang perlu digulirkan.
+                LaunchedEffect(isSelected, scrollable) {
+                    if (scrollable && isSelected) bringIntoView.bringIntoView()
+                }
+                Box(
+                    modifier = Modifier
+                        .bringIntoViewRequester(bringIntoView)
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Tab
+                            this.selected = isSelected
+                            onClick {
+                                onSelect(index)
+                                true
+                            }
+                        }
+                        .depthRaised(spec, cellShape, DepthSize.SMALL),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = colors.onSurface, style = labelStyle, maxLines = 1, modifier = labelModifier)
+                }
+            }
+            Box(modifier = Modifier.depthInset(spec, cellShape, DepthSize.WELL))
+            options.forEachIndexed { index, label ->
+                Box(
+                    modifier = Modifier.clearAndSetSemantics { }.accentClip(state, index),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = colors.primary, style = labelStyle, maxLines = 1, modifier = labelModifier)
+                }
+            }
         }
-    } else {
-        // [Fix audit P2 #UI-19, 2026-08-15] Sebelumnya segment TIDAK
-        // terpilih benar-benar NOL feedback tekan (indication=null,
-        // tanpa scale) -- beda dari segment terpilih yang otomatis
-        // dapat ripple bawaan `TactileSurface(onClick=...)`. Bukan sekadar
-        // "beda gaya" (ripple di list biasa vs scale di kontrol
-        // tactile itu memang pola desain sengaja, lihat dokumentasi
-        // `PressScale.kt`) -- ini gap NYATA: segment ini sama sekali
-        // tidak dapat KEDUANYA. `pressScale()` dipakai (bukan ripple)
-        // supaya konsisten dgn keluarga kontrol tactile lain (CTA
-        // Home, TactileSwitch), bukan menambah pola feedback ketiga.
-        Box(
-            modifier = modifier
-                .bringIntoViewRequester(bringIntoView)
-                .semantics { role = Role.Tab; this.selected = false }
-                .pressScale(interactionSource)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onClick
-                )
-                .padding(horizontal = horizontalPadding, vertical = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(label, color = colors.primary, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+    ) { measurables, constraints ->
+        val count = options.size
+        if (count == 0 || measurables.size < 2 * count + 1) {
+            return@Layout layout(0, 0) { }
+        }
+        val gap = CELL_GAP.roundToPx()
+        val equal = !scrollable && constraints.hasBoundedWidth
+        val cells = ArrayList<Placeable>(count)
+        if (equal) {
+            val widths = tabEqualWidths(constraints.maxWidth, gap, count)
+            for (i in 0 until count) cells.add(measurables[i].measure(Constraints.fixedWidth(widths[i])))
+        } else {
+            for (i in 0 until count) cells.add(measurables[i].measure(Constraints()))
+        }
+        val cellWidths = IntArray(count) { cells[it].width }
+        val layoutWidth = if (equal) constraints.maxWidth else maxOf(cellWidths.sum() + gap * (count - 1), minContentWidthPx)
+        val lefts = tabCellLefts(cellWidths, gap, layoutWidth)
+        val height = cells.maxOf { it.height }
+        val lens = measurables[count].measure(Constraints.fixed(cellWidths.max(), height))
+        val accents = ArrayList<Placeable>(count)
+        for (i in 0 until count) accents.add(measurables[count + 1 + i].measure(Constraints.fixed(cellWidths[i], height)))
+        state.commit(lefts, cellWidths)
+        layout(layoutWidth, height) {
+            for (i in 0 until count) cells[i].place(lefts[i], 0)
+            lens.placeWithLayer(0, 0) {
+                val baseWidth = lens.width.toFloat()
+                translationX = state.center.value - baseWidth / 2f
+                scaleX = if (baseWidth > 0f) state.lensWidth(density) / baseWidth else 1f
+                scaleY = state.lensScaleY()
+                alpha = if (state.ready) 1f else 0f
+            }
+            for (i in 0 until count) accents[i].place(lefts[i], 0)
         }
     }
 }
 
-/** Padding dalam track (sama dengan nilai literal lama `padding(3.dp)`). */
+/**
+ * Keadaan lensa (utas utama saja). [center] = pusat lensa di koordinat isi (px), [press] = progres sentuh 0..1 (membesarkan bar dan lensa).
+ * Posisi/lebar sel disimpan sebagai state supaya fase gambar/layer ikut ter-update saat tata letak berubah, tanpa rekomposisi per frame.
+ */
+@Stable
+private class LensState(val count: Int, private val scope: CoroutineScope) {
+    val center = Animatable(0f)
+    val press = Animatable(0f)
+
+    /** Lensa baru tampak setelah posisi tab pertama kali diketahui. */
+    var ready by mutableStateOf(false)
+
+    /** Naik tiap kali posisi/lebar sel berubah (kunci efek penyelaras lensa). */
+    var layoutStamp by mutableIntStateOf(0)
+        private set
+
+    /** Tab yang tetap beraksen selama seretan (tab terpilih saat sentuhan dimulai); [NO_INDEX] bila tidak ada. */
+    var keepIndex by mutableIntStateOf(NO_INDEX)
+
+    /** True selama jari menyentuh bar; efek penyelaras tidak boleh menggerakkan lensa saat ini. */
+    var pressed = false
+        private set
+
+    private val lefts: List<MutableFloatState> = List(count) { mutableFloatStateOf(0f) }
+    private val widths: List<MutableFloatState> = List(count) { mutableFloatStateOf(0f) }
+    private val seenLefts = IntArray(count) { -1 }
+    private val seenWidths = IntArray(count) { -1 }
+    private var stamp = 0
+
+    fun leftOf(index: Int): Float = lefts[index].floatValue
+
+    fun centerOf(index: Int): Float = lefts[index].floatValue + widths[index].floatValue / 2f
+
+    /** Menyimpan hasil ukur; menulis state hanya bila ada yang berubah (hindari pengukuran ulang berulang). */
+    fun commit(newLefts: IntArray, newWidths: IntArray) {
+        var changed = false
+        for (i in 0 until count) {
+            if (seenLefts[i] != newLefts[i] || seenWidths[i] != newWidths[i]) {
+                seenLefts[i] = newLefts[i]
+                seenWidths[i] = newWidths[i]
+                lefts[i].floatValue = newLefts[i].toFloat()
+                widths[i].floatValue = newWidths[i].toFloat()
+                changed = true
+            }
+        }
+        if (changed) {
+            stamp += 1
+            layoutStamp = stamp
+        }
+    }
+
+    /** Lebar sel di bawah pusat [cx]: diinterpolasi antar-pusat supaya lensa melebar/menyempit mulus di antara tab berlebar beda. */
+    fun widthAt(cx: Float): Float {
+        if (count == 0) return 0f
+        if (cx <= centerOf(0)) return widths[0].floatValue
+        for (i in 0 until count - 1) {
+            val c0 = centerOf(i)
+            val c1 = centerOf(i + 1)
+            if (cx <= c1) {
+                val t = if (c1 > c0) (cx - c0) / (c1 - c0) else 0f
+                return lerp(widths[i].floatValue, widths[i + 1].floatValue, t)
+            }
+        }
+        return widths[count - 1].floatValue
+    }
+
+    /** Skala tegak lensa: membesar sedikit saat disentuh. */
+    fun lensScaleY(): Float = 1f + LENS_PRESS_SCALE * press.value
+
+    /** Lebar lensa tergambar (px): lebar sel di pusatnya x skala sentuh x regangan menurut kecepatan. */
+    fun lensWidth(density: Float): Float {
+        val speedDp = abs(center.velocity) / density
+        return widthAt(center.value) * lensScaleY() * (1f + tabStretchFraction(speedDp))
+    }
+
+    fun nearestIndex(x: Float): Int {
+        var best = 0
+        var bestDistance = Float.MAX_VALUE
+        for (i in 0 until count) {
+            val distance = abs(centerOf(i) - x)
+            if (distance < bestDistance) {
+                bestDistance = distance
+                best = i
+            }
+        }
+        return best
+    }
+
+    /** Lensa ke tab [index]; pertama kali tanpa animasi. */
+    suspend fun settle(index: Int) {
+        if (index !in 0 until count) return
+        val target = centerOf(index)
+        if (ready) {
+            center.animateTo(target, SETTLE_SPEC)
+        } else {
+            center.snapTo(target)
+            ready = true
+        }
+    }
+
+    /** Lensa menyusul jari ([x] di koordinat isi); dibatasi ke pusat tab pertama/terakhir. */
+    fun follow(x: Float) {
+        if (!ready || count == 0) return
+        val target = x.coerceIn(centerOf(0), centerOf(count - 1))
+        scope.launch { center.animateTo(target, FOLLOW_SPEC) }
+    }
+
+    fun beginPress(selected: Int, keepSelectedAccent: Boolean) {
+        pressed = true
+        keepIndex = if (keepSelectedAccent) selected else NO_INDEX
+        scope.launch { press.animateTo(1f, PRESS_SPEC) }
+    }
+
+    fun endPress(index: Int) {
+        pressed = false
+        keepIndex = NO_INDEX
+        scope.launch { press.animateTo(0f, RELEASE_SPEC) }
+        scope.launch { settle(index) }
+    }
+}
+
+/**
+ * Salinan label beraksen: hanya digambar di dalam area lensa (dipotong), ditambah utuh bila ini tab yang dipertahankan selama seretan.
+ * Koordinat potong = area lensa dikurangi posisi kiri sel ini.
+ */
+private fun Modifier.accentClip(state: LensState, index: Int): Modifier = this.drawWithContent {
+    if (index == state.keepIndex) {
+        drawContent()
+    } else if (state.ready) {
+        val half = state.lensWidth(density) / 2f
+        val mid = state.center.value - state.leftOf(index)
+        val clipLeft = mid - half
+        val clipRight = mid + half
+        if (clipRight > 0f && clipLeft < size.width) {
+            clipRect(left = clipLeft, top = 0f, right = clipRight, bottom = size.height) {
+                this@drawWithContent.drawContent()
+            }
+        }
+    }
+}
+
+/**
+ * Gestur bar. Dibaca di pass Main tanpa mengonsumsi apa pun. [dragEnabled] = true: lensa menyusul jari dan tab terdekat dipilih saat
+ * jari dilepas. false (mode gulir): hanya ketukan; geseran melewati touchSlop atau yang sudah dikonsumsi penggulir membatalkan sentuhan.
+ * [insetPx] = padding track (koordinat sentuh dihitung dari tepi luar, koordinat sel dari tepi dalam).
+ */
+private fun Modifier.lensGestures(
+    state: LensState,
+    dragEnabled: Boolean,
+    insetPx: Float,
+    selectedIndex: () -> Int,
+    onSelect: (Int) -> Unit
+): Modifier = this.pointerInput(state, dragEnabled, insetPx) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val slop = viewConfiguration.touchSlop
+        state.beginPress(selectedIndex(), keepSelectedAccent = dragEnabled)
+        var lastX = down.position.x - insetPx
+        if (dragEnabled) state.follow(lastX)
+        var released = false
+        try {
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) {
+                    lastX = change.position.x - insetPx
+                    released = true
+                    break
+                }
+                if (dragEnabled) {
+                    val x = change.position.x - insetPx
+                    if (x != lastX) {
+                        lastX = x
+                        state.follow(x)
+                    }
+                } else if (change.isConsumed || (change.position - down.position).getDistance() > slop) {
+                    break
+                }
+            }
+        } finally {
+            val target = if (released) state.nearestIndex(lastX) else selectedIndex()
+            state.endPress(target)
+            if (released && target != selectedIndex()) onSelect(target)
+        }
+    }
+}
+
+/**
+ * Lebar tiap sel pada mode sama-rata: ruang [available] dikurangi celah antar-sel dibagi [count]; sisa piksel dibagikan satu-satu ke sel
+ * paling kiri sehingga jumlah lebar + celah persis [available]. Tidak pernah negatif.
+ */
+internal fun tabEqualWidths(available: Int, gap: Int, count: Int): IntArray {
+    if (count <= 0) return IntArray(0)
+    val room = (available - gap * (count - 1)).coerceAtLeast(0)
+    val base = room / count
+    val extra = room - base * count
+    return IntArray(count) { index -> base + if (index < extra) 1 else 0 }
+}
+
+/**
+ * Posisi kiri tiap sel. Bila total lebar + celah lebih kecil dari [layoutWidth], sisa ruang dibagi rata ke count + 1 celah tambahan
+ * (kiri, antar-sel, kanan; seperti `SpaceEvenly`); bila tidak, sel dirapatkan dengan celah [gap].
+ */
+internal fun tabCellLefts(cellWidths: IntArray, gap: Int, layoutWidth: Int): IntArray {
+    val count = cellWidths.size
+    if (count == 0) return IntArray(0)
+    val total = cellWidths.sum() + gap * (count - 1)
+    val space = (layoutWidth - total).coerceAtLeast(0) / (count + 1)
+    var x = space
+    return IntArray(count) { index ->
+        val left = x
+        x += cellWidths[index] + gap + space
+        left
+    }
+}
+
+/** Regangan lensa 0..[LENS_STRETCH_MAX] menurut kecepatan ([speedDpPerSecond] dp per detik); mencapai maksimum di [STRETCH_FULL_DP_PER_S]. */
+internal fun tabStretchFraction(speedDpPerSecond: Float): Float =
+    (abs(speedDpPerSecond) / STRETCH_FULL_DP_PER_S).coerceIn(0f, 1f) * LENS_STRETCH_MAX
+
+/** Padding dalam track (sama dengan nilai lama). */
 private val TRACK_PADDING = 3.dp
+
+/** Celah antar-tab: ruang bagi bayangan timbul tiap tab. */
+private val CELL_GAP = 4.dp
+
+/** Jarak vertikal label di dalam sel (tinggi sel 48dp dengan lineHeight 20dp). */
+private val CELL_VERTICAL_PADDING = 14.dp
 
 /** Jarak minimal kiri-kanan label di mode sama-rata; di bawah ini beralih ke mode gulir. */
 private val EQUAL_MIN_SIDE_PADDING = 8.dp
 
 /** Jarak kiri-kanan label di mode gulir. */
 private val SCROLL_SIDE_PADDING = 16.dp
+
+/** Pembesaran bar saat disentuh (terukur dari video referensi: lebar sekitar 5,0 persen, tinggi sekitar 3,3 persen). */
+private const val BAR_PRESS_SCALE_X = 0.05f
+private const val BAR_PRESS_SCALE_Y = 0.033f
+
+/** Pembesaran lensa saat disentuh (perkiraan dari video, belum dicocokkan di HP). */
+private const val LENS_PRESS_SCALE = 0.06f
+
+/** Regangan lebar maksimum lensa pada kecepatan seret tinggi, dan kecepatan (dp per detik) yang dianggap penuh. */
+private const val LENS_STRETCH_MAX = 0.12f
+private const val STRETCH_FULL_DP_PER_S = 2400f
+
+private const val NO_INDEX = -1
+
+private val PRESS_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.62f, stiffness = 420f)
+private val RELEASE_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.72f, stiffness = 380f)
+private val FOLLOW_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.9f, stiffness = 900f)
+private val SETTLE_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.66f, stiffness = 340f)

@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Navbar lensa seret bergaya depth (Beranda + tab Riwayat) + perbaikan lint -- Batch 1.0.104 (2026-12-05)
+
+Permintaan user: navbar menjiplak mekanisme video referensi (lensa yang bisa diseret), bedanya bergaya depth: tab dituju = sumur cekung, tab tak terpilih timbul; berlaku juga di tab Riwayat. Navbar 1.0.103 dinyatakan sudah semestinya. CI run 107 (1.0.103): kompilasi + 289 tes hijau; 1 error lint dan 2 temuan SpotBugs (lihat di bawah).
+
+- `SegmentedControl` ditulis ulang (signature tetap, jadi Beranda dan Riwayat otomatis ikut): sel timbul + lensa sumur cekung berukuran tetap (digeser/diskalakan lewat layer grafis, tanpa bake ulang) + label beraksen yang hanya tampak di dalam lensa. Sentuh = bar membesar, lensa menyusul jari dan meregang menurut kecepatan; lepas = menetap di tab terdekat (pegas) dan baru memilih. Tab terpilih awal tetap beraksen selama seretan. Mode gulir (label tak muat): geseran tetap menggulir bar, ketukan memindahkan lensa.
+- `MainActivity`: `context.getString` -> `LocalResources.current.getString` di callback gagal instal diam-diam (error lint `LocalContextGetResourceValueCall`, run 107).
+- SpotBugs `NP_NULL` `SegmentedControl.kt:206` (`.pressScale`) hilang bersama kode lama; kebenarannya baru terlihat di laporan berikutnya.
+- Tes baru `SegmentedLayoutTest` (8 tes): lebar sel, posisi kiri, regangan lensa. Tes 289 -> 297 menurut hitungan `@Test`.
+- Tidak dilakukan: geser antar tab di Riwayat (sapuan baris Undo bisa bentrok).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `SegmentedControl.kt` ke Batch 1.0.103 dan hapus `SegmentedLayoutTest.kt`.
+
 ## [UI] Tab Shizuku di navbar Beranda, geser antar tab, navbar bisa digulir -- Batch 1.0.103 (2026-12-05)
 
 Permintaan user (instal diam-diam sudah berhasil di HP): (1) pindahkan tab Shizuku ke navbar Beranda, (2) tambah mekanisme slide antar tab (bukan hanya ketuk), (3) navbar bisa bergulir ke samping bila tidak muat.

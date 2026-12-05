@@ -258,6 +258,8 @@ private fun PromptVaultRoot(
     onRequestNotificationPermission: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    // [Batch 1.0.104] `getString` lewat `LocalResources` (peka konfigurasi), bukan `context.getString`: lint LocalContextGetResourceValueCall (run 107).
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
 
@@ -584,7 +586,7 @@ private fun PromptVaultRoot(
                         onSilentFailed = { detail ->
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.update_silent_failed, detail.take(SILENT_FAIL_TOAST_CHARS)),
+                                resources.getString(R.string.update_silent_failed, detail.take(SILENT_FAIL_TOAST_CHARS)),
                                 Toast.LENGTH_LONG
                             ).show()
                         },
