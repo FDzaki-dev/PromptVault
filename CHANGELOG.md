@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Bar navbar timbul diperkuat -- Batch 1.0.107 (2026-12-05)
+
+Permintaan user: setelah sumur diperdalam (1.0.106), sekarang bagian TIMBUL-nya yang diperkuat.
+
+- `SegmentedControl`: bar memakai `Surface` transparan + `depthRaised(LARGE)` (bayangan 8dp / blur 18dp, sebelumnya SMALL) dengan `DepthSpec.deepRaised()`: bayangan, sorot, kilau, dan tepi bevel lebih tegas, gradien badan lebih lebar; badan tetap gelap (luminans <= 0,06) sehingga kontras label terjaga. Tanpa ornamen kartu. Sumur lensa dan mekanisme seret tidak berubah.
+- Tes +2 (`deepRaised` di `SegmentedLayoutTest`), 299 -> 301 menurut hitungan `@Test`.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `SegmentedControl.kt` ke Batch 1.0.106.
+
 ## [UI] Sumur lensa navbar diperdalam + tutup temuan SpotBugs run 109 -- Batch 1.0.106 (2026-12-05)
 
 Permintaan user: "sumur cekung kurang berasa, perkuat". CI run 109 (Batch 1.0.105): 297 tes, ArchUnit, detekt, lint 0 error semuanya hijau; SpotBugs 4 temuan di `SegmentedControl.kt`.

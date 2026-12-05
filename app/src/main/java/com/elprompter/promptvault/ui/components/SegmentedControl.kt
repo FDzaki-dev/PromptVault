@@ -15,6 +15,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
@@ -54,6 +56,7 @@ import com.elprompter.promptvault.ui.theme.DepthSpec
 import com.elprompter.promptvault.ui.theme.LocalDepthSpec
 import com.elprompter.promptvault.ui.theme.depthInset
 import com.elprompter.promptvault.ui.theme.depthPressOverlay
+import com.elprompter.promptvault.ui.theme.depthRaised
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -67,7 +70,8 @@ import kotlinx.coroutines.launch
  *   beraksen selama seretan. Ketukan biasa = sentuh-lepas di satu tab. Pilihan yang berubah dari luar (mis. geser halaman) menggerakkan lensa ke tab itu.
  * - Warna aksen label HANYA tampak di dalam lensa (salinan label beraksen dipotong ke area lensa), sehingga huruf yang separuh
  *   tertutup lensa separuh beraksen, sama seperti video.
- * - Kedalaman: bar adalah SATU permukaan timbul utuh (tanpa sekat atau blok per tab); lensa = satu-satunya sumur CEKUNG ([depthInset]) di
+ * - Kedalaman: bar adalah SATU permukaan timbul utuh (tanpa sekat atau blok per tab), DIPERKUAT (Batch 1.0.107): bayangan LARGE (8dp, blur 18dp)
+ *   dan spesifikasi [deepRaised] (sorot, tepi, bayangan lebih tegas, gradien badan lebih lebar); lensa = satu-satunya sumur CEKUNG ([depthInset]) di
  *   dalamnya. Sumur DIPERDALAM (Batch 1.0.106): badan lebih gelap ([deepWell]), bayangan dalam penuh, bibir bawah-kanan lebih terang, plus
  *   lapisan bayangan dalam kedua yang tebal ([depthPressOverlay] LARGE) di atas badan. Lensa berukuran tetap (di-bake sekali) lalu
  *   digeser/diskalakan lewat layer grafis, jadi tidak ada bake ulang selama seretan.
@@ -93,6 +97,9 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
             textMeasurer.measure(text = label, style = labelStyle, softWrap = false, maxLines = 1).size.width
         } ?: 0
     }
+    val baseSpec = LocalDepthSpec.current
+    val raisedSpec = remember(baseSpec) { baseSpec.deepRaised() }
+    val trackShape = MaterialTheme.shapes.medium
     val scope = rememberCoroutineScope()
     val state = remember(options.size) { LensState(options.size, scope) }
     val selectedState = rememberUpdatedState(effectiveIndex)
@@ -111,14 +118,20 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
         val equalSharePx = if (options.isEmpty()) 0 else (trackInnerPx - gapPx * (options.size - 1)) / options.size
         val minRoomPx = with(density) { (EQUAL_MIN_SIDE_PADDING * 2).roundToPx() }
         val fitsEqually = !constraints.hasBoundedWidth || longestLabelPx + minRoomPx <= equalSharePx
-        TactileSurface(
-            modifier = Modifier.fillMaxWidth().graphicsLayer {
-                val p = state.press.value
-                scaleX = 1f + BAR_PRESS_SCALE_X * p
-                scaleY = 1f + BAR_PRESS_SCALE_Y * p
-            },
-            shape = MaterialTheme.shapes.medium,
-            color = colors.surfaceVariant
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val p = state.press.value
+                    scaleX = 1f + BAR_PRESS_SCALE_X * p
+                    scaleY = 1f + BAR_PRESS_SCALE_Y * p
+                }
+                .depthRaised(raisedSpec, trackShape, DepthSize.LARGE),
+            shape = trackShape,
+            color = Color.Transparent,
+            contentColor = colors.onSurface,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
         ) {
             if (fitsEqually) {
                 TabLens(
@@ -484,6 +497,21 @@ internal fun DepthSpec.deepWell(): DepthSpec = copy(
     lipLightAlpha = (lipLightAlpha * DEEP_LIP_LIGHT_BOOST).coerceAtMost(1f)
 )
 
+/**
+ * Spesifikasi bar timbul yang diperkuat: bayangan, sorot, kilau, dan tepi bevel dipertegas; gradien badan dilebarkan (ujung kiri-atas sedikit
+ * lebih terang ke arah sorot, ujung kanan-bawah lebih gelap ke arah bayangan) sehingga bar tampak menonjol dari latar. Badan tetap sangat gelap
+ * (luminans ujung terang <= 0,06), jadi kontras label yang sudah diaudit tidak turun. Spesifikasi sumur lensa TIDAK diubah di sini ([deepWell]).
+ */
+internal fun DepthSpec.deepRaised(): DepthSpec = copy(
+    bodyHi = lerpColor(bodyHi, highlight, RAISED_BODY_LIFT),
+    bodyLo = lerpColor(bodyLo, shadow, RAISED_BODY_SINK),
+    shadowAlpha = (shadowAlpha * RAISED_SHADOW_BOOST).coerceAtMost(1f),
+    highlightAlpha = (highlightAlpha * RAISED_HIGHLIGHT_BOOST).coerceAtMost(1f),
+    sheenAlpha = (sheenAlpha * RAISED_SHEEN_BOOST).coerceAtMost(1f),
+    rimLightAlpha = (rimLightAlpha * RAISED_RIM_LIGHT_BOOST).coerceAtMost(1f),
+    rimDarkAlpha = (rimDarkAlpha * RAISED_RIM_DARK_BOOST).coerceAtMost(1f)
+)
+
 /** Regangan lensa 0..[LENS_STRETCH_MAX] menurut kecepatan ([speedDpPerSecond] dp per detik); mencapai maksimum di [STRETCH_FULL_DP_PER_S]. */
 internal fun tabStretchFraction(speedDpPerSecond: Float): Float =
     (abs(speedDpPerSecond) / STRETCH_FULL_DP_PER_S).coerceIn(0f, 1f) * LENS_STRETCH_MAX
@@ -515,6 +543,15 @@ private const val LENS_STRETCH_MAX = 0.12f
 private const val STRETCH_FULL_DP_PER_S = 2400f
 
 private const val NO_INDEX = -1
+
+/** Penguatan bar timbul (lihat [deepRaised]): porsi badan diangkat/ditenggelamkan dan pengali bayangan, sorot, kilau, tepi terang/gelap. */
+private const val RAISED_BODY_LIFT = 0.10f
+private const val RAISED_BODY_SINK = 0.30f
+private const val RAISED_SHADOW_BOOST = 1.25f
+private const val RAISED_HIGHLIGHT_BOOST = 1.6f
+private const val RAISED_SHEEN_BOOST = 1.4f
+private const val RAISED_RIM_LIGHT_BOOST = 1.5f
+private const val RAISED_RIM_DARK_BOOST = 1.3f
 
 /** Penguatan sumur lensa (lihat [deepWell]): porsi penggelapan badan, bagian ujung terang yang ikut digelapkan, dan pengali sorot/bibir. */
 private const val DEEP_BODY_DARKEN = 0.55f

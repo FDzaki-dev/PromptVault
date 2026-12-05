@@ -95,4 +95,30 @@ class SegmentedLayoutTest {
             assertEquals("$style highlight", base.highlight, deep.highlight)
         }
     }
+
+    @Test
+    fun deepRaised_isMoreDefinedButKeepsBodyDarkEnoughForLabels() {
+        for (style in ThemeStyleOption.entries) {
+            val base = depthSpecFor(style)
+            val raised = base.deepRaised()
+            assertTrue("$style shadow", raised.shadowAlpha >= base.shadowAlpha && raised.shadowAlpha <= 1f)
+            assertTrue("$style highlight", raised.highlightAlpha >= base.highlightAlpha && raised.highlightAlpha <= 1f)
+            assertTrue("$style rimLight", raised.rimLightAlpha >= base.rimLightAlpha && raised.rimLightAlpha <= 1f)
+            assertTrue("$style rimDark", raised.rimDarkAlpha >= base.rimDarkAlpha && raised.rimDarkAlpha <= 1f)
+            assertTrue("$style gradient wider", raised.bodyHi.luminance() > base.bodyHi.luminance())
+            assertTrue("$style gradient wider lo", raised.bodyLo.luminance() < base.bodyLo.luminance())
+            assertTrue("$style bodyHi ceiling ${raised.bodyHi.luminance()}", raised.bodyHi.luminance() <= 0.06f)
+        }
+    }
+
+    @Test
+    fun deepRaised_keepsWellColors() {
+        for (style in ThemeStyleOption.entries) {
+            val base = depthSpecFor(style)
+            val raised = base.deepRaised()
+            assertEquals("$style wellDark", base.wellDark, raised.wellDark)
+            assertEquals("$style wellLight", base.wellLight, raised.wellLight)
+            assertEquals("$style shadow", base.shadow, raised.shadow)
+        }
+    }
 }
