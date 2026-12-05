@@ -31,7 +31,7 @@ object DiagnosticContextReader {
     private const val TENTHS = 10f
     private const val MS_PER_HOUR = 3_600_000L
     private const val MS_PER_SECOND = 1000L
-    private const val CRASH_HEAD_LINES = 6
+    private const val CRASH_HEAD_LINES = 14
 
     fun read(context: Context): LogcatAnalyzer.DeviceContext {
         val app = context.applicationContext
@@ -123,8 +123,12 @@ object DiagnosticContextReader {
         if (newest == null) {
             null
         } else {
-            val head = CrashLogger.readLog(context, newest.uri).lineSequence().filter { it.isNotBlank() }.take(CRASH_HEAD_LINES).toList()
-            val headline = head.firstOrNull { it.contains("Exception") || it.contains("Error") } ?: head.firstOrNull().orEmpty()
+            val lines = CrashLogger.readLog(context, newest.uri).lineSequence().filter { it.isNotBlank() }.take(CRASH_HEAD_LINES).toList()
+            // Format CrashLogger: judul exception = baris tepat setelah "--- Stack Trace ---".
+            val marker = lines.indexOfFirst { it.startsWith("--- Stack Trace") }
+            val headline = lines.getOrNull(marker + 1)?.takeIf { marker >= 0 }
+                ?: lines.firstOrNull { it.contains("Exception") || it.contains("Error") }
+                ?: lines.firstOrNull().orEmpty()
             val ageHours = (System.currentTimeMillis() - newest.dateAddedEpochSeconds * MS_PER_SECOND) / MS_PER_HOUR
             LogcatAnalyzer.CrashNote(newest.displayName, ageHours.coerceAtLeast(0L), headline)
         }

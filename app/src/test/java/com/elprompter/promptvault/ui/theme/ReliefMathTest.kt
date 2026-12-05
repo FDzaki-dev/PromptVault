@@ -33,19 +33,23 @@ class ReliefMathTest {
     private fun at(array: IntArray, x: Int, y: Int): Int = array[y * size + x]
 
     @Test
-    fun `offset and blur radius scale with density and never drop below one pixel`() {
-        assertEquals(1, ReliefMath.offsetPx(1f))
-        assertEquals(4, ReliefMath.offsetPx(2.75f))
+    fun `offset blur and halo radius scale with density and never drop below one pixel`() {
+        assertEquals(2, ReliefMath.offsetPx(1f))
+        assertEquals(6, ReliefMath.offsetPx(2.75f))
         assertEquals(1, ReliefMath.offsetPx(0.1f))
         assertEquals(1, ReliefMath.blurRadiusPx(1f))
-        assertEquals(2, ReliefMath.blurRadiusPx(2.75f))
+        assertEquals(4, ReliefMath.blurRadiusPx(2.75f))
         assertEquals(1, ReliefMath.blurRadiusPx(0.1f))
+        assertEquals(1, ReliefMath.haloRadiusPx(1f))
+        assertEquals(2, ReliefMath.haloRadiusPx(2.75f))
+        assertEquals(1, ReliefMath.haloRadiusPx(0.1f))
     }
 
     @Test
     fun `strengths stay in a sane range`() {
-        assertTrue(ReliefMath.SHADOW_ALPHA > 0f && ReliefMath.SHADOW_ALPHA <= 0.6f)
-        assertTrue(ReliefMath.LOWLIGHT_ALPHA > 0f && ReliefMath.LOWLIGHT_ALPHA <= 0.6f)
+        for (v in listOf(ReliefMath.SHADOW_ALPHA, ReliefMath.HALO_ALPHA, ReliefMath.LOWLIGHT_ALPHA)) assertTrue(v > 0f && v <= 0.9f)
+        for (v in listOf(ReliefMath.INTERIOR_DIM, ReliefMath.SHADE_DIM)) assertTrue(v >= 0f && v < 0.6f)
+        assertTrue(ReliefMath.INTERIOR_DIM + ReliefMath.SHADE_DIM < 1f)
         assertTrue(ReliefMath.SILHOUETTE_FULL_ALPHA > 0f && ReliefMath.SILHOUETTE_FULL_ALPHA < 0.2f)
     }
 
@@ -80,30 +84,28 @@ class ReliefMathTest {
     }
 
     @Test
-    fun `shadow falls to the lower right outside the shape and nowhere else`() {
+    fun `shadow is strongest to the lower right and fades to nothing far away`() {
         val base = block()
         val out = ReliefMath.bake(base, base, size, size, 1f)
-        // Di kiri-atas bentuk (arah cahaya): tidak ada bayangan.
-        assertEquals(0, at(out, 5, 5))
-        assertEquals(0, at(out, 5, 8))
-        assertEquals(0, at(out, 8, 5))
-        // Di kanan-bawah bentuk: bayangan hitam beralfa.
-        for ((x, y) in listOf(12 to 12, 9 to 12, 12 to 9)) {
-            val p = at(out, x, y)
-            assertTrue("($x,$y) harus bayangan", alphaOf(p) > 0)
-            assertEquals("($x,$y) harus hitam", 0, rgbOf(p))
-            assertTrue("bayangan tidak lebih pekat dari batas", alphaOf(p) <= Math.round(ReliefMath.SHADOW_ALPHA * 255f))
-        }
+        assertEquals(0, at(out, 2, 2))
+        val lowerRight = at(out, 12, 12)
+        assertTrue(alphaOf(lowerRight) > 0)
+        assertEquals("bayangan hitam", 0, rgbOf(lowerRight))
+        assertTrue("sisi cahaya hanya aura tipis", alphaOf(at(out, 5, 5)) < alphaOf(lowerRight))
+        val limit = Math.round((1f - (1f - ReliefMath.SHADOW_ALPHA) * (1f - ReliefMath.HALO_ALPHA)) * 255f)
+        for ((x, y) in listOf(12 to 12, 9 to 13, 13 to 9)) assertTrue(alphaOf(at(out, x, y)) <= limit)
     }
 
     @Test
-    fun `shape interior and lit top left rim keep their original pixels`() {
+    fun `lit top left rim keeps its pixels while the interior is dimmed`() {
         val base = block()
         val out = ReliefMath.bake(base, base, size, size, 1f)
-        assertEquals(at(base, 8, 8), at(out, 8, 8))
         assertEquals(at(base, 6, 6), at(out, 6, 6))
         assertEquals(at(base, 6, 9), at(out, 6, 9))
         assertEquals(at(base, 9, 6), at(out, 9, 6))
+        val interior = alphaOf(at(out, 8, 8))
+        assertTrue(interior < alphaOf(at(base, 8, 8)))
+        assertTrue(interior * 10 >= alphaOf(at(base, 8, 8)) * 6)
     }
 
     @Test
@@ -113,7 +115,7 @@ class ReliefMathTest {
         val before = at(base, 11, 11)
         val after = at(out, 11, 11)
         assertTrue(alphaOf(after) > alphaOf(before))
-        assertTrue((after and 0xFF) < (before and 0xFF))
+        assertTrue((after and 0xFF) < (before and 0xFF) / 2)
     }
 
     @Test
@@ -134,17 +136,19 @@ class ReliefMathTest {
     }
 
     @Test
-    fun `relief never makes the sprite brighter over any backdrop`() {
+    fun `relief never makes ornament pixels brighter over a darker surface`() {
         val rnd = Random(7)
         val base = IntArray(size * size)
         for (y in 4 until 16) for (x in 4 until 16) {
             if (rnd.nextInt(3) == 0) {
+                // Warna ornamen lebih terang dari kartu (selalu begitu di semua tema): tiap kanal 0xA0..0xFF.
                 val a = 12 + rnd.nextInt(60)
-                base[y * size + x] = (a shl 24) or (rnd.nextInt(0x1000000))
+                val rgb = ((0xA0 + rnd.nextInt(0x60)) shl 16) or ((0xA0 + rnd.nextInt(0x60)) shl 8) or (0xA0 + rnd.nextInt(0x60))
+                base[y * size + x] = (a shl 24) or rgb
             }
         }
         val out = ReliefMath.bake(base, base, size, size, 1f)
-        for (backdrop in listOf(0f, 0.15f, 0.4f, 0.8f)) {
+        for (backdrop in listOf(0f, 0.15f, 0.3f, 0.5f)) {
             for (i in base.indices) {
                 for (shift in intArrayOf(16, 8, 0)) {
                     val before = over(base[i], shift, backdrop)

@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.elprompter.promptvault.shizuku.ShizukuManager
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -225,8 +226,10 @@ object DiagnosticCaptureStore {
      * BLOCKING: panggil dari IO thread.
      */
     fun buildShareIntent(context: Context, entry: Entry): Intent? = try {
-        val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
+        val dir = File(context.cacheDir, SHARE_DIR)
+        // Hasil mkdirs()/delete() dipakai (SpotBugs RV_RETURN_VALUE_IGNORED): gagal buat folder = batal; salinan lama yang gagal dihapus dijadwalkan.
+        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) throw IOException("cache share dir")
+        dir.listFiles()?.forEach { if (!it.delete()) it.deleteOnExit() }
         val target = File(dir, entry.displayName)
         val copied = context.contentResolver.openInputStream(entry.uri)?.use { input ->
             target.outputStream().buffered().use { output -> input.copyTo(output) }

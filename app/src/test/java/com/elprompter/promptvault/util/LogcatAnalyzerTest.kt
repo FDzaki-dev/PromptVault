@@ -225,6 +225,44 @@ class LogcatAnalyzerTest {
     }
 
     @Test
+    fun `known oem noise is info only and never raises the verdict`() {
+        val report = LogcatAnalyzer.analyze(
+            raw(
+                line('E', "ashmem", "Pinning is deprecated since Android Q. Please use trim or other methods."),
+                line('E', app.takeLast(15), "[perfctl] 24791 24791 FPSGO ver:7"),
+                line('E', app.takeLast(15), "legacy_receive_flag: 1"),
+                line('W', "libc", "Access denied finding property \"ro.vendor.scaler_version\""),
+                line('W', "os.SingleLiceFactory", "instance failed. com.transsion.x"),
+                line('W', app.takeLast(15), "Could not open the profile file: /data/misc/profiles/ref/x/primary.prof: No such file or directory"),
+                line('W', "Choreographer", "Already have a pending vsync event.  There should only be one at a time.")
+            ),
+            ctx
+        )
+        assertEquals(LogcatAnalyzer.Verdict.CLEAN, report.verdict)
+        val noise = report.findings.single { it.code == "SYSTEM_NOISE" }
+        assertEquals(LogcatAnalyzer.Severity.INFO, noise.severity)
+        assertTrue(noise.title.contains("7 baris (E=3, W=4)"))
+        assertFalse(codes(report).contains("OTHER_ERRORS"))
+    }
+
+    @Test
+    fun `an unknown error next to noise still raises a problem`() {
+        val report = LogcatAnalyzer.analyze(
+            raw(line('E', "ashmem", "Pinning is deprecated since Android Q."), line('E', "MyFeature", "kaboom")),
+            ctx
+        )
+        assertEquals(LogcatAnalyzer.Verdict.PROBLEM, report.verdict)
+        assertTrue(report.findings.single { it.code == "OTHER_ERRORS" }.title.contains("MyFeature"))
+    }
+
+    @Test
+    fun `crash log older than a week is not reported`() {
+        val report = LogcatAnalyzer.analyze(raw(), ctx.copy(crashNote = LogcatAnalyzer.CrashNote("crash_old.txt", 2651, "java.lang.Error")))
+        assertFalse(codes(report).contains("LAST_CRASH_LOG"))
+        assertEquals(LogcatAnalyzer.Verdict.CLEAN, report.verdict)
+    }
+
+    @Test
     fun `process tag is the last fifteen characters of the package`() {
         assertEquals("ter.promptvault", LogcatAnalyzer.processTag(app))
         assertEquals("a.b", LogcatAnalyzer.processTag("a.b"))

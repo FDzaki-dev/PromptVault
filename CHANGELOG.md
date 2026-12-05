@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI+Diagnostik] Relief timbul diperkuat + bising OEM tak lagi jadi "MASALAH" -- Batch 1.0.110 (2026-12-06)
+
+Umpan balik user (HP): relief 1.0.109 "kurang banget" timbulnya. CI run 113 (Batch 1.0.109): semua exit 0, 349 tes LULUS, ArchUnit 8/0, detekt 0, lint 0 error; SpotBugs 2 (`RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` `File.mkdirs()/delete()` di `buildShareIntent`), ditutup. Laporan logcat pertama dari HP berfungsi (vonis, konteks, riwayat proses) tetapi baris E bising OEM salah dihitung "MASALAH".
+
+- Relief (`ReliefMath`): di permukaan gelap bayangan tipis nyaris tak terlihat, jadi diperkuat dengan KONTRAS tepi: bayangan jatuh jauh lebih besar (offset 2,2 dp, alfa maks 0,80, diperkuat agar garis tipis tetap tebal bayangannya), aura gelap tipis di semua sisi bentuk, isi bentuk tebal dilemahkan kecuali tepi kiri-atas (tepi terang), tepi bawah-kanan dilemahkan + digelapkan (alfa 0,55). Tetap di-bake sekali, `drawImage` 1:1, tanpa sorot putih: komposit tidak pernah lebih terang dari ornamen asli, kontras teks tidak turun.
+- Logcat: baris bising OEM yang terbukti di logcat nyata (`ashmem Pinning is deprecated`, `[perfctl]`, `legacy_receive_flag`, `Access denied finding property`, `os.SingleLiceFactory`, `primary.prof`, `pending vsync`) masuk satu temuan INFO `SYSTEM_NOISE` dan tidak menaikkan vonis; crash log > 7 hari tidak dilaporkan; judul crash log diambil dari baris setelah `--- Stack Trace ---`.
+- SpotBugs: hasil `mkdirs()`/`delete()` dipakai. Tes 349 -> 352 (+3 `LogcatAnalyzerTest`).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback relief: `ReliefBake.kt` + `ReliefMathTest.kt` ke 1.0.109.
+
 ## [UI+Diagnostik] Relief timbul ornamen kartu + laporan logcat terstruktur -- Batch 1.0.109 (2026-12-06)
 
 Permintaan user: (1) ornamen/relief tiap tema difokuskan ke kartu dan dibuat lebih timbul dari kartu, di-bake sekali (statis, tanpa beban GPU); (2) restrukturisasi pengumpulan logcat agar actionable dan mudah dipakai. CI run 112 (Batch 1.0.108): semua exit 0, 319 tes, ArchUnit 8/0, detekt 0, lint 0 error; SpotBugs 1 temuan.

@@ -13,44 +13,61 @@ import kotlin.math.floor
 import kotlin.math.min
 
 /**
- * [Batch 1.0.109] Relief (timbul) untuk ornamen kartu semua tema berornamen (Cosmic, Forest, Desert, Burgundy, Sakura).
+ * [Batch 1.0.109, diperkuat 1.0.110] Relief (timbul) untuk ornamen kartu semua tema berornamen (Cosmic, Forest, Desert, Burgundy, Sakura).
  *
  * Tujuan: ornamen di atas kartu tampak TERANGKAT dari permukaan kartu, bukan sekadar tergambar datar. Seluruh relief
- * di-BAKE SEKALI ke dalam sprite `ImageBitmap` yang sudah ada (cache per densitas di tiap berkas tema): bayangan jatuh
- * dan tepi bawah-kanan bentuk dihitung di CPU satu kali saat sprite pertama dibuat, lalu tiap kartu tetap hanya
- * `drawImage` 1:1 seperti sebelumnya. Tidak ada blur/RenderEffect/shader runtime, tidak ada layer offscreen baru, tidak ada
- * kerja per frame, jadi beban GPU tidak bertambah (ukuran sprite tidak berubah).
+ * di-BAKE SEKALI ke dalam sprite `ImageBitmap` yang sudah ada (cache per densitas di tiap berkas tema): bayangan, tepi gelap, dan
+ * pelemahan isi dihitung di CPU satu kali saat sprite pertama dibuat, lalu tiap kartu tetap hanya `drawImage` 1:1 seperti
+ * sebelumnya. Tidak ada blur/RenderEffect/shader runtime, tidak ada layer offscreen baru, tidak ada kerja per frame, jadi beban GPU
+ * tidak bertambah (ukuran sprite tidak berubah).
  *
- * Cara kerja (cahaya tunggal dari kiri-atas, searah bevel kartu dan sumur):
+ * Cara kerja (cahaya tunggal dari kiri-atas, searah bevel kartu dan sumur). Di permukaan gelap bayangan saja nyaris tak terlihat;
+ * kesan timbul muncul dari KONTRAS tepi terang-gelap, jadi:
  *  1. Sprite dirender dua kali: `base` (kilau + bentuk) dan `shapes` (hanya bentuk keras: garis, busur, bunga, planet).
  *     Kilau halus TIDAK ikut timbul karena tidak masuk `shapes`.
  *  2. Siluet = alfa `shapes` yang dinormalkan ([SILHOUETTE_FULL_ALPHA] ke atas = penuh).
- *  3. Bayangan jatuh = siluet digeser [OFFSET_DP] ke kanan-bawah, diburamkan [BLUR_DP], dipotong di bawah siluet itu sendiri
- *     (tidak menggelapkan isi bentuk), alfa maksimum [SHADOW_ALPHA].
- *  4. Tepi bawah-kanan bentuk yang cukup tebal digelapkan ([LOWLIGHT_ALPHA]); garis tipis (lebih tipis dari offset) tidak
- *     kena karena kedua tepinya sekaligus tepi terang.
- *  5. `base` ditaruh di atas bayangan, lalu penggelap tepi di atasnya.
+ *  3. Bayangan jatuh = siluet digeser [OFFSET_DP] ke kanan-bawah, diburamkan [BLUR_DP] dan dikuatkan ([CAST_GAIN]) agar garis tipis
+ *     tetap tebal bayangannya, dipotong di bawah siluet (tidak menggelapkan isi bentuk), alfa maksimum [SHADOW_ALPHA].
+ *  4. Aura gelap tipis ([HALO_DP], [HALO_ALPHA]) di SEMUA sisi bentuk memisahkan bentuk dari kartu; sisi kiri-atas jadi tampak terang
+ *     relatif terhadap sekitarnya.
+ *  5. Tepi bentuk tebal: isi dilemahkan ([INTERIOR_DIM]) kecuali tepi kiri-atas (tetap alfa asli = "tepi terang"), tepi bawah-kanan
+ *     dilemahkan lagi ([SHADE_DIM]) dan digelapkan ([LOWLIGHT_ALPHA]). Garis lebih tipis dari offset tetap utuh (tepi kiri-atas).
  *
- * Kontras: SEMUA lapisan tambahan berwarna HITAM, jadi komposit sprite di atas permukaan apa pun tidak pernah lebih
- * terang daripada sebelum relief. Teks terang di atas ornamen (kontras WCAG di `*PaletteContrastTest`) hanya bisa
- * naik, tidak turun. Warna dan alfa bentuk ornamen TIDAK diubah.
+ * Kontras: alfa ornamen sudah di plafon kontras 4,5:1 teks sekunder (`*PaletteContrastTest`), jadi relief TIDAK boleh menambah
+ * terang. Karena itu tidak ada sorot putih: lapisan tambahan hanya HITAM dan alfa isi hanya DIKURANGI. Untuk warna ornamen yang lebih
+ * terang dari kartu (selalu begitu di semua tema), komposit sprite di atas permukaan apa pun tidak pernah lebih terang daripada
+ * sebelum relief, jadi kontras teks hanya bisa naik (dijaga `ReliefMathTest`). Warna ornamen TIDAK diubah.
  */
 internal object ReliefMath {
     /** Alfa maksimum bayangan jatuh (hitam). */
-    const val SHADOW_ALPHA = 0.42f
+    const val SHADOW_ALPHA = 0.80f
+
+    /** Alfa maksimum aura gelap tipis di semua sisi bentuk (hitam). */
+    const val HALO_ALPHA = 0.50f
 
     /** Alfa maksimum penggelap tepi bawah-kanan bentuk tebal (hitam). */
-    const val LOWLIGHT_ALPHA = 0.30f
+    const val LOWLIGHT_ALPHA = 0.55f
+
+    /** Pelemahan alfa isi bentuk tebal (bukan tepi kiri-atas); 0 = tak ada. */
+    const val INTERIOR_DIM = 0.30f
+
+    /** Pelemahan tambahan alfa di tepi bawah-kanan bentuk tebal. */
+    const val SHADE_DIM = 0.40f
 
     /** Jarak bayangan ke kanan-bawah, dp (searah cahaya dari kiri-atas). */
-    const val OFFSET_DP = 1.3f
+    const val OFFSET_DP = 2.2f
 
-    /** Jari-jari buram bayangan, dp. */
-    const val BLUR_DP = 0.9f
+    /** Jari-jari buram bayangan jatuh, dp. */
+    const val BLUR_DP = 1.4f
+
+    /** Jari-jari aura gelap di semua sisi, dp. */
+    const val HALO_DP = 0.9f
 
     /** Alfa bentuk keras yang dianggap siluet penuh; di bawahnya siluet memudar linear (tepi antialias, gradien pudar). */
     const val SILHOUETTE_FULL_ALPHA = 0.04f
 
+    private const val CAST_GAIN = 1.6f
+    private const val HALO_GAIN = 3.0f
     private const val BYTE_MAX = 255
     private const val BYTE_MAX_F = 255f
     private const val ROUND_HALF = 0.5f
@@ -63,6 +80,9 @@ internal object ReliefMath {
 
     /** Jari-jari buram dalam piksel untuk [density]; minimal 1. */
     fun blurRadiusPx(density: Float): Int = floor(BLUR_DP * density + ROUND_HALF).toInt().coerceAtLeast(1)
+
+    /** Jari-jari aura gelap dalam piksel untuk [density]; minimal 1. */
+    fun haloRadiusPx(density: Float): Int = floor(HALO_DP * density + ROUND_HALF).toInt().coerceAtLeast(1)
 
     /** Siluet 0..1 dari alfa piksel ARGB [shapes] (non-premultiplied). */
     fun silhouette(shapes: IntArray, count: Int): FloatArray {
@@ -116,8 +136,9 @@ internal object ReliefMath {
     }
 
     /**
-     * Sprite ber-relief: [base] di atas bayangan jatuh bentuk [shapes], dengan tepi bawah-kanan bentuk tebal digelapkan.
-     * Kedua larik ARGB non-premultiplied `w * h`; hasil larik baru (masukan tidak diubah). Tanpa bentuk = salinan [base].
+     * Sprite ber-relief: [base] di atas bayangan jatuh + aura gelap bentuk [shapes], dengan isi bentuk tebal dilemahkan kecuali tepi
+     * kiri-atas dan tepi bawah-kanannya digelapkan. Kedua larik ARGB non-premultiplied `w * h`; hasil larik baru (masukan tidak
+     * diubah). Tanpa bentuk = salinan [base].
      */
     fun bake(base: IntArray, shapes: IntArray, w: Int, h: Int, density: Float): IntArray {
         val count = w * h
@@ -135,19 +156,28 @@ internal object ReliefMath {
         val down = shifted(sil, w, h, offset, offset)
         val away = shifted(sil, w, h, -offset, -offset)
         val cast = boxBlur(down, w, h, blurRadiusPx(density))
+        val halo = boxBlur(sil, w, h, haloRadiusPx(density))
         val out = IntArray(count)
         for (i in 0 until count) {
-            val shadow = SHADOW_ALPHA * cast[i] * (1f - sil[i])
-            val lit = sil[i] * (1f - down[i])
-            val lowlight = LOWLIGHT_ALPHA * sil[i] * (1f - away[i]) * (1f - lit)
-            out[i] = if (shadow <= 0f && lowlight <= 0f) base[i] else composite(base[i], shadow, lowlight)
+            val s = sil[i]
+            val castShadow = SHADOW_ALPHA * min(1f, cast[i] * CAST_GAIN) * (1f - s)
+            val haloShadow = HALO_ALPHA * min(1f, halo[i] * HALO_GAIN) * (1f - s)
+            val shadow = 1f - (1f - castShadow) * (1f - haloShadow)
+            val lit = s * (1f - down[i])
+            val shade = s * (1f - away[i]) * (1f - lit)
+            val lowlight = LOWLIGHT_ALPHA * shade
+            val fill = (1f - INTERIOR_DIM * s * (1f - lit) - SHADE_DIM * shade).coerceIn(0f, 1f)
+            out[i] = if (shadow <= 0f && lowlight <= 0f && fill >= 1f) base[i] else composite(base[i], shadow, lowlight, fill)
         }
         return out
     }
 
-    /** Piksel ARGB [argb] di atas bayangan hitam beralfa [shadow], lalu penggelap hitam beralfa [lowlight] di atasnya. */
-    fun composite(argb: Int, shadow: Float, lowlight: Float): Int {
-        val alpha = ((argb ushr SHIFT_ALPHA) and BYTE_MAX) / BYTE_MAX_F
+    /**
+     * Piksel ARGB [argb] dengan alfa dikali [fill], di atas bayangan hitam beralfa [shadow], lalu penggelap hitam beralfa
+     * [lowlight] di atasnya.
+     */
+    fun composite(argb: Int, shadow: Float, lowlight: Float, fill: Float): Int {
+        val alpha = ((argb ushr SHIFT_ALPHA) and BYTE_MAX) / BYTE_MAX_F * fill
         val keep = 1f - lowlight
         val withShadow = alpha + shadow * (1f - alpha)
         val outAlpha = lowlight + withShadow * keep
@@ -165,7 +195,7 @@ internal object ReliefMath {
 }
 
 /**
- * [Batch 1.0.109] Render satu sprite ornamen kartu ber-relief; dipanggil SEKALI per sprite per densitas dari cache tiap tema.
+ * [Batch 1.0.109, diperkuat 1.0.110] Render satu sprite ornamen kartu ber-relief; dipanggil SEKALI per sprite per densitas dari cache tiap tema.
  * [glow] = kilau halus (tidak ikut timbul), [shapes] = bentuk keras yang diberi relief. Tanpa [shapes] (sprite kilau saja)
  * hasilnya sama dengan render biasa. Bila pembacaan piksel gagal, kembali ke sprite tanpa relief (tampilan lama).
  */

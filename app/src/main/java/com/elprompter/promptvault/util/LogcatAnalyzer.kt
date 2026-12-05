@@ -37,6 +37,7 @@ object LogcatAnalyzer {
     private const val BATTERY_SEVERE_C = 45f
     private const val HEAP_WARN_RATIO = 0.85
     private const val CRASH_RECENT_HOURS = 24L
+    private const val CRASH_RELEVANT_HOURS = 168L
     private const val OTHER_TAGS_SHOWN = 4
     private const val HEAD_FALLBACK_LINES = 40
     private const val MS_PER_SECOND = 1000.0
@@ -206,9 +207,35 @@ object LogcatAnalyzer {
         }?.let { out.add(it) }
         tagFinding(lines, used, "CRASHLOGGER", Severity.WARNING, "CrashLogger gagal/menulis peringatan",
             "Periksa izin penyimpanan dan folder Documents/PromptVault/logs.") { it.tag == "CrashLogger" && it.level in WARN_UP }?.let { out.add(it) }
+        noiseFinding(lines, used)?.let { out.add(it) }
         otherFindings(lines, used).forEach { out.add(it) }
         return out
     }
+
+    private fun noiseFinding(lines: List<LogLine>, used: BooleanArray): Finding? {
+        val hits = pick(lines, used) { it.level in WARN_UP && isKnownNoise(it) }
+        if (hits.isEmpty()) return null
+        val errors = hits.count { it.level in ERROR_UP }
+        return Finding(
+            "SYSTEM_NOISE",
+            Severity.INFO,
+            "Bising sistem/OEM dikenal: ${hits.size} baris (E=$errors, W=${hits.size - errors}); tidak memengaruhi vonis",
+            "Tidak perlu ditindaklanjuti. Pola baru ditambah ke LogcatAnalyzer.NOISE_MARKERS hanya dengan bukti logcat nyata.",
+            evidenceOf(hits.take(1))
+        )
+    }
+
+    /**
+     * Bising sistem/OEM yang TERBUKTI muncul di logcat nyata perangkat (Infinix, Android 16; diag 2026-12-06) tanpa gejala di app:
+     * tidak ikut menaikkan vonis. Tambah pola/tag hanya dengan bukti logcat nyata, jangan menebak.
+     */
+    private val NOISE_MARKERS = listOf(
+        "Pinning is deprecated", "[perfctl]", "legacy_receive_flag", "Access denied finding property",
+        "Could not open the profile file", "Already have a pending vsync event"
+    )
+    private val NOISE_TAGS = setOf("os.SingleLiceFactory")
+
+    private fun isKnownNoise(line: LogLine): Boolean = line.tag in NOISE_TAGS || NOISE_MARKERS.any { line.message.contains(it) }
 
     private val WARN_UP = setOf('W', 'E', 'F', 'A')
     private val ERROR_UP = setOf('E', 'F', 'A')
@@ -422,7 +449,7 @@ object LogcatAnalyzer {
     }
 
     private fun crashFinding(note: CrashNote?): Finding? {
-        if (note == null) return null
+        if (note == null || note.ageHours >= CRASH_RELEVANT_HOURS) return null
         val recent = note.ageHours < CRASH_RECENT_HOURS
         return Finding(
             "LAST_CRASH_LOG",
