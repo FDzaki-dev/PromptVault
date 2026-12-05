@@ -6,19 +6,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -385,23 +382,33 @@ private fun burgundySprites(density: Density): BurgundySprites {
     if (cached != null && cached.density == density.density) return cached
     val built = BurgundySprites(
         density = density.density,
-        crest = renderBurgundySprite(density, BurgundyTokens.CREST_SPRITE_DP, BurgundyTokens.CREST_SPRITE_DP) { spriteCrest() },
+        crest = renderBurgundySprite(density, BurgundyTokens.CREST_SPRITE_DP, BurgundyTokens.CREST_SPRITE_DP, glow = { spriteCrestGlow() }) { spriteCrest() },
         rule = renderBurgundySprite(density, BurgundyTokens.RULE_SPRITE_WIDTH_DP, BurgundyTokens.RULE_SPRITE_HEIGHT_DP) { spriteRule() }
     )
     burgundySpriteCache = built
     return built
 }
 
-private fun renderBurgundySprite(density: Density, widthDp: Float, heightDp: Float, block: DrawScope.() -> Unit): ImageBitmap {
-    val wPx = BurgundyTokens.spritePx(widthDp, density.density)
-    val hPx = BurgundyTokens.spritePx(heightDp, density.density)
-    val image = ImageBitmap(wPx, hPx)
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(wPx.toFloat(), hPx.toFloat()), block)
-    return image
-}
+/**
+ * [Batch 1.0.109] Sprite dirender SEKALI lewat [renderReliefSprite]: [glow] = kilau halus (tanpa relief), [shapes] = bentuk keras yang
+ * diberi relief timbul (bayangan jatuh + tepi bawah-kanan digelapkan, di-bake ke bitmap yang sama).
+ */
+private fun renderBurgundySprite(
+    density: Density,
+    widthDp: Float,
+    heightDp: Float,
+    glow: (DrawScope.() -> Unit)? = null,
+    shapes: (DrawScope.() -> Unit)? = null
+): ImageBitmap = renderReliefSprite(
+    density,
+    BurgundyTokens.spritePx(widthDp, density.density),
+    BurgundyTokens.spritePx(heightDp, density.density),
+    glow,
+    shapes
+)
 
-/** Mahkota sudut di pojok kanan-atas sprite: kilau anggur, tiga busur konsentris, tujuh sinar benang perak, berlian di ujung diagonal. */
-private fun DrawScope.spriteCrest() {
+/** Kilau anggur di pojok kanan-atas sprite mahkota: halus, TIDAK ikut diberi relief. */
+private fun DrawScope.spriteCrestGlow() {
     val corner = Offset(size.width, 0f)
     val glowR = BurgundyTokens.CREST_SPRITE_DP.dp.toPx()
     val glow = Brush.radialGradient(
@@ -412,6 +419,11 @@ private fun DrawScope.spriteCrest() {
         radius = glowR
     )
     drawRect(brush = glow, topLeft = Offset(size.width - glowR, 0f), size = Size(glowR, glowR))
+}
+
+/** Mahkota sudut di pojok kanan-atas sprite: tiga busur konsentris, tujuh sinar benang perak, berlian di ujung diagonal (bentuk keras, diberi relief). */
+private fun DrawScope.spriteCrest() {
+    val corner = Offset(size.width, 0f)
     val stroke = Stroke(width = BURGUNDY_HAIRLINE_DP.dp.toPx(), cap = StrokeCap.Round)
     val arcs = Path()
     for (i in 0 until CREST_ARC_COUNT) {

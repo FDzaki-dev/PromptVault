@@ -6,19 +6,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -208,7 +205,7 @@ internal object SakuraTokens {
     const val SEIGAIHA_MIN_FADE = 0.25f
 
     private const val FUJI_SLOPE_EXPONENT = 1.6f
-    private const val TOP_REACH_STEP = 0.05f
+    private const val TOP_REACH_STEPS = 20
 
     /** Tingkat ornamen kartu: tanpa (kartu pendek), ranting saja, atau ranting + gelombang. */
     enum class CardOrnamentLevel { NONE, TWIG, FULL }
@@ -253,10 +250,8 @@ internal object SakuraTokens {
      */
     fun heroReachDp(): Float {
         var reach = maxOf(MOON_CENTER_Y_DP + MOON_RADIUS_DP * MOON_HALO_FACTOR, STEM_P3_Y)
-        var t = 0f
-        while (t <= 1f) {
-            reach = maxOf(reach, stemY(t))
-            t += TOP_REACH_STEP
+        for (step in 0..TOP_REACH_STEPS) {
+            reach = maxOf(reach, stemY(step.toFloat() / TOP_REACH_STEPS))
         }
         for (b in TopBlossoms) {
             reach = maxOf(reach, stemY(b.t) + b.offsetYDp + b.radiusDp)
@@ -507,26 +502,35 @@ private fun sakuraSprites(density: Density): SakuraSprites {
     if (cached != null && cached.density == density.density) return cached
     val built = SakuraSprites(
         density = density.density,
-        twig = renderSakuraSprite(density, SakuraTokens.TWIG_SPRITE_DP, SakuraTokens.TWIG_SPRITE_DP) { spriteTwig() },
+        twig = renderSakuraSprite(density, SakuraTokens.TWIG_SPRITE_DP, SakuraTokens.TWIG_SPRITE_DP, glow = { spriteTwigGlow() }) { spriteTwig() },
         waves = renderSakuraSprite(density, SakuraTokens.WAVE_SPRITE_WIDTH_DP, SakuraTokens.WAVE_SPRITE_HEIGHT_DP) { spriteWaves() }
     )
     sakuraSpriteCache = built
     return built
 }
 
-private fun renderSakuraSprite(density: Density, widthDp: Float, heightDp: Float, block: DrawScope.() -> Unit): ImageBitmap {
-    val wPx = SakuraTokens.spritePx(widthDp, density.density)
-    val hPx = SakuraTokens.spritePx(heightDp, density.density)
-    val image = ImageBitmap(wPx, hPx)
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(wPx.toFloat(), hPx.toFloat()), block)
-    return image
-}
+/**
+ * [Batch 1.0.109] Sprite dirender SEKALI lewat [renderReliefSprite]: [glow] = kilau halus (tanpa relief), [shapes] = bentuk keras yang
+ * diberi relief timbul (bayangan jatuh + tepi bawah-kanan digelapkan, di-bake ke bitmap yang sama).
+ */
+private fun renderSakuraSprite(
+    density: Density,
+    widthDp: Float,
+    heightDp: Float,
+    glow: (DrawScope.() -> Unit)? = null,
+    shapes: (DrawScope.() -> Unit)? = null
+): ImageBitmap = renderReliefSprite(
+    density,
+    SakuraTokens.spritePx(widthDp, density.density),
+    SakuraTokens.spritePx(heightDp, density.density),
+    glow,
+    shapes
+)
 
-/** Ranting sakura di pojok kanan-atas sprite: kilau wisteria, batang melengkung, tiga bunga berkuntum, dua kelopak jatuh. */
-private fun DrawScope.spriteTwig() {
-    val d = density
+/** Kilau wisteria di pojok kanan-atas sprite ranting: halus, TIDAK ikut diberi relief. */
+private fun DrawScope.spriteTwigGlow() {
     val w = size.width
-    val glowR = SakuraTokens.TWIG_SPRITE_DP * d
+    val glowR = SakuraTokens.TWIG_SPRITE_DP * density
     val glow = Brush.radialGradient(
         0f to SakuraMoonHalo.copy(alpha = SakuraTokens.CARD_GLOW_ALPHA),
         0.5f to SakuraMoonHalo.copy(alpha = SakuraTokens.CARD_GLOW_ALPHA * 0.3f),
@@ -535,6 +539,12 @@ private fun DrawScope.spriteTwig() {
         radius = glowR
     )
     drawRect(brush = glow, topLeft = Offset(w - glowR, 0f), size = Size(glowR, glowR))
+}
+
+/** Ranting sakura di pojok kanan-atas sprite: batang melengkung, tiga bunga berkuntum, dua kelopak jatuh (bentuk keras, diberi relief). */
+private fun DrawScope.spriteTwig() {
+    val d = density
+    val w = size.width
     val stem = Path().apply {
         moveTo(w - CARD_STEM_P0_DX * d, CARD_STEM_P0_Y * d)
         cubicTo(
@@ -588,6 +598,7 @@ private fun DrawScope.spriteWaves() {
 /**
  * [Batch 1.0.108] Ornamen kartu Sakura Midnight, digambar DI BELAKANG isi kartu seperti [burgundyCardOrnament].
  * Sprite prarender: FULL = ranting + gelombang (2 gambar), TWIG = ranting saja (1 gambar), kartu pendek = 0.
+ * [Batch 1.0.109] Bentuk keras sprite memakai relief timbul yang di-bake sekali (lihat [ReliefMath]); per-frame tetap `drawImage` 1:1.
  */
 internal fun Modifier.sakuraCardOrnament(): Modifier = this.drawWithCache {
     val w = size.width

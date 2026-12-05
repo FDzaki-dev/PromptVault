@@ -3,12 +3,13 @@ package com.elprompter.promptvault.util
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Process
 import android.provider.MediaStore
-import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.content.FileProvider
 import com.elprompter.promptvault.shizuku.ShizukuManager
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,6 +26,12 @@ import java.util.UUID
  * file `diag_*.txt`; yang tertua dihapus saat file baru tersimpan. Batch 1.0.76: pengumpulan perizinan
  * (`diag_perm_*`, dumpsys; Batch 1.0.74) dihapus lagi atas permintaan user. File `diag_perm_*.txt` lama di Documents
  * TIDAK dihapus otomatis: tetap tampil di daftar Diagnostik dan ikut retensi FIFO.
+ *
+ * [Batch 1.0.109] Restrukturisasi: file bukan lagi logcat mentah saja. Bagian ATAS = laporan analisis ([LogcatAnalyzer]: vonis,
+ * konteks perangkat dari [DiagnosticContextReader], temuan berurut keparahan beserta bukti dan langkah berikutnya, riwayat
+ * proses), bagian BAWAH (setelah [LogcatAnalyzer.LOG_MARKER]) = keluaran service Shizuku apa adanya. Mudah dipakai: [readSummary]
+ * (untuk disalin ke chat) dan [buildShareIntent] (bagikan file tanpa mencari di file manager). Tetap SEKALI JALAN, tanpa
+ * streaming/pemantauan latar belakang; kontrak AIDL/service tidak berubah.
  */
 object DiagnosticCaptureStore {
 
@@ -44,6 +51,7 @@ object DiagnosticCaptureStore {
     const val PREVIEW_MAX_CHARS = 12_000
 
     private const val FILE_PREFIX = "diag_logcat_"
+    private const val SHARE_DIR = "diag_share"
     private const val FILE_PATTERN = "diag_%.txt"
 
     enum class Outcome { SAVED, SHIZUKU_NOT_READY, REJECTED, SERVICE_ERROR, STORAGE_FAILED }
@@ -96,13 +104,14 @@ object DiagnosticCaptureStore {
         return store(appContext, raw)
     }
 
-    /** Simpan [body] (diawali header meta) ke Documents, lalu terapkan retensi FIFO. */
-    private fun store(appContext: Context, body: String): CaptureResult {
+    /** Analisis [raw] bersama konteks perangkat, simpan laporan + log mentah ke Documents, lalu terapkan retensi FIFO. */
+    private fun store(appContext: Context, raw: String): CaptureResult {
         val fileName = buildFileName(
             timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()),
             shortId = UUID.randomUUID().toString().substring(0, 8)
         )
-        return if (save(appContext, fileName, metaHeader(appContext, Process.myPid()) + body)) {
+        val report = LogcatAnalyzer.analyze(raw, DiagnosticContextReader.read(appContext))
+        return if (save(appContext, fileName, composeFile(report.head, raw))) {
             enforceRetention(appContext)
             CaptureResult(Outcome.SAVED, fileName)
         } else {
@@ -110,18 +119,8 @@ object DiagnosticCaptureStore {
         }
     }
 
-    private fun metaHeader(context: Context, pid: Int): String {
-        val version = try {
-            val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            "${info.versionName} (${PackageInfoCompat.getLongVersionCode(info)})"
-        } catch (_: Exception) {
-            "unknown"
-        }
-        return "# captured=${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}" +
-            " app=${context.packageName} version=$version pid=$pid" +
-            " os=Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})" +
-            " device=${Build.MANUFACTURER} ${Build.MODEL}\n"
-    }
+    /** Isi berkas: [head] (laporan analisis), [LogcatAnalyzer.LOG_MARKER], lalu [raw] apa adanya. */
+    fun composeFile(head: String, raw: String): String = head + "\n" + LogcatAnalyzer.LOG_MARKER + "\n" + raw
 
     /** Tulis file ke MediaStore; gagal tulis = baris MediaStore dibatalkan agar tidak ada file kosong. */
     private fun save(context: Context, fileName: String, content: String): Boolean {
@@ -212,6 +211,41 @@ object DiagnosticCaptureStore {
             // Fail-safe: list kosong daripada crash layar Diagnostik (pola sama CrashLogger.listLogs).
         }
         return results
+    }
+
+    /**
+     * Bagian laporan (sebelum log mentah) satu hasil, siap disalin ke chat; file format lama = 40 baris pertama. Hanya kepala
+     * file yang dibaca ([readPreview]). Aman dipanggil dari IO thread.
+     */
+    fun readSummary(context: Context, uri: Uri): String = LogcatAnalyzer.reportHead(readPreview(context, uri).text)
+
+    /**
+     * Intent bagikan untuk [entry]: berkas disalin (stream berbuffer) ke cache `diag_share/` lalu dibagikan lewat FileProvider yang
+     * sudah ada (`file_paths.xml` cache-path); salinan lama dihapus supaya cache tidak menumpuk. `null` bila gagal baca/salin.
+     * BLOCKING: panggil dari IO thread.
+     */
+    fun buildShareIntent(context: Context, entry: Entry): Intent? = try {
+        val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val target = File(dir, entry.displayName)
+        val copied = context.contentResolver.openInputStream(entry.uri)?.use { input ->
+            target.outputStream().buffered().use { output -> input.copyTo(output) }
+            true
+        } ?: false
+        if (!copied) {
+            null
+        } else {
+            val shared = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", target)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, shared)
+                putExtra(Intent.EXTRA_SUBJECT, entry.displayName)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            Intent.createChooser(send, entry.displayName)
+        }
+    } catch (_: Exception) {
+        null
     }
 
     /**

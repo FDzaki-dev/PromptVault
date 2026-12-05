@@ -52,4 +52,12 @@ class DiagnosticCaptureStoreTest {
         assertEquals("abcd", p.text)
         assertTrue(p.truncated)
     }
+
+    @Test
+    fun `composed file keeps the report on top and the raw log verbatim below the marker`() {
+        val file = DiagnosticCaptureStore.composeFile("# head\n", "# raw\nline")
+        assertTrue(file.startsWith("# head"))
+        assertTrue(file.endsWith("# raw\nline"))
+        assertTrue(file.indexOf(LogcatAnalyzer.LOG_MARKER) in 1 until file.indexOf("# raw"))
+    }
 }

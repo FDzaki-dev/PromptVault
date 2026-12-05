@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI+Diagnostik] Relief timbul ornamen kartu + laporan logcat terstruktur -- Batch 1.0.109 (2026-12-06)
+
+Permintaan user: (1) ornamen/relief tiap tema difokuskan ke kartu dan dibuat lebih timbul dari kartu, di-bake sekali (statis, tanpa beban GPU); (2) restrukturisasi pengumpulan logcat agar actionable dan mudah dipakai. CI run 112 (Batch 1.0.108): semua exit 0, 319 tes, ArchUnit 8/0, detekt 0, lint 0 error; SpotBugs 1 temuan.
+
+- Relief (`ReliefBake.kt` baru): bentuk keras sprite kartu Cosmic/Forest/Desert/Burgundy/Sakura diberi bayangan jatuh kanan-bawah + tepi bawah-kanan digelapkan, dihitung CPU SEKALI saat sprite dibuat (cache per densitas yang sudah ada). Kilau halus tidak ikut timbul. Per frame tetap `drawImage` 1:1; ukuran sprite, layer, dan alfa ornamen tidak berubah. Semua lapisan tambahan hitam: komposit tidak pernah lebih terang, jadi kontras teks tidak turun (tes `ReliefMathTest`).
+- SpotBugs `FL_FLOATS_AS_LOOP_COUNTERS` (`SakuraTokens.heroReachDp`): loop pakai penghitung Int.
+- Logcat: `LogcatAnalyzer.kt` (baru, murni) menganalisis hasil service menjadi vonis (KRITIS/MASALAH/PERHATIAN/BERSIH/TIDAK TERVERIFIKASI) + temuan berurut (crash, OOM, Binder, frame terlewat, Davey!, GC, StrictMode, WorkManager, Shizuku, panas, memori, proses sebelumnya mati, crash log terakhir) dengan bukti baris mentah dan langkah berikutnya. Kegagalan pengumpulan tidak pernah dibaca bersih. `DiagnosticContextReader.kt` (baru) menambah konteks sekali baca: panas, memori, `ApplicationExitInfo`, crash log terbaru.
+- File diagnostik: laporan di atas, log mentah apa adanya di bawah `=== LOG`. Layar Diagnostik: vonis + temuan hasil terbaru, tombol Bagikan (FileProvider), Salin (ringkasan ke clipboard), Lihat. Service/AIDL/penyaring TIDAK berubah.
+- Tes +30 menurut hitungan `@Test` (`ReliefMathTest`, `LogcatAnalyzerTest`, `DiagnosticCaptureStoreTest`).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: relief = 5 berkas tema ke Batch 1.0.108 + hapus `ReliefBake.kt`/`ReliefMathTest.kt`; logcat = `DiagnosticCaptureStore.kt`, `DiagnosticsScreen.kt`, `strings.xml` ke 1.0.108 + hapus `LogcatAnalyzer.kt`, `DiagnosticContextReader.kt`, `LogcatAnalyzerTest.kt`.
+
 ## [UI] Tema ke-9 Sakura Midnight + ornamen bebas-kartu -- Batch 1.0.108 (2026-12-05)
 
 Permintaan user: pilih opsi 1 (Sakura Midnight) dari opsi tema berikutnya, sekalian memperbaiki ornamen yang terhalang kartu di atasnya.

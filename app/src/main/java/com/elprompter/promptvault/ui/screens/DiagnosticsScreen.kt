@@ -1,5 +1,6 @@
 package com.elprompter.promptvault.ui.screens
 
+import android.content.ClipData
 import android.content.Context
 import com.elprompter.promptvault.R
 import androidx.compose.foundation.LocalIndication
@@ -33,8 +34,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +47,7 @@ import androidx.work.WorkManager
 import com.elprompter.promptvault.shizuku.ShizukuManager
 import com.elprompter.promptvault.util.CrashLogger
 import com.elprompter.promptvault.util.DiagnosticCaptureStore
+import com.elprompter.promptvault.util.LogcatAnalyzer
 import com.elprompter.promptvault.data.SettingsRepository
 import com.elprompter.promptvault.worker.AutoSortWorker
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +82,11 @@ fun DiagnosticsScreen(
     var captureStatus by remember { mutableStateOf("") }
     var selectedCapture by remember { mutableStateOf<DiagnosticCaptureStore.Entry?>(null) }
     var openedCapture by remember { mutableStateOf<DiagnosticCaptureStore.Preview?>(null) }
+    // [Batch 1.0.109] Bagian laporan (vonis + temuan) dari hasil TERBARU: dibaca dari kepala file, jadi tetap tampil setelah layar dibuka lagi.
+    var latestHead by remember { mutableStateOf<String?>(null) }
+    val clipboard = LocalClipboard.current
+    val captureCopiedText = stringResource(id = R.string.diag_report_copied)
+    val captureShareFailedText = stringResource(id = R.string.diag_report_share_failed)
     val captureRunningText = stringResource(id = R.string.diag_capture_running)
     val captureSavedFmt = stringResource(id = R.string.diag_capture_saved_fmt)
     val captureNotReadyText = stringResource(id = R.string.diag_capture_err_not_ready)
@@ -96,7 +106,26 @@ fun DiagnosticsScreen(
                 DiagnosticCaptureStore.Outcome.STORAGE_FAILED -> captureStorageText
             }
             captures = withContext(Dispatchers.IO) { DiagnosticCaptureStore.list(context) }
+            latestHead = withContext(Dispatchers.IO) { captures.firstOrNull()?.let { DiagnosticCaptureStore.readSummary(context, it.uri) } }
             captureBusy = false
+        }
+    }
+    val onShareLatest: () -> Unit = {
+        val entry = captures.firstOrNull()
+        if (entry != null) {
+            scope.launch {
+                val intent = withContext(Dispatchers.IO) { DiagnosticCaptureStore.buildShareIntent(context, entry) }
+                if (intent != null) context.startActivity(intent) else captureStatus = captureShareFailedText
+            }
+        }
+    }
+    val onCopyLatest: () -> Unit = {
+        val head = latestHead
+        if (head != null) {
+            scope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, head)))
+                captureStatus = captureCopiedText
+            }
         }
     }
 
@@ -126,6 +155,7 @@ fun DiagnosticsScreen(
         )
         crashLogs = withContext(Dispatchers.IO) { CrashLogger.listLogs(context) }
         captures = withContext(Dispatchers.IO) { DiagnosticCaptureStore.list(context) }
+        latestHead = withContext(Dispatchers.IO) { captures.firstOrNull()?.let { DiagnosticCaptureStore.readSummary(context, it.uri) } }
     }
 
     LaunchedEffect(selectedLog) {
@@ -303,6 +333,35 @@ fun DiagnosticsScreen(
                 if (captureStatus.isNotEmpty()) {
                     Text(captureStatus, style = MaterialTheme.typography.bodySmall)
                 }
+                val digest = remember(latestHead) { latestHead?.let { LogcatAnalyzer.digest(it) } }
+                if (digest != null && captures.isNotEmpty()) {
+                    Text(stringResource(id = R.string.diag_report_latest_title), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        digest.verdictLine ?: stringResource(id = R.string.diag_report_no_verdict),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    digest.findingLines.take(REPORT_FINDINGS_SHOWN).forEach { line ->
+                        Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (digest.findingLines.size > REPORT_FINDINGS_SHOWN) {
+                        Text(
+                            stringResource(id = R.string.diag_report_more_fmt, digest.findingLines.size - REPORT_FINDINGS_SHOWN),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = onShareLatest, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(id = R.string.diag_report_share), maxLines = 1)
+                        }
+                        OutlinedButton(onClick = onCopyLatest, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(id = R.string.diag_report_copy), maxLines = 1)
+                        }
+                        OutlinedButton(onClick = { selectedCapture = captures.firstOrNull() }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(id = R.string.diag_report_view), maxLines = 1)
+                        }
+                    }
+                }
                 if (captures.isEmpty()) {
                     Text(stringResource(id = R.string.diag_capture_empty), style = MaterialTheme.typography.bodySmall)
                 } else {
@@ -357,6 +416,9 @@ fun DiagnosticsScreen(
     }
     }
 }
+
+/** Jumlah baris judul temuan yang ditampilkan di kartu hasil terbaru (sisanya ada di pratinjau/berkas). */
+private const val REPORT_FINDINGS_SHOWN = 5
 
 /**
  * [Pending queue P3 #6, dituntaskan 2026-08-22] Sebelumnya cuma tampilkan

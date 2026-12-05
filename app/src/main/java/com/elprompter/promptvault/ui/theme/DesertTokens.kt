@@ -6,19 +6,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.abs
@@ -393,23 +390,33 @@ private fun desertSprites(density: Density): DesertSprites {
     if (cached != null && cached.density == density.density) return cached
     val built = DesertSprites(
         density = density.density,
-        fan = renderDesertSprite(density, DesertTokens.FAN_SPRITE_DP, DesertTokens.FAN_SPRITE_DP) { spriteFan() },
+        fan = renderDesertSprite(density, DesertTokens.FAN_SPRITE_DP, DesertTokens.FAN_SPRITE_DP, glow = { spriteFanGlow() }) { spriteFan() },
         ripple = renderDesertSprite(density, DesertTokens.RIPPLE_SPRITE_WIDTH_DP, DesertTokens.RIPPLE_SPRITE_HEIGHT_DP) { spriteRipple() }
     )
     desertSpriteCache = built
     return built
 }
 
-private fun renderDesertSprite(density: Density, widthDp: Float, heightDp: Float, block: DrawScope.() -> Unit): ImageBitmap {
-    val wPx = DesertTokens.spritePx(widthDp, density.density)
-    val hPx = DesertTokens.spritePx(heightDp, density.density)
-    val image = ImageBitmap(wPx, hPx)
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(wPx.toFloat(), hPx.toFloat()), block)
-    return image
-}
+/**
+ * [Batch 1.0.109] Sprite dirender SEKALI lewat [renderReliefSprite]: [glow] = kilau halus (tanpa relief), [shapes] = bentuk keras yang
+ * diberi relief timbul (bayangan jatuh + tepi bawah-kanan digelapkan, di-bake ke bitmap yang sama).
+ */
+private fun renderDesertSprite(
+    density: Density,
+    widthDp: Float,
+    heightDp: Float,
+    glow: (DrawScope.() -> Unit)? = null,
+    shapes: (DrawScope.() -> Unit)? = null
+): ImageBitmap = renderReliefSprite(
+    density,
+    DesertTokens.spritePx(widthDp, density.density),
+    DesertTokens.spritePx(heightDp, density.density),
+    glow,
+    shapes
+)
 
-/** Kipas Art Deco di pojok kanan-atas sprite: kilau champagne, tiga busur konsentris, tujuh sinar bergantian panjang. */
-private fun DrawScope.spriteFan() {
+/** Kilau champagne di pojok kanan-atas sprite kipas: halus, TIDAK ikut diberi relief. */
+private fun DrawScope.spriteFanGlow() {
     val corner = Offset(size.width, 0f)
     val glowR = DesertTokens.FAN_SPRITE_DP.dp.toPx()
     val glow = Brush.radialGradient(
@@ -420,6 +427,11 @@ private fun DrawScope.spriteFan() {
         radius = glowR
     )
     drawRect(brush = glow, topLeft = Offset(size.width - glowR, 0f), size = Size(glowR, glowR))
+}
+
+/** Kipas Art Deco di pojok kanan-atas sprite: tiga busur konsentris, tujuh sinar bergantian panjang (bentuk keras, diberi relief). */
+private fun DrawScope.spriteFan() {
+    val corner = Offset(size.width, 0f)
     val stroke = Stroke(width = DESERT_HAIRLINE_DP.dp.toPx(), cap = StrokeCap.Round)
     val arcs = Path()
     for (i in 0 until FAN_ARC_COUNT) {

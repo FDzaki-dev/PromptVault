@@ -5,20 +5,17 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -499,9 +496,8 @@ private fun cardSprites(density: Density): CardSprites {
     if (cached != null && cached.density == density.density) return cached
     val built = CardSprites(
         density = density.density,
-        glow = renderSprite(density, CosmicTokens.CARD_SPRITE_WIDTH_DP, CosmicTokens.CARD_SPRITE_HEIGHT_DP) { spriteGlow() },
-        full = renderSprite(density, CosmicTokens.CARD_SPRITE_WIDTH_DP, CosmicTokens.CARD_SPRITE_HEIGHT_DP) {
-            spriteGlow()
+        glow = renderSprite(density, CosmicTokens.CARD_SPRITE_WIDTH_DP, CosmicTokens.CARD_SPRITE_HEIGHT_DP, glow = { spriteGlow() }),
+        full = renderSprite(density, CosmicTokens.CARD_SPRITE_WIDTH_DP, CosmicTokens.CARD_SPRITE_HEIGHT_DP, glow = { spriteGlow() }) {
             spriteConstellation()
         },
         orbit = renderSprite(density, CosmicTokens.CARD_ORBIT_SPRITE_DP, CosmicTokens.CARD_ORBIT_SPRITE_DP) { spriteOrbits() }
@@ -510,13 +506,23 @@ private fun cardSprites(density: Density): CardSprites {
     return built
 }
 
-private fun renderSprite(density: Density, widthDp: Float, heightDp: Float, block: DrawScope.() -> Unit): ImageBitmap {
-    val wPx = CosmicTokens.spritePx(widthDp, density.density)
-    val hPx = CosmicTokens.spritePx(heightDp, density.density)
-    val image = ImageBitmap(wPx, hPx)
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(wPx.toFloat(), hPx.toFloat()), block)
-    return image
-}
+/**
+ * [Batch 1.0.109] Sprite dirender SEKALI lewat [renderReliefSprite]: [glow] = kilau halus (tanpa relief), [shapes] = bentuk keras yang
+ * diberi relief timbul (bayangan jatuh + tepi bawah-kanan digelapkan, di-bake ke bitmap yang sama).
+ */
+private fun renderSprite(
+    density: Density,
+    widthDp: Float,
+    heightDp: Float,
+    glow: (DrawScope.() -> Unit)? = null,
+    shapes: (DrawScope.() -> Unit)? = null
+): ImageBitmap = renderReliefSprite(
+    density,
+    CosmicTokens.spritePx(widthDp, density.density),
+    CosmicTokens.spritePx(heightDp, density.density),
+    glow,
+    shapes
+)
 
 /** Kilau nebula oranye di pojok kanan-atas sprite (seperempat lingkaran berjari-jari = tinggi sprite). */
 private fun DrawScope.spriteGlow() {
