@@ -13,7 +13,7 @@ import kotlin.math.floor
 import kotlin.math.min
 
 /**
- * [Batch 1.0.109, diperkuat 1.0.110] Relief (timbul) untuk ornamen kartu semua tema berornamen (Cosmic, Forest, Desert, Burgundy, Sakura).
+ * [Batch 1.0.109, diperkuat 1.0.110 dan 1.0.111] Relief (timbul) untuk ornamen kartu semua tema berornamen (Cosmic, Forest, Desert, Burgundy, Sakura).
  *
  * Tujuan: ornamen di atas kartu tampak TERANGKAT dari permukaan kartu, bukan sekadar tergambar datar. Seluruh relief
  * di-BAKE SEKALI ke dalam sprite `ImageBitmap` yang sudah ada (cache per densitas di tiap berkas tema): bayangan, tepi gelap, dan
@@ -40,19 +40,19 @@ import kotlin.math.min
  */
 internal object ReliefMath {
     /** Alfa maksimum bayangan jatuh (hitam). */
-    const val SHADOW_ALPHA = 0.80f
+    const val SHADOW_ALPHA = 0.88f
 
     /** Alfa maksimum aura gelap tipis di semua sisi bentuk (hitam). */
-    const val HALO_ALPHA = 0.50f
+    const val HALO_ALPHA = 0.58f
 
     /** Alfa maksimum penggelap tepi bawah-kanan bentuk tebal (hitam). */
-    const val LOWLIGHT_ALPHA = 0.55f
+    const val LOWLIGHT_ALPHA = 0.65f
 
     /** Pelemahan alfa isi bentuk tebal (bukan tepi kiri-atas); 0 = tak ada. */
-    const val INTERIOR_DIM = 0.30f
+    const val INTERIOR_DIM = 0.36f
 
     /** Pelemahan tambahan alfa di tepi bawah-kanan bentuk tebal. */
-    const val SHADE_DIM = 0.40f
+    const val SHADE_DIM = 0.44f
 
     /** Jarak bayangan ke kanan-bawah, dp (searah cahaya dari kiri-atas). */
     const val OFFSET_DP = 2.2f

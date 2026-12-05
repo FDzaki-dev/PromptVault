@@ -225,6 +225,18 @@ class LogcatAnalyzerTest {
     }
 
     @Test
+    fun `a log line is counted by one finding only`() {
+        val report = LogcatAnalyzer.analyze(
+            raw(line('E', "Shizuku", "binderDied"), line('W', "WM-WorkerWrapper", "retry"), line('W', "libc", "x")),
+            ctx
+        )
+        assertTrue(codes(report).contains("SHIZUKU"))
+        assertTrue(codes(report).contains("WORKMANAGER"))
+        assertFalse(codes(report).contains("OTHER_ERRORS"))
+        assertTrue(report.findings.single { it.code == "OTHER_WARNINGS" }.title.contains("1 baris"))
+    }
+
+    @Test
     fun `known oem noise is info only and never raises the verdict`() {
         val report = LogcatAnalyzer.analyze(
             raw(

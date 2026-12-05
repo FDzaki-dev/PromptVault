@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI+Diagnostik] Relief timbul disempurnakan + perbaikan hitung temuan logcat -- Batch 1.0.111 (2026-12-06)
+
+Umpan balik user (HP): relief 1.0.110 "dikit lagi sempurna". CI run 114 (Batch 1.0.110): semua exit 0 kecuali tes unit (1 gagal dari 352), SpotBugs 0, detekt 0, lint 0 error. Tes gagal: `LogcatAnalyzerTest.known oem noise...` = bug nyata yang juga tampak di HP (log tetap "MASALAH" padahal bising sudah dikenali).
+
+- Bug `LogcatAnalyzer.pick`: baris yang sudah diklaim satu temuan ikut dihitung lagi oleh temuan umum (`OTHER_ERRORS`/`OTHER_WARNINGS`), jadi bising OEM tetap menaikkan vonis. Kini satu baris hanya dihitung satu temuan; tes regresi baru (352 -> 353).
+- Relief: sentuhan akhir, semua tetap hitam/pengurangan alfa (kontras aman): bayangan 0,80 -> 0,88, aura 0,50 -> 0,58, penggelap tepi bawah-kanan 0,55 -> 0,65, pelemahan isi 0,30 -> 0,36 dan tepi bawah-kanan 0,40 -> 0,44.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `ReliefBake.kt` ke 1.0.110; `LogcatAnalyzer.kt` + tes ke 1.0.110.
+
 ## [UI+Diagnostik] Relief timbul diperkuat + bising OEM tak lagi jadi "MASALAH" -- Batch 1.0.110 (2026-12-06)
 
 Umpan balik user (HP): relief 1.0.109 "kurang banget" timbulnya. CI run 113 (Batch 1.0.109): semua exit 0, 349 tes LULUS, ArchUnit 8/0, detekt 0, lint 0 error; SpotBugs 2 (`RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` `File.mkdirs()/delete()` di `buildShareIntent`), ditutup. Laporan logcat pertama dari HP berfungsi (vonis, konteks, riwayat proses) tetapi baris E bising OEM salah dihitung "MASALAH".

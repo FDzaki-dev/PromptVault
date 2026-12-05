@@ -240,10 +240,11 @@ object LogcatAnalyzer {
     private val WARN_UP = setOf('W', 'E', 'F', 'A')
     private val ERROR_UP = setOf('E', 'F', 'A')
 
+    /** Ambil baris yang lolos [test] dan BELUM diklaim temuan lain, lalu tandai terpakai: satu baris hanya dihitung satu temuan. */
     private fun pick(lines: List<LogLine>, used: BooleanArray, test: (LogLine) -> Boolean): List<LogLine> {
         val out = ArrayList<LogLine>()
         for (i in lines.indices) {
-            if (test(lines[i])) {
+            if (!used[i] && test(lines[i])) {
                 out.add(lines[i])
                 used[i] = true
             }
