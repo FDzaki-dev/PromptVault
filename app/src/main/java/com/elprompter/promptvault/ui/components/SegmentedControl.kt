@@ -33,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
@@ -48,8 +50,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.elprompter.promptvault.ui.theme.DepthSize
+import com.elprompter.promptvault.ui.theme.DepthSpec
 import com.elprompter.promptvault.ui.theme.LocalDepthSpec
 import com.elprompter.promptvault.ui.theme.depthInset
+import com.elprompter.promptvault.ui.theme.depthPressOverlay
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -64,7 +68,9 @@ import kotlinx.coroutines.launch
  * - Warna aksen label HANYA tampak di dalam lensa (salinan label beraksen dipotong ke area lensa), sehingga huruf yang separuh
  *   tertutup lensa separuh beraksen, sama seperti video.
  * - Kedalaman: bar adalah SATU permukaan timbul utuh (tanpa sekat atau blok per tab); lensa = satu-satunya sumur CEKUNG ([depthInset]) di
- *   dalamnya. Lensa berukuran tetap (di-bake sekali) lalu digeser/diskalakan lewat layer grafis, jadi tidak ada bake ulang selama seretan.
+ *   dalamnya. Sumur DIPERDALAM (Batch 1.0.106): badan lebih gelap ([deepWell]), bayangan dalam penuh, bibir bawah-kanan lebih terang, plus
+ *   lapisan bayangan dalam kedua yang tebal ([depthPressOverlay] LARGE) di atas badan. Lensa berukuran tetap (di-bake sekali) lalu
+ *   digeser/diskalakan lewat layer grafis, jadi tidak ada bake ulang selama seretan.
  *
  * Mode gulir: bila label terpanjang + [EQUAL_MIN_SIDE_PADDING] x 2 tidak muat di bagian sama-rata (diukur dengan teks nyata), tab memakai
  * lebar alami di `horizontalScroll` dan tab terpilih digulirkan ke area terlihat (perilaku Batch 1.0.103). Di mode ini geseran jari
@@ -166,7 +172,8 @@ private fun TabLens(
     modifier: Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    val spec = LocalDepthSpec.current
+    val baseSpec = LocalDepthSpec.current
+    val wellSpec = remember(baseSpec) { baseSpec.deepWell() }
     val cellShape = MaterialTheme.shapes.small
     val labelStyle = MaterialTheme.typography.titleSmall
     val labelModifier = Modifier.padding(
@@ -199,7 +206,11 @@ private fun TabLens(
                     Text(label, color = colors.onSurface, style = labelStyle, maxLines = 1, modifier = labelModifier)
                 }
             }
-            Box(modifier = Modifier.depthInset(spec, cellShape, DepthSize.WELL))
+            Box(
+                modifier = Modifier
+                    .depthInset(wellSpec, cellShape, DepthSize.WELL)
+                    .depthPressOverlay(wellSpec, cellShape, DepthSize.LARGE) { 1f }
+            )
             options.forEachIndexed { index, label ->
                 Box(
                     modifier = Modifier.clearAndSetSemantics { }.accentClip(state, index),
@@ -415,10 +426,9 @@ private fun Modifier.lensGestures(
                     break
                 }
                 if (dragEnabled) {
-                    val x = change.position.x - insetPx
-                    if (x != lastX) {
-                        lastX = x
-                        state.follow(x)
+                    if (change.positionChanged()) {
+                        lastX = change.position.x - insetPx
+                        state.follow(lastX)
                     }
                 } else if (change.isConsumed || (change.position - down.position).getDistance() > slop) {
                     break
@@ -461,6 +471,19 @@ internal fun tabCellLefts(cellWidths: IntArray, gap: Int, layoutWidth: Int): Int
     }
 }
 
+/**
+ * Spesifikasi sumur lensa yang diperdalam: badan digelapkan ke arah warna bayangan tema, bayangan dalam penuh (alfa 1), sorot dan bibir
+ * terang bawah-kanan diperkuat supaya dinding sumur terbaca jelas di atas bar timbul. Warna badan bar dan bayangan tema TIDAK berubah.
+ */
+internal fun DepthSpec.deepWell(): DepthSpec = copy(
+    wellDark = lerpColor(wellDark, shadow, DEEP_BODY_DARKEN),
+    wellLight = lerpColor(wellLight, shadow, DEEP_BODY_DARKEN * DEEP_LIGHT_END_SHARE),
+    insetShadowAlpha = 1f,
+    insetHighlightAlpha = (insetHighlightAlpha * DEEP_HIGHLIGHT_BOOST).coerceAtMost(1f),
+    lipDarkAlpha = (lipDarkAlpha * DEEP_LIP_DARK_BOOST).coerceAtMost(1f),
+    lipLightAlpha = (lipLightAlpha * DEEP_LIP_LIGHT_BOOST).coerceAtMost(1f)
+)
+
 /** Regangan lensa 0..[LENS_STRETCH_MAX] menurut kecepatan ([speedDpPerSecond] dp per detik); mencapai maksimum di [STRETCH_FULL_DP_PER_S]. */
 internal fun tabStretchFraction(speedDpPerSecond: Float): Float =
     (abs(speedDpPerSecond) / STRETCH_FULL_DP_PER_S).coerceIn(0f, 1f) * LENS_STRETCH_MAX
@@ -492,6 +515,13 @@ private const val LENS_STRETCH_MAX = 0.12f
 private const val STRETCH_FULL_DP_PER_S = 2400f
 
 private const val NO_INDEX = -1
+
+/** Penguatan sumur lensa (lihat [deepWell]): porsi penggelapan badan, bagian ujung terang yang ikut digelapkan, dan pengali sorot/bibir. */
+private const val DEEP_BODY_DARKEN = 0.55f
+private const val DEEP_LIGHT_END_SHARE = 0.7f
+private const val DEEP_HIGHLIGHT_BOOST = 1.6f
+private const val DEEP_LIP_DARK_BOOST = 1.3f
+private const val DEEP_LIP_LIGHT_BOOST = 1.8f
 
 private val PRESS_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.62f, stiffness = 420f)
 private val RELEASE_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.72f, stiffness = 380f)

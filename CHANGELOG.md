@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Sumur lensa navbar diperdalam + tutup temuan SpotBugs run 109 -- Batch 1.0.106 (2026-12-05)
+
+Permintaan user: "sumur cekung kurang berasa, perkuat". CI run 109 (Batch 1.0.105): 297 tes, ArchUnit, detekt, lint 0 error semuanya hijau; SpotBugs 4 temuan di `SegmentedControl.kt`.
+
+- `SegmentedControl`: sumur lensa memakai `DepthSpec.deepWell()` (badan lebih gelap, bayangan dalam penuh, sorot/bibir diperkuat) + lapisan bayangan dalam kedua yang tebal (`depthPressOverlay` LARGE) di atas badan. Di-bake sekali, tanpa bake ulang saat seret; label aksen tidak ikut digelapkan.
+- `FE_FLOATING_POINT_EQUALITY` (gestur): `x != lastX` diganti `change.positionChanged()`.
+- `config/spotbugs/exclude.xml`: `SegmentedControl` masuk regex `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` grup G (3x di `TabLens`, panggilan `Box(`).
+- Tes +2 (`deepWell` di `SegmentedLayoutTest`), 297 -> 299 menurut hitungan `@Test`.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `SegmentedControl.kt` ke Batch 1.0.105.
+
 ## [UI] Koreksi navbar: satu bar utuh, bukan sekat-sekat -- Batch 1.0.105 (2026-12-05)
 
 Video hasil 1.0.104: lensa seret dan aksen berfungsi, tetapi tiap tab tampil sebagai kotak timbul terpisah. Ekspektasi user: satu navbar utuh seperti video referensi, hanya lensanya yang cekung.

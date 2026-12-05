@@ -178,10 +178,14 @@
          Java yang bisa null (hanya tipe non-null Kotlin, `tint ?: colors.primary`, modifier Compose); proyek 0 berkas .java dan 0 `!!`;
          setelah blok ini berlaku, kelas-kelas di atas tidak lagi muncul di laporan (run 44 hanya menyisakan GroupedListRow, yang baru
          memakai state tekan sejak Batch 1.0.35). Hanya baris itu yang temuannya hilang bila blok ini cocok; bila laporan berikutnya masih
+         menampilkannya, regex Class tidak cocok.
+         Tambahan Batch 1.0.106: ui.components.SegmentedControl (laporan CI run 109, 3x di TabLens: baris 188 x2 dan 205, yaitu panggilan `Box(`
+         dengan modifier bersaksi `remember { BringIntoViewRequester() }` dan `Modifier.clearAndSetSemantics`). Pola artefak (1) di atas: berkas itu
+         100% Kotlin tanpa `!!`, tanpa API platform Java yang bisa null (hanya Compose, `Animatable`, `kotlinx.coroutines`). Bila laporan berikutnya masih
          menampilkannya, regex Class tidak cocok. -->
     <Match>
         <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
-        <Class name="~com\.elprompter\.promptvault\.(MainActivity|data\.(BackupManager|LegacyDataMigration|MoveHistoryRepository|RuleRepository)|ui\.(MainViewModel|components\.(GroupedListRow|TactileSwitch)|screens\.(ActivityLog|AddEditRule|Diagnostics|Home|Onboarding|RuleList|Settings)Screen)|util\.FileSorter|worker\.(AutoSortWorker|ScanExecution|WorkScheduler))(Kt)?(\$.*)?"/>
+        <Class name="~com\.elprompter\.promptvault\.(MainActivity|data\.(BackupManager|LegacyDataMigration|MoveHistoryRepository|RuleRepository)|ui\.(MainViewModel|components\.(GroupedListRow|SegmentedControl|TactileSwitch)|screens\.(ActivityLog|AddEditRule|Diagnostics|Home|Onboarding|RuleList|Settings)Screen)|util\.FileSorter|worker\.(AutoSortWorker|ScanExecution|WorkScheduler))(Kt)?(\$.*)?"/>
     </Match>
 
     <!-- H. FileSorter dan UpdateRepository, dibaca satu per satu:
