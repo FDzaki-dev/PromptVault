@@ -145,9 +145,6 @@
     <string name="settings_saf_change_folder">Ganti Folder</string>
     <string name="settings_saf_reset_folder">Kembali ke Downloads</string>
     <string name="settings_saf_pick_folder">Pilih Folder</string>
-    <string name="settings_shizuku_section_title">Shizuku</string>
-    <string name="settings_shizuku_section_desc">Izin Shizuku dan path direktori tujuan lewat Shizuku dipisah ke halaman Shizuku sendiri. Tidak ada yang berubah pada cara sortir sampai kamu mengaktifkannya di sana.</string>
-    <string name="settings_shizuku_open_button">Buka Halaman Shizuku</string>
     <string name="settings_shizuku_status_binding">Menyambungkan…</string>
     <string name="settings_shizuku_status_not_running">Shizuku belum jalan / belum terpasang</string>
     <string name="settings_shizuku_status_not_installed">Status belum dicek</string>
@@ -160,7 +157,7 @@
     <string name="settings_shizuku_path_placeholder">/storage/emulated/0/NamaFolderKamu</string>
     <string name="settings_shizuku_save_path">Simpan Path</string>
     <string name="shizuku_title">Shizuku</string>
-    <string name="shizuku_intro">Semua pengaturan Shizuku ada di halaman ini, terpisah dari Pengaturan umum. Izin Shizuku TIDAK mengubah cara sortir: file tetap langsung disortir ke folder tujuan biasa sampai kamu sendiri mengaktifkan folder tujuan Shizuku dan menyimpan path-nya.</string>
+    <string name="shizuku_intro">Semua pengaturan Shizuku ada di tab ini, terpisah dari Pengaturan umum. Izin Shizuku TIDAK mengubah cara sortir: file tetap langsung disortir ke folder tujuan biasa sampai kamu sendiri mengaktifkan folder tujuan Shizuku dan menyimpan path-nya.</string>
     <string name="shizuku_perm_title">Status &amp; Izin</string>
     <string name="shizuku_perm_indicator_fmt">Izin Shizuku: %1$s</string>
     <string name="shizuku_perm_granted">Diberikan</string>
@@ -232,7 +229,7 @@
     <string name="diag_crashlog_more_fmt">+ %1$d log lainnya (lihat file manager)</string>
     <string name="diag_capture_title_fmt">Pengumpulan Performa (%1$d/%2$d)</string>
     <string name="diag_capture_desc">Ambil snapshot sekali jalan (bukan streaming) lewat Shizuku: logcat proses app ini, disaring hanya peringatan/error dan status app sendiri (frame terlewat, GC, WorkManager, Shizuku), untuk melihat apa yang memberatkan performa. Tersimpan di Documents/PromptVault/diagnostics/, maksimal 50 file (yang tertua dihapus otomatis).</string>
-    <string name="diag_capture_shizuku_required">Shizuku belum siap. Jalankan Shizuku dan beri izin di Pengaturan &gt; Shizuku.</string>
+    <string name="diag_capture_shizuku_required">Shizuku belum siap. Jalankan Shizuku dan beri izin di Beranda &gt; tab Shizuku.</string>
     <string name="diag_capture_logcat_button">Kumpulkan Logcat App</string>
     <string name="diag_capture_running">Mengumpulkan…</string>
     <string name="diag_capture_saved_fmt">Tersimpan: %1$s</string>
@@ -265,8 +262,8 @@
     <string name="pandu_section2_title">2. Checklist setup pertama kali</string>
     <string name="pandu_section2_body">(1) Beri izin penyimpanan saat diminta. (2) Buka \"Kelola Rule\" -&gt; \"Tambah Rule\", isi pattern (mis. *.pdf) dan nama folder tujuan — ada live preview file mana saja di Downloads yang cocok SEBELUM disimpan. (3) Tekan \"Scan Sekarang\" di Home untuk uji coba manual pertama kali, atau tunggu auto-sort jalan sendiri sesuai interval di Pengaturan.</string>
     <string name="pandu_section3_title">3. Ke mana file disortir?</string>
-    <string name="pandu_section3_body">Default: Downloads/PromptVault/&lt;nama rule&gt;/, dibuat otomatis, tidak perlu setup apapun. Dua opsi lanjutan di Pengaturan kalau kamu butuh tujuan lain: \"Folder Tujuan Kustom\" (SAF, termasuk kartu SD — subfolder \"PromptVault\" dibuat otomatis juga di dalamnya) atau \"Shizuku\" (halaman Pengaturan &gt; Shizuku; butuh aplikasi Shizuku terpasang &amp; jalan).</string>
-    <string name="pandu_warning_shizuku">Khusus Mode Shizuku: folder ROOT tujuan HARUS SUDAH ADA secara fisik SEBELUM diisi di Pengaturan &gt; Shizuku — buat dulu sendiri lewat file manager. Sortify TIDAK PERNAH membuat folder root lewat Shizuku sendiri. Kalau folder belum ada, scan akan GAGAL dengan pesan error yang jelas, bukan membuatkannya diam-diam. (Folder Tujuan Kustom via SAF di atas beda — root-nya DIBUAT OTOMATIS.)</string>
+    <string name="pandu_section3_body">Default: Downloads/PromptVault/&lt;nama rule&gt;/, dibuat otomatis, tidak perlu setup apapun. Dua opsi lanjutan di Pengaturan kalau kamu butuh tujuan lain: \"Folder Tujuan Kustom\" (SAF, termasuk kartu SD — subfolder \"PromptVault\" dibuat otomatis juga di dalamnya) atau \"Shizuku\" (tab Shizuku di Beranda; butuh aplikasi Shizuku terpasang &amp; jalan).</string>
+    <string name="pandu_warning_shizuku">Khusus Mode Shizuku: folder ROOT tujuan HARUS SUDAH ADA secara fisik SEBELUM diisi di Beranda &gt; tab Shizuku — buat dulu sendiri lewat file manager. Sortify TIDAK PERNAH membuat folder root lewat Shizuku sendiri. Kalau folder belum ada, scan akan GAGAL dengan pesan error yang jelas, bukan membuatkannya diam-diam. (Folder Tujuan Kustom via SAF di atas beda — root-nya DIBUAT OTOMATIS.)</string>
     <string name="pandu_section4_title">4. Kalau nama file sudah ada di tujuan</string>
     <string name="pandu_section4_body">Diatur di Pengaturan -&gt; \"Kalau Nama File Sudah Ada di Tujuan\", 3 pilihan: \"Ganti nama otomatis\" (default, paling aman — file baru dapat nama lain, tidak ada yang hilang), \"Lewati\" (file baru tidak dipindah, file lama di tujuan tidak disentuh), \"Timpa\" (file lama di tujuan DIHAPUS PERMANEN dan TIDAK BISA di-undo — pilih ini hanya kalau kamu yakin).</string>
     <string name="pandu_section5_title">5. Auto-sort &amp; notifikasi latar belakang</string>

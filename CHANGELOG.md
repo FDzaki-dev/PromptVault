@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Tab Shizuku di navbar Beranda, geser antar tab, navbar bisa digulir -- Batch 1.0.103 (2026-12-05)
+
+Permintaan user (instal diam-diam sudah berhasil di HP): (1) pindahkan tab Shizuku ke navbar Beranda, (2) tambah mekanisme slide antar tab (bukan hanya ketuk), (3) navbar bisa bergulir ke samping bila tidak muat.
+
+- `HomeScreen`: navbar = 3 tab (Beranda, Tampilan, Shizuku) di atas `HorizontalPager`. Pager = sumber kebenaran: geser ATAU ketuk (`animateScrollToPage`), indikator navbar mengikuti `targetPage`, halaman tersimpan saat rotasi. Judul/subjudul/navbar tetap di atas; tiap halaman menggulir sendiri; padding horizontal 16dp pindah ke dalam halaman (bayangan kartu tidak terpotong klip pager). Jarak vertikal sama dengan sebelumnya.
+- `ShizukuScreen.kt` -> `ShizukuTab.kt`: hanya isi halaman (tanpa Scaffold/tombol kembali/rute); logika dan string tidak berubah. Diisi ke `HomeScreen` lewat slot `shizukuContent` dari `MainActivity` (state Shizuku dikumpulkan di dalam slot). Rute `shizuku` dan kartu tautan "Buka Halaman Shizuku" di Pengaturan dihapus.
+- `SegmentedControl`: bila label terpanjang tidak muat di bagian sama-rata (diukur dengan `rememberTextMeasurer`), segmen memakai lebar alami di `Row` `horizontalScroll`; segmen terpilih otomatis digulirkan ke area terlihat. Bila muat, tampilan lama tidak berubah. Berlaku juga untuk tab Log/Pemulihan/Undo.
+- Teks petunjuk lokasi diperbarui ke "Beranda > tab Shizuku": `strings.xml` (4 string; 3 string tak terpakai dihapus), `FileSorter.kt` (5 pesan log), `MainViewModel.kt` (1 pesan).
+- Tidak dilakukan: geser antar tab di `ActivityLogScreen` (sapuan baris Undo bisa bentrok).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Tes tetap 289 (tanpa tes baru; logika ukur/gulir butuh Compose). Rollback: kembalikan 8 berkas (`ShizukuScreen.kt` kembali, `ShizukuTab.kt` dihapus) ke Batch 1.0.102.
+
 ## [SHIZUKU] Izin otomatis + umpan balik nyata di halaman Shizuku -- Batch 1.0.102 (2026-12-05)
 
 Laporan user + `diag_logcat_20261205_074227` (app 1.0.339, Android 16, Infinix X6855): "izin Shizuku tidak pernah didapat otomatis, dan sesudah diberikan tombol Cek Ulang Status tidak berguna, tanpa toast". Bukti log: `ShizukuProvider: binder received` tepat saat start, tetapi TIDAK ada permintaan izin sama sekali. Akar: status berhenti di `PERMISSION_DENIED` (tidak ada yang pernah memanggil `requestPermission`), padahal instal diam-diam (1.0.99/1.0.101) mensyaratkan `READY`; tombol-tombol halaman Shizuku tidak memberi umpan balik apa pun.

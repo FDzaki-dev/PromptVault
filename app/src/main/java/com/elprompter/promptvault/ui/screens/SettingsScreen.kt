@@ -108,9 +108,6 @@ fun SettingsScreen(
     vaultRestoreOffer: MainViewModel.VaultRestoreOfferUi?,
     onConfirmVaultRestore: () -> Unit,
     onDismissVaultRestore: () -> Unit,
-    // [Batch 1.0.74] Seluruh pengaturan Shizuku (izin, path direktori, dumpsys) pindah ke ShizukuScreen; di sini
-    // tinggal pintu masuknya.
-    onOpenShizuku: () -> Unit,
     // [Fitur baru, batch "Panduan User Baru" 2026-08-17] Entry point kedua ke
     // PanduanScreen (yang pertama ada di grouped menu Home) -- ditaruh di
     // sini juga krn Pengaturan adalah layar yang paling sering dibuka user
@@ -629,20 +626,6 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                    }
-                }
-                // [Batch 1.0.74] Pintu masuk ke halaman Shizuku (izin, path direktori tujuan, dumpsys). Dulu kartu ini memuat
-                // toggle + path + tombol izin sekaligus; dipisah supaya mengaktifkan izin tidak mewajibkan path.
-                VaultCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionHeader(
-                            title = stringResource(R.string.settings_shizuku_section_title),
-                            description = stringResource(R.string.settings_shizuku_section_desc)
-                        )
-                        OutlinedButton(
-                            onClick = onOpenShizuku,
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
-                        ) { Text(stringResource(R.string.settings_shizuku_open_button)) }
                     }
                 }
             }

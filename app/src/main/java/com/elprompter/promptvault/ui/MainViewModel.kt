@@ -947,7 +947,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val failure: String? = if (!ShizukuManager.awaitReady(SILENT_READY_WAIT_MS, SHIZUKU_PERMISSION_WAIT_MS)) {
                     val status = ShizukuManager.status.value
                     "Shizuku belum siap (status $status)" +
-                        if (status == ShizukuManager.Status.PERMISSION_DENIED) ": izin belum diberikan, buka halaman Shizuku" else ""
+                        if (status == ShizukuManager.Status.PERMISSION_DENIED) ": izin belum diberikan, buka Beranda > tab Shizuku" else ""
                 } else {
                     onSilentStarted()
                     val result = withContext(Dispatchers.IO) { ShizukuManager.installApkSilently(filePath) }

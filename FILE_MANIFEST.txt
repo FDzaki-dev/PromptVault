@@ -1,5 +1,5 @@
 # FILE_MANIFEST.txt -- Sortify (dulu PromptVault)
-# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.99, 2026-12-04
+# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.103, 2026-12-05
 
 .github/workflows/android-artifact.yml
 .github/workflows/build.yml
@@ -16,6 +16,8 @@ app/lint.xml
 app/proguard-rules.pro
 app/src/main/AndroidManifest.xml
 app/src/main/aidl/com/elprompter/promptvault/shizuku/IFileOpsService.aidl
+app/src/main/java/androidx/compose/material/icons/automirrored/filled/AppIconsAutoMirrored.kt
+app/src/main/java/androidx/compose/material/icons/filled/AppIconsFilled.kt
 app/src/main/java/com/elprompter/promptvault/MainActivity.kt
 app/src/main/java/com/elprompter/promptvault/PromptVaultApp.kt
 app/src/main/java/com/elprompter/promptvault/data/ActivityLogEntry.kt
@@ -66,9 +68,10 @@ app/src/main/java/com/elprompter/promptvault/ui/screens/OnboardingScreen.kt
 app/src/main/java/com/elprompter/promptvault/ui/screens/PanduanScreen.kt
 app/src/main/java/com/elprompter/promptvault/ui/screens/RuleListScreen.kt
 app/src/main/java/com/elprompter/promptvault/ui/screens/SettingsScreen.kt
-app/src/main/java/com/elprompter/promptvault/ui/screens/ShizukuScreen.kt
+app/src/main/java/com/elprompter/promptvault/ui/screens/ShizukuTab.kt
 app/src/main/java/com/elprompter/promptvault/ui/screens/SkippedFilesScreen.kt
 app/src/main/java/com/elprompter/promptvault/ui/screens/StatisticsScreen.kt
+app/src/main/java/com/elprompter/promptvault/ui/theme/BurgundyTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/Color.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/CosmicTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/CupertinoTokens.kt
@@ -123,6 +126,9 @@ app/src/test/java/com/elprompter/promptvault/data/SettingsRepositoryConstantsTes
 app/src/test/java/com/elprompter/promptvault/shizuku/DiagnosticCommandsTest.kt
 app/src/test/java/com/elprompter/promptvault/shizuku/ShizukuStatusPermissionTest.kt
 app/src/test/java/com/elprompter/promptvault/shizuku/SilentInstallTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/AppIconsTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/BurgundyPaletteContrastTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/BurgundyTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/CosmicTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/DepthTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/DesertPaletteContrastTest.kt

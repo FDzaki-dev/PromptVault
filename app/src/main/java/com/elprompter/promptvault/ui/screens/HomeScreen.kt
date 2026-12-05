@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,9 +43,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +68,7 @@ import com.elprompter.promptvault.ui.components.ThemeStyleToggle
 import com.elprompter.promptvault.ui.components.VaultCard
 import com.elprompter.promptvault.ui.theme.TactileTokens
 import com.elprompter.promptvault.ui.theme.VaultTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -101,7 +104,10 @@ fun HomeScreen(
     // [Batch 1.0.82] Versi rilis baru yang sudah diketahui (null = tidak ada). Bila ada, kartu kecil "Update vX" muncul di baris
     // judul (tanpa menambah tinggi Beranda) dan membuka Pengaturan, tempat kartu Pembaruan kini berada paling atas.
     availableUpdateVersion: String? = null,
-    onOpenUpdate: () -> Unit = {}
+    onOpenUpdate: () -> Unit = {},
+    // [Batch 1.0.103] Isi tab ketiga (Shizuku). Berupa slot supaya HomeScreen tidak bergantung pada ShizukuManager/ViewModel: pemanggil
+    // (MainActivity) mengumpulkan state Shizuku DI DALAM lambda ini, jadi hanya tab Shizuku yang terkomposisi ulang saat statusnya berubah.
+    shizukuContent: @Composable () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     // [v8.0.0] Riwayat panjang Insiden #9/#10 (baseColor vs wash gradient,
@@ -136,6 +142,10 @@ fun HomeScreen(
         snackbarHostState.showSnackbar(feedback.message)
     }
 
+    // [Batch 1.0.103] Pager = sumber kebenaran tab aktif (geser ATAU ketuk). `rememberPagerState` menyimpan halaman saat rotasi.
+    val pagerState = rememberPagerState(pageCount = { HOME_TAB_COUNT })
+    val pagerScope = rememberCoroutineScope()
+
     Scaffold(
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
@@ -155,11 +165,8 @@ fun HomeScreen(
                 // gelap, lihat Color.kt) -- konsisten dgn seluruh layar app,
                 // bukan wash gradient/tekstur.
         ) {
-        // UI-01 fix: Column body Home sekarang scrollable (verticalScroll).
-        // Sebelumnya fillMaxSize() tanpa scroll -- di layar pendek/landscape/
-        // font scale besar, menu bawah bisa terdorong keluar viewport. CTA &
-        // grouped menu tetap sebagai item normal di dalam Column yang sama,
-        // hirarki visual tidak berubah.
+        // UI-01 fix: isi tiap tab scrollable (verticalScroll). Sebelumnya fillMaxSize() tanpa scroll -- di layar pendek/landscape/
+        // font scale besar, menu bawah bisa terdorong keluar viewport.
         //
         // [Batch 1.0.79] Tab Beranda kembali MUAT satu layar (menu Diagnostik tanpa menggulir). Akar: Batch 1.0.70 menambah padding vertikal
         // 4dp di sekeliling tiap `VaultCard` (2 kartu di sini = +16dp) sementara jarak antar-elemen tetap 16dp, sehingga total tinggi
@@ -171,153 +178,184 @@ fun HomeScreen(
         // (Pengaturan, Panduan, Diagnostik) dalam kartu terpisah dan berwarna netral. Anggaran tinggi (PERKIRAAN dari struktur, belum diukur di HP):
         // kartu ringkasan 142 -> 112dp (4 baris teks jadi 1 baris angka + 1 baris status), kartu menu kedua +20dp (8dp padding kartu + 12dp jarak),
         // jadi total sekitar 10dp LEBIH PENDEK dari Batch 1.0.79. Jangan menambah baris/label di Beranda tanpa menghitung ulang.
+        //
+        // [Batch 1.0.103] Navbar = 3 tab (Beranda, Tampilan, Shizuku) di atas `HorizontalPager`: bisa digeser ke kiri/kanan DAN diketuk
+        // (pager = sumber kebenaran; indikator navbar mengikuti `targetPage`, ketukan memanggil `animateScrollToPage`). Judul, subjudul, dan
+        // navbar sekarang tetap di atas (tidak ikut menggulir); tiap halaman menggulir sendiri. Geometri vertikal SAMA dengan sebelumnya: jarak antar-elemen
+        // 12dp, padding atas 12dp, padding bawah halaman 12dp, sehingga tab Beranda tetap muat satu layar seperti hitungan 1.0.81. Padding horizontal 16dp
+        // dipindah KE DALAM halaman (pager selebar layar) supaya bayangan/ornamen kartu di sisi kiri-kanan tidak terpotong klip pager.
+        // Posisi halaman ikut tersimpan saat rotasi (saver bawaan `rememberPagerState`).
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 12.dp)
-                .verticalScroll(rememberScrollState()),
+                .padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // [Batch 1.0.82] Baris judul: nama aplikasi di kiri, kartu update (hanya bila ada rilis baru) di kanan. Tinggi baris =
-            // tinggi judul (kartu 32dp < baris `headlineMedium`), jadi Beranda tetap muat satu layar.
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = colors.onBackground,
-                    modifier = Modifier.weight(1f)
-                )
-                if (availableUpdateVersion != null) {
-                    UpdateChip(version = availableUpdateVersion, onClick = onOpenUpdate)
-                }
-            }
-            Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-
-            // [v8.23.2] Tab "Tampilan" sekarang LIVE -- ThemeStyleToggle
-            // baca/tulis lewat param themeStyle/onSelectThemeStyle (dari
-            // MainViewModel.themeStyle, DataStore), bukan lagi remember lokal.
-            var selectedHomeTab by remember { mutableIntStateOf(0) }
-            SegmentedControl(
-                options = listOf(stringResource(R.string.home_tab_beranda), stringResource(R.string.home_tab_tampilan)),
-                selectedIndex = selectedHomeTab,
-                onSelect = { selectedHomeTab = it }
-            )
-
-            if (selectedHomeTab == 1) {
-                ThemeStyleToggle(
-                    selected = themeStyle,
-                    onSelect = onSelectThemeStyle
-                )
-            } else {
-
-            // [v8.36.1] Balik ke `VaultCard()` polos -- `VaultCard` sendiri
-            // sekarang sudah pakai `stackedCardsTopLeft` (lihat `VaultCard.
-            // kt`), jadi pemanggilan `TactileSurface` langsung khusus di
-            // sini (batch sebelumnya) sudah tidak perlu lagi.
-            VaultCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // [Batch 1.0.81] Level 1: tiga angka besar sejajar (mudah dipindai) menggantikan 4 baris ikon + label + nilai.
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricCell(value = "$ruleCount", label = stringResource(R.string.home_stat_rule_active), modifier = Modifier.weight(1f))
-                        MetricCell(value = "${homeStats.thisWeek}", label = stringResource(R.string.home_stat_sorted_week_label), modifier = Modifier.weight(1f))
-                        MetricCell(value = "${homeStats.thisMonth}", label = stringResource(R.string.home_stat_sorted_month_label), modifier = Modifier.weight(1f))
-                    }
-                    // Status Auto-Sort: aksen primary saat aktif, netral saat nonaktif (dulu hanya tulisan "OFF").
-                    StatusRow(
-                        active = autoSortEnabled,
-                        text = if (autoSortEnabled) stringResource(R.string.home_stat_autoscan_interval_fmt, intervalMinutes) else stringResource(R.string.home_stat_autoscan_off)
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // [Batch 1.0.82] Baris judul: nama aplikasi di kiri, kartu update (hanya bila ada rilis baru) di kanan. Tinggi baris =
+                // tinggi judul (kartu 32dp < baris `headlineMedium`), jadi Beranda tetap muat satu layar.
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colors.onBackground,
+                        modifier = Modifier.weight(1f)
                     )
-                    if (lastScanSummary != null) {
-                        Text(lastScanSummary, style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
-                    }
-                    if (hasSkippedFiles) {
-                        TextButton(onClick = onOpenSkippedFiles, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(16.dp))
-                            Text(stringResource(R.string.home_skipped_files_button), color = colors.secondary, style = MaterialTheme.typography.bodyMedium)
-                        }
+                    if (availableUpdateVersion != null) {
+                        UpdateChip(version = availableUpdateVersion, onClick = onOpenUpdate)
                     }
                 }
+                Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+
+                // [v8.23.2] Tab "Tampilan" LIVE -- ThemeStyleToggle baca/tulis lewat param themeStyle/onSelectThemeStyle
+                // (dari MainViewModel.themeStyle, DataStore), bukan remember lokal.
+                val tabLabels = listOf(
+                    stringResource(R.string.home_tab_beranda),
+                    stringResource(R.string.home_tab_tampilan),
+                    stringResource(R.string.shizuku_title)
+                )
+                SegmentedControl(
+                    options = tabLabels,
+                    selectedIndex = pagerState.targetPage,
+                    onSelect = { index -> pagerScope.launch { pagerState.animateScrollToPage(index) } }
+                )
             }
 
-            // v8.0.0 -- Glassmorphism -> Material 3 murni: `TactileSurface`
-            // dgn tonal+shadow elevation M3 baku ([TactileTokens.TactileElevationCta],
-            // == elevasi default FAB M3) saat idle, `recessed = scanPressed`
-            // saat ditekan (elevasi hilang, terasa "masuk"). CTA warna solid
-            // `colors.primary` (biru calm, lihat Theme.kt).
-            val scanInteraction = remember { MutableInteractionSource() }
-            val scanPressed by scanInteraction.collectIsPressedAsState()
-            val ctaScale by animateFloatAsState(
-                targetValue = if (scanPressed) TactileTokens.PressScale else 1f,
-                animationSpec = tween(TactileTokens.PressAnimationMillis),
-                label = "ctaScale"
-            )
-            // [2026-08-29, permintaan eksplisit user, lanjutan skema "Teal &
-            // Amber (Blade Runner)" khusus Neumorphism] User lapor via
-            // screenshot: teal (colors.primary) kerasa jauh lebih dominan
-            // drpd amber (colors.tertiary) di gaya Neumorphism -- primary
-            // dipakai di lebih banyak elemen BESAR (segmented control, kartu
-            // ikon "Kelola Rule"/"Statistik", CTA ini), sedangkan tertiary
-            // cuma nongol di ikon-ikon kecil (clock/history/help). Ditanya
-            // balik cara rebalance yang diinginkan (3 opsi) -- user pilih:
-            // kasih amber porsi ELEMEN BESAR juga, contoh konkret yang
-            // disebut sendiri = tombol "Scan Sekarang" ini. CTA paling
-            // menonjol di Home, jadi pilihan paling efektif utk nambah
-            // "bobot visual" amber tanpa nyentuh banyak file. KHUSUS
-            // Neumorphism -- 3 gaya lain (Glass/M3/Cupertino) TETAP
-            // colors.primary/colors.onPrimary, 0 berubah.
-            val isNeumorphismCta = VaultTheme.style == ThemeStyleOption.NEUMORPHISM
-            val ctaColor = if (isNeumorphismCta) colors.tertiary else colors.primary
-            val ctaContentColor = if (isNeumorphismCta) colors.onTertiary else colors.onPrimary
-            TactileSurface(
-                onClick = onScanNow,
-                enabled = !isScanning,
-                interactionSource = scanInteraction,
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .scale(ctaScale),
-                shape = MaterialTheme.shapes.large,
-                color = ctaColor,
-                elevation = TactileTokens.TactileElevationCta,
-                recessed = scanPressed
-            ) {
-                Box(
-                    modifier = Modifier.padding(vertical = 15.dp),
-                    contentAlignment = Alignment.Center
+                    .weight(1f),
+                verticalAlignment = Alignment.Top
+            ) { page ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (isScanning) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ctaContentColor)
-                    } else {
-                        // [Batch 1.0.81] Ikon + label (tinggi baris tetap 24dp = lineHeight titleMedium): aksi utama lebih jelas sebagai tombol.
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = ctaContentColor, modifier = Modifier.size(20.dp))
-                            Text(stringResource(R.string.home_scan_now_button), color = ctaContentColor, style = MaterialTheme.typography.titleMedium)
+                    when (page) {
+                        HOME_TAB_TAMPILAN -> ThemeStyleToggle(
+                            selected = themeStyle,
+                            onSelect = onSelectThemeStyle
+                        )
+                        HOME_TAB_SHIZUKU -> shizukuContent()
+                        else -> {
+                            // [v8.36.1] Balik ke `VaultCard()` polos -- `VaultCard` sendiri
+                            // sekarang sudah pakai `stackedCardsTopLeft` (lihat `VaultCard.
+                            // kt`), jadi pemanggilan `TactileSurface` langsung khusus di
+                            // sini (batch sebelumnya) sudah tidak perlu lagi.
+                            VaultCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    // [Batch 1.0.81] Level 1: tiga angka besar sejajar (mudah dipindai) menggantikan 4 baris ikon + label + nilai.
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MetricCell(value = "$ruleCount", label = stringResource(R.string.home_stat_rule_active), modifier = Modifier.weight(1f))
+                                        MetricCell(value = "${homeStats.thisWeek}", label = stringResource(R.string.home_stat_sorted_week_label), modifier = Modifier.weight(1f))
+                                        MetricCell(value = "${homeStats.thisMonth}", label = stringResource(R.string.home_stat_sorted_month_label), modifier = Modifier.weight(1f))
+                                    }
+                                    // Status Auto-Sort: aksen primary saat aktif, netral saat nonaktif (dulu hanya tulisan "OFF").
+                                    StatusRow(
+                                        active = autoSortEnabled,
+                                        text = if (autoSortEnabled) stringResource(R.string.home_stat_autoscan_interval_fmt, intervalMinutes) else stringResource(R.string.home_stat_autoscan_off)
+                                    )
+                                    if (lastScanSummary != null) {
+                                        Text(lastScanSummary, style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+                                    }
+                                    if (hasSkippedFiles) {
+                                        TextButton(onClick = onOpenSkippedFiles, modifier = Modifier.fillMaxWidth()) {
+                                            Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(16.dp))
+                                            Text(stringResource(R.string.home_skipped_files_button), color = colors.secondary, style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                    }
+                                }
+                            }
+
+                            // v8.0.0 -- Glassmorphism -> Material 3 murni: `TactileSurface`
+                            // dgn tonal+shadow elevation M3 baku ([TactileTokens.TactileElevationCta],
+                            // == elevasi default FAB M3) saat idle, `recessed = scanPressed`
+                            // saat ditekan (elevasi hilang, terasa "masuk"). CTA warna solid
+                            // `colors.primary` (biru calm, lihat Theme.kt).
+                            val scanInteraction = remember { MutableInteractionSource() }
+                            val scanPressed by scanInteraction.collectIsPressedAsState()
+                            val ctaScale by animateFloatAsState(
+                                targetValue = if (scanPressed) TactileTokens.PressScale else 1f,
+                                animationSpec = tween(TactileTokens.PressAnimationMillis),
+                                label = "ctaScale"
+                            )
+                            // [2026-08-29, permintaan eksplisit user, lanjutan skema "Teal &
+                            // Amber (Blade Runner)" khusus Neumorphism] User lapor via
+                            // screenshot: teal (colors.primary) kerasa jauh lebih dominan
+                            // drpd amber (colors.tertiary) di gaya Neumorphism -- primary
+                            // dipakai di lebih banyak elemen BESAR (segmented control, kartu
+                            // ikon "Kelola Rule"/"Statistik", CTA ini), sedangkan tertiary
+                            // cuma nongol di ikon-ikon kecil (clock/history/help). Ditanya
+                            // balik cara rebalance yang diinginkan (3 opsi) -- user pilih:
+                            // kasih amber porsi ELEMEN BESAR juga, contoh konkret yang
+                            // disebut sendiri = tombol "Scan Sekarang" ini. CTA paling
+                            // menonjol di Home, jadi pilihan paling efektif utk nambah
+                            // "bobot visual" amber tanpa nyentuh banyak file. KHUSUS
+                            // Neumorphism -- 3 gaya lain (Glass/M3/Cupertino) TETAP
+                            // colors.primary/colors.onPrimary, 0 berubah.
+                            val isNeumorphismCta = VaultTheme.style == ThemeStyleOption.NEUMORPHISM
+                            val ctaColor = if (isNeumorphismCta) colors.tertiary else colors.primary
+                            val ctaContentColor = if (isNeumorphismCta) colors.onTertiary else colors.onPrimary
+                            TactileSurface(
+                                onClick = onScanNow,
+                                enabled = !isScanning,
+                                interactionSource = scanInteraction,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .scale(ctaScale),
+                                shape = MaterialTheme.shapes.large,
+                                color = ctaColor,
+                                elevation = TactileTokens.TactileElevationCta,
+                                recessed = scanPressed
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 15.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isScanning) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ctaContentColor)
+                                    } else {
+                                        // [Batch 1.0.81] Ikon + label (tinggi baris tetap 24dp = lineHeight titleMedium): aksi utama lebih jelas sebagai tombol.
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = ctaContentColor, modifier = Modifier.size(20.dp))
+                                            Text(stringResource(R.string.home_scan_now_button), color = ctaContentColor, style = MaterialTheme.typography.titleMedium)
+                                        }
+                                    }
+                                }
+                            }
+
+                            val extraColors = VaultTheme.extraColors
+                            // [Batch 1.0.81] Level 2: fitur utama (aksen berwarna). Tint tetap dalam sistem 4 aksen
+                            // (primary/tertiary/error/slate, lihat Color.kt & EmptyState.kt); aksen ke-5 DILARANG.
+                            GroupedList(
+                                rows = listOf(
+                                    { GroupedListRow(Icons.AutoMirrored.Filled.Rule, stringResource(R.string.rule_list_title), colors.primary, onOpenRules) },
+                                    { GroupedListRow(Icons.Filled.History, stringResource(R.string.home_menu_riwayat), colors.tertiary, onOpenLog) },
+                                    { GroupedListRow(Icons.Filled.BarChart, stringResource(R.string.home_menu_statistik), colors.primary, onOpenStatistics) }
+                                )
+                            )
+                            // [Batch 1.0.81] Level 3: sistem dan bantuan, kartu terpisah dan netral (slate) supaya tidak bersaing dengan fitur utama.
+                            // Diagnostik dulu memakai `colors.error` (merah): merah dicadangkan untuk bahaya/galat, bukan alat bantu. Panduan tetap
+                            // tertiary (Amber, reuse aksen "Riwayat") supaya pengguna baru mudah menemukannya.
+                            GroupedList(
+                                rows = listOf(
+                                    { GroupedListRow(Icons.Filled.Settings, stringResource(R.string.settings_title), extraColors.slate, onOpenSettings) },
+                                    { GroupedListRow(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.pandu_title), colors.tertiary, onOpenPanduan) },
+                                    { GroupedListRow(Icons.Filled.BugReport, stringResource(R.string.diag_title), extraColors.slate, onOpenDiagnostics) }
+                                )
+                            )
                         }
                     }
                 }
-            }
-
-            val extraColors = VaultTheme.extraColors
-            // [Batch 1.0.81] Level 2: fitur utama (aksen berwarna). Tint tetap dalam sistem 4 aksen
-            // (primary/tertiary/error/slate, lihat Color.kt & EmptyState.kt); aksen ke-5 DILARANG.
-            GroupedList(
-                rows = listOf(
-                    { GroupedListRow(Icons.AutoMirrored.Filled.Rule, stringResource(R.string.rule_list_title), colors.primary, onOpenRules) },
-                    { GroupedListRow(Icons.Filled.History, stringResource(R.string.home_menu_riwayat), colors.tertiary, onOpenLog) },
-                    { GroupedListRow(Icons.Filled.BarChart, stringResource(R.string.home_menu_statistik), colors.primary, onOpenStatistics) }
-                )
-            )
-            // [Batch 1.0.81] Level 3: sistem dan bantuan, kartu terpisah dan netral (slate) supaya tidak bersaing dengan fitur utama.
-            // Diagnostik dulu memakai `colors.error` (merah): merah dicadangkan untuk bahaya/galat, bukan alat bantu. Panduan tetap
-            // tertiary (Amber, reuse aksen "Riwayat") supaya pengguna baru mudah menemukannya.
-            GroupedList(
-                rows = listOf(
-                    { GroupedListRow(Icons.Filled.Settings, stringResource(R.string.settings_title), extraColors.slate, onOpenSettings) },
-                    { GroupedListRow(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.pandu_title), colors.tertiary, onOpenPanduan) },
-                    { GroupedListRow(Icons.Filled.BugReport, stringResource(R.string.diag_title), extraColors.slate, onOpenDiagnostics) }
-                )
-            )
             }
         }
         }
@@ -380,3 +418,8 @@ private fun UpdateChip(version: String, onClick: () -> Unit, modifier: Modifier 
         )
     }
 }
+
+/** [Batch 1.0.103] Indeks halaman pager Beranda; urutan HARUS sama dengan `tabLabels` di [HomeScreen]. Beranda = 0 (cabang `else`). */
+private const val HOME_TAB_TAMPILAN = 1
+private const val HOME_TAB_SHIZUKU = 2
+private const val HOME_TAB_COUNT = 3
