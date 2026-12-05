@@ -50,7 +50,6 @@ import androidx.compose.ui.util.lerp
 import com.elprompter.promptvault.ui.theme.DepthSize
 import com.elprompter.promptvault.ui.theme.LocalDepthSpec
 import com.elprompter.promptvault.ui.theme.depthInset
-import com.elprompter.promptvault.ui.theme.depthRaised
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -64,8 +63,8 @@ import kotlinx.coroutines.launch
  *   beraksen selama seretan. Ketukan biasa = sentuh-lepas di satu tab. Pilihan yang berubah dari luar (mis. geser halaman) menggerakkan lensa ke tab itu.
  * - Warna aksen label HANYA tampak di dalam lensa (salinan label beraksen dipotong ke area lensa), sehingga huruf yang separuh
  *   tertutup lensa separuh beraksen, sama seperti video.
- * - Kedalaman: tab tak terpilih TIMBUL ([depthRaised]); lensa = sumur CEKUNG ([depthInset]) yang menutupi tab di bawahnya. Lensa
- *   berukuran tetap (di-bake sekali) lalu digeser/diskalakan lewat layer grafis, jadi tidak ada bake ulang selama seretan.
+ * - Kedalaman: bar adalah SATU permukaan timbul utuh (tanpa sekat atau blok per tab); lensa = satu-satunya sumur CEKUNG ([depthInset]) di
+ *   dalamnya. Lensa berukuran tetap (di-bake sekali) lalu digeser/diskalakan lewat layer grafis, jadi tidak ada bake ulang selama seretan.
  *
  * Mode gulir: bila label terpanjang + [EQUAL_MIN_SIDE_PADDING] x 2 tidak muat di bagian sama-rata (diukur dengan teks nyata), tab memakai
  * lebar alami di `horizontalScroll` dan tab terpilih digulirkan ke area terlihat (perilaku Batch 1.0.103). Di mode ini geseran jari
@@ -113,8 +112,7 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
                 scaleY = 1f + BAR_PRESS_SCALE_Y * p
             },
             shape = MaterialTheme.shapes.medium,
-            color = colors.surfaceVariant,
-            recessed = true
+            color = colors.surfaceVariant
         ) {
             if (fitsEqually) {
                 TabLens(
@@ -153,7 +151,7 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
 }
 
 /**
- * Tata letak satu kesatuan: urutan anak = [options].size sel (timbul + label biasa), 1 lensa (sumur cekung), lalu [options].size label beraksen.
+ * Tata letak satu kesatuan: urutan anak = [options].size sel (hanya label biasa, tanpa latar sendiri), 1 lensa (sumur cekung), lalu [options].size label beraksen.
  * Urutan penempatan = urutan gambar, jadi lensa menutupi sel di bawahnya dan label beraksen (dipotong ke lensa) ada di atas lensa.
  * Posisi tiap sel dihitung di sini dan diumumkan ke [state] (dibaca fase gambar), bukan diukur ulang dari luar.
  */
@@ -195,8 +193,7 @@ private fun TabLens(
                                 onSelect(index)
                                 true
                             }
-                        }
-                        .depthRaised(spec, cellShape, DepthSize.SMALL),
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(label, color = colors.onSurface, style = labelStyle, maxLines = 1, modifier = labelModifier)
@@ -471,8 +468,8 @@ internal fun tabStretchFraction(speedDpPerSecond: Float): Float =
 /** Padding dalam track (sama dengan nilai lama). */
 private val TRACK_PADDING = 3.dp
 
-/** Celah antar-tab: ruang bagi bayangan timbul tiap tab. */
-private val CELL_GAP = 4.dp
+/** Celah antar-tab: NOL, bar harus tampak satu permukaan utuh (bukan sekat-sekat). */
+private val CELL_GAP = 0.dp
 
 /** Jarak vertikal label di dalam sel (tinggi sel 48dp dengan lineHeight 20dp). */
 private val CELL_VERTICAL_PADDING = 14.dp

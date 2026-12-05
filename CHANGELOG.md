@@ -3,6 +3,13 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Koreksi navbar: satu bar utuh, bukan sekat-sekat -- Batch 1.0.105 (2026-12-05)
+
+Video hasil 1.0.104: lensa seret dan aksen berfungsi, tetapi tiap tab tampil sebagai kotak timbul terpisah. Ekspektasi user: satu navbar utuh seperti video referensi, hanya lensanya yang cekung.
+
+- `SegmentedControl`: track = satu permukaan timbul (tanpa `recessed`), sel hanya label tanpa latar timbul, celah antar-tab 4dp -> 0dp. Lensa sumur cekung dan seluruh mekanisme seret/regang/aksen terpotong TIDAK berubah. Tinggi bar tetap 54dp.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `SegmentedControl.kt` ke Batch 1.0.104.
+
 ## [UI] Navbar lensa seret bergaya depth (Beranda + tab Riwayat) + perbaikan lint -- Batch 1.0.104 (2026-12-05)
 
 Permintaan user: navbar menjiplak mekanisme video referensi (lensa yang bisa diseret), bedanya bergaya depth: tab dituju = sumur cekung, tab tak terpilih timbul; berlaku juga di tab Riwayat. Navbar 1.0.103 dinyatakan sudah semestinya. CI run 107 (1.0.103): kompilasi + 289 tes hijau; 1 error lint dan 2 temuan SpotBugs (lihat di bawah).
