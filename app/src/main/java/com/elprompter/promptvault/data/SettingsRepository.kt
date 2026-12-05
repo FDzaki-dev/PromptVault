@@ -62,8 +62,13 @@ enum class ConflictStrategy {
  *
  * (Batch 1.0.100) `BURGUNDY_FROST` ditambah -- gaya ke-8, permintaan eksplisit user (tema Burgundy dipadukan skema warna dingin,
  * ornamen statis berkelas, kesan old money). Ditambah di AKHIR dan kompatibel mundur, alasan sama dengan Desert Titanium.
+ *
+ * (Batch 1.0.108) `SAKURA_MIDNIGHT` ditambah -- gaya ke-9, pilihan user dari opsi tema berikutnya (indigo malam + sakura + wisteria + emas
+ * pudar, bulan purnama, ranting sakura, siluet torii/pagoda). Ditambah di AKHIR dan kompatibel mundur, alasan sama dengan Burgundy Frost.
  */
-enum class ThemeStyleOption { GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE, MIDNIGHT_FOREST, DESERT_TITANIUM, BURGUNDY_FROST }
+enum class ThemeStyleOption {
+    GLASSMORPHISM, NEUMORPHISM, MATERIAL3, CUPERTINO, COSMIC_ORANGE, MIDNIGHT_FOREST, DESERT_TITANIUM, BURGUNDY_FROST, SAKURA_MIDNIGHT
+}
 
 /**
  * [Batch 1.0.75] Cuplikan SELURUH pengaturan pengguna yang ikut dicadangkan ke file JSON (ekspor manual

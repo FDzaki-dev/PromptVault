@@ -30,6 +30,7 @@ class DepthTokensTest {
         ThemeStyleOption.MIDNIGHT_FOREST -> Palette(Color(0xFFB4C4BB), listOf(Color(0xFF7ED9A0), Color(0xFF9CCFE3), Color(0xFFE9C95B), Color(0xFFE4978B)))
         ThemeStyleOption.DESERT_TITANIUM -> Palette(Color(0xFFCFC8BC), listOf(Color(0xFFE9D3A1), Color(0xFF6FCFC2), Color(0xFFF0A94F), Color(0xFFE4978B)))
         ThemeStyleOption.BURGUNDY_FROST -> Palette(Color(0xFFC8CDDA), listOf(Color(0xFFDE88A3), Color(0xFF9EC4E8), Color(0xFFE3BC6A), Color(0xFFE4978B)))
+        ThemeStyleOption.SAKURA_MIDNIGHT -> Palette(Color(0xFFCFCBE0), listOf(Color(0xFFF4A6C0), Color(0xFFB8A6E8), Color(0xFFD9B26F), Color(0xFFE4978B)))
         ThemeStyleOption.MATERIAL3 -> neutral
     }
 

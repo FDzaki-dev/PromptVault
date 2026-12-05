@@ -1,5 +1,5 @@
 # FILE_MANIFEST.txt -- Sortify (dulu PromptVault)
-# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.107, 2026-12-05
+# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.108, 2026-12-05
 
 .github/workflows/android-artifact.yml
 .github/workflows/build.yml
@@ -82,6 +82,7 @@ app/src/main/java/com/elprompter/promptvault/ui/theme/GlassTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/InsetWellTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/Material3Tokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/NeumorphTokens.kt
+app/src/main/java/com/elprompter/promptvault/ui/theme/SakuraTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/Shapes.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/TactileTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/Theme.kt
@@ -137,6 +138,8 @@ app/src/test/java/com/elprompter/promptvault/ui/theme/DesertTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/ForestPaletteContrastTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/ForestTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/InsetWellTokensTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/SakuraPaletteContrastTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/theme/SakuraTokensTest.kt
 app/src/test/java/com/elprompter/promptvault/util/DiagnosticCaptureStoreTest.kt
 app/src/test/java/com/elprompter/promptvault/util/ExcludePatternTest.kt
 app/src/test/java/com/elprompter/promptvault/util/FileSorterPureLogicTest.kt

@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Tema ke-9 Sakura Midnight + ornamen bebas-kartu -- Batch 1.0.108 (2026-12-05)
+
+Permintaan user: pilih opsi 1 (Sakura Midnight) dari opsi tema berikutnya, sekalian memperbaiki ornamen yang terhalang kartu di atasnya.
+
+- `ThemeStyleOption.SAKURA_MIDNIGHT` (ditambah di akhir, kompatibel mundur). Palet indigo malam + sakura (primer) + wisteria (sekunder) + emas pudar (peringatan) + kabut perak (slate); kontras dihitung di `SakuraPaletteContrastTest`.
+- `SakuraTokens.kt` (baru): latar statis satu layer offscreen (langit, kabut senja, bintang, bulan purnama, ranting sakura, kelopak margin, gunung jauh, torii + pagoda, bukit dekat); sprite kartu prarender (ranting sakura kanan-atas, seigaiha kanan-bawah).
+- Ornamen terhalang kartu (tema baru): bulan dan ranting hanya di pita atas 84dp (tak tertutup kartu, dijaga tes `heroReachDp`), kelopak jatuh di margin 3-11dp, motif yang sama diulang di atas kartu lewat sprite. Tema lama tidak diubah.
+- Tes: `SakuraTokensTest` + `SakuraPaletteContrastTest` baru; `BurgundyTokensTest` (tak lagi "terakhir") dan `DepthTokensTest` (palet Sakura) disesuaikan.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: hapus `SakuraTokens.kt`, tes Sakura, dan baris `SAKURA_MIDNIGHT` di 6 berkas lain (= Batch 1.0.107).
+
 ## [UI] Bar navbar timbul diperkuat -- Batch 1.0.107 (2026-12-05)
 
 Permintaan user: setelah sumur diperdalam (1.0.106), sekarang bagian TIMBUL-nya yang diperkuat.

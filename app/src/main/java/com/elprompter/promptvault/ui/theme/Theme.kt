@@ -391,6 +391,47 @@ private val BurgundyColors: ColorScheme = darkColorScheme(
     scrim = Color.Black
 )
 
+/**
+ * [Batch 1.0.108] Skema Sakura Midnight. Pola PERSIS [BurgundyColors]: `background` TRANSPARAN dengan sengaja, latar nyata (langit indigo, bintang,
+ * bulan, ranting sakura, gunung/torii/pagoda, kelopak margin) digambar sekali oleh `sakuraBackdrop` di root `MainActivity`; `inverseOnSurface`
+ * memakai [SakuraBase]. Neutral/aksen/kontras: lihat `SakuraTokens.kt`; error memakai palet bersama.
+ */
+private val SakuraColors: ColorScheme = darkColorScheme(
+    primary = SakuraBlossom,
+    onPrimary = SakuraOnBlossom,
+    primaryContainer = SakuraBlossomContainer,
+    onPrimaryContainer = SakuraOnBlossomContainer,
+    secondary = SakuraWisteria,
+    onSecondary = SakuraOnWisteria,
+    secondaryContainer = SakuraWisteriaContainer,
+    onSecondaryContainer = SakuraOnWisteriaContainer,
+    tertiary = SakuraGold,
+    onTertiary = SakuraOnGold,
+    tertiaryContainer = SakuraGoldContainer,
+    onTertiaryContainer = SakuraOnGoldContainer,
+    background = Color.Transparent,
+    onBackground = SakuraTextPrimary,
+    surface = SakuraSurfaceLow,
+    onSurface = SakuraTextPrimary,
+    surfaceVariant = SakuraSurfaceHigh,
+    onSurfaceVariant = SakuraTextSecondary,
+    surfaceContainer = SakuraSurfaceContainer,
+    surfaceContainerHigh = SakuraSurfaceHigh,
+    surfaceContainerHighest = SakuraSurfaceHighest,
+    surfaceContainerLow = SakuraSurfaceLow,
+    surfaceContainerLowest = SakuraSurfaceLowest,
+    inverseSurface = SakuraTextPrimary,
+    inverseOnSurface = SakuraBase,
+    inversePrimary = SakuraBlossom,
+    error = ErrorRed,
+    onError = OnErrorRed,
+    errorContainer = ErrorContainer,
+    onErrorContainer = OnErrorContainer,
+    outline = SakuraOutline,
+    outlineVariant = SakuraOutlineVariant,
+    scrim = Color.Black
+)
+
 private val VaultExtra = VaultExtraColors(slate = SettingsAccent, slateContainer = SettingsAccentContainer)
 private val CupertinoExtra = VaultExtraColors(slate = CupertinoIndigo, slateContainer = CupertinoIndigoContainer)
 private val NeumorphismExtra = VaultExtraColors(slate = NeoMagenta, slateContainer = NeoMagentaContainer)
@@ -399,6 +440,7 @@ private val CosmicExtra = VaultExtraColors(slate = CosmicPulsar, slateContainer 
 private val ForestExtra = VaultExtraColors(slate = ForestAquamarine, slateContainer = ForestAquamarineContainer)
 private val DesertExtra = VaultExtraColors(slate = DesertTitanium, slateContainer = DesertTitaniumContainer)
 private val BurgundyExtra = VaultExtraColors(slate = BurgundyPlatinum, slateContainer = BurgundyPlatinumContainer)
+private val SakuraExtra = VaultExtraColors(slate = SakuraMist, slateContainer = SakuraMistContainer)
 
 val LocalVaultExtraColors = staticCompositionLocalOf { VaultExtra }
 
@@ -529,6 +571,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.MIDNIGHT_FOREST -> ForestColors
         ThemeStyleOption.DESERT_TITANIUM -> DesertColors
         ThemeStyleOption.BURGUNDY_FROST -> BurgundyColors
+        ThemeStyleOption.SAKURA_MIDNIGHT -> SakuraColors
         else -> PromptVaultColors
     }
     val typography = when (themeStyle) {
@@ -551,6 +594,7 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.MIDNIGHT_FOREST -> ForestExtra
         ThemeStyleOption.DESERT_TITANIUM -> DesertExtra
         ThemeStyleOption.BURGUNDY_FROST -> BurgundyExtra
+        ThemeStyleOption.SAKURA_MIDNIGHT -> SakuraExtra
         else -> VaultExtra
     }
     CompositionLocalProvider(

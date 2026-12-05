@@ -100,6 +100,7 @@ import com.elprompter.promptvault.ui.theme.burgundyBackdrop
 import com.elprompter.promptvault.ui.theme.cosmicBackdrop
 import com.elprompter.promptvault.ui.theme.desertBackdrop
 import com.elprompter.promptvault.ui.theme.forestBackdrop
+import com.elprompter.promptvault.ui.theme.sakuraBackdrop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
@@ -197,6 +198,9 @@ class MainActivity : ComponentActivity() {
                 } else if (themeStyle == ThemeStyleOption.BURGUNDY_FROST) {
                     // [Batch 1.0.100] Burgundy Frost: aturan sama (layer offscreen statis, WAJIB saudara Surface).
                     Box(modifier = Modifier.fillMaxSize().burgundyBackdrop())
+                } else if (themeStyle == ThemeStyleOption.SAKURA_MIDNIGHT) {
+                    // [Batch 1.0.108] Sakura Midnight: aturan sama (layer offscreen statis, WAJIB saudara Surface).
+                    Box(modifier = Modifier.fillMaxSize().sakuraBackdrop())
                 }
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     PromptVaultRoot(
@@ -666,6 +670,7 @@ private fun PopSheet(
                 ThemeStyleOption.MIDNIGHT_FOREST -> Box(modifier = Modifier.fillMaxSize().forestBackdrop())
                 ThemeStyleOption.DESERT_TITANIUM -> Box(modifier = Modifier.fillMaxSize().desertBackdrop())
                 ThemeStyleOption.BURGUNDY_FROST -> Box(modifier = Modifier.fillMaxSize().burgundyBackdrop())
+                ThemeStyleOption.SAKURA_MIDNIGHT -> Box(modifier = Modifier.fillMaxSize().sakuraBackdrop())
                 else -> Unit
             }
         }

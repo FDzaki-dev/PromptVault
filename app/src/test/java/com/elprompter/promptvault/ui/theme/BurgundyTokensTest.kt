@@ -89,8 +89,8 @@ class BurgundyTokensTest {
     }
 
     @Test
-    fun `burgundy frost is appended last and has the card well profile`() {
-        assertEquals(ThemeStyleOption.BURGUNDY_FROST, ThemeStyleOption.values().last())
+    fun `burgundy frost keeps its slot and has the card well profile`() {
+        assertEquals(ThemeStyleOption.BURGUNDY_FROST.ordinal + 1, ThemeStyleOption.SAKURA_MIDNIGHT.ordinal)
         assertEquals(ThemeStyleOption.BURGUNDY_FROST, ThemeStyleOption.valueOf("BURGUNDY_FROST"))
         assertTrue(InsetWellTokens.cardProfile(ThemeStyleOption.BURGUNDY_FROST).depthDp > InsetWellTokens.profile(ThemeStyleOption.BURGUNDY_FROST).depthDp)
         assertTrue(ThemeStyleOption.BURGUNDY_FROST.hasCardOrnament())

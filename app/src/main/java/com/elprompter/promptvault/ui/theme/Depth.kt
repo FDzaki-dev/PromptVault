@@ -324,6 +324,18 @@ private val BurgundyDepth = DepthSpec(
     sheenAlpha = 0.06f, rimLightAlpha = 0.40f, rimDarkAlpha = 0.46f, lipDarkAlpha = 0.56f, lipLightAlpha = 0.20f
 )
 
+// Sakura Midnight (Batch 1.0.108): badan indigo-ungu malam, sorot = sakura pucat (tepi kelopak bercahaya), bayangan hampir hitam kebiruan.
+// Luminans bodyHi (0,0287) <= permukaan terterang tema SakuraSurfaceHighest (0,0293): kontras teks yang sudah diaudit tidak turun. Titik badan
+// terterang (bodyHi + sorot*sheen): teks sekunder 7,3:1, sakura 6,1:1, wisteria 5,3:1, emas 5,8:1, merah 5,0:1 (dicek di SakuraPaletteContrastTest).
+private val SakuraDepth = DepthSpec(
+    bodyHi = Color(0xFF292E46), bodyLo = Color(0xFF161930),
+    wellDark = Color(0xFF090A16), wellLight = Color(0xFF1C2038),
+    shadow = Color(0xFF03040A), shadowAlpha = 0.86f,
+    highlight = Color(0xFFF6C8DA), highlightAlpha = 0.22f,
+    insetShadowAlpha = 0.88f, insetHighlightAlpha = 0.20f,
+    sheenAlpha = 0.06f, rimLightAlpha = 0.40f, rimDarkAlpha = 0.46f, lipDarkAlpha = 0.56f, lipLightAlpha = 0.20f
+)
+
 /** Spesifikasi kedalaman per gaya tema (tetap, TIDAK bergantung warna dinamis wallpaper -> kontras sorot/bayangan terjamin). */
 fun depthSpecFor(style: ThemeStyleOption): DepthSpec = when (style) {
     ThemeStyleOption.MATERIAL3 -> Material3Depth
@@ -334,6 +346,7 @@ fun depthSpecFor(style: ThemeStyleOption): DepthSpec = when (style) {
     ThemeStyleOption.MIDNIGHT_FOREST -> ForestDepth
     ThemeStyleOption.DESERT_TITANIUM -> DesertDepth
     ThemeStyleOption.BURGUNDY_FROST -> BurgundyDepth
+    ThemeStyleOption.SAKURA_MIDNIGHT -> SakuraDepth
 }
 
 /** Spesifikasi kedalaman aktif (diisi `PromptVaultTheme`); gaya tema aktif ada di `LocalThemeStyle` (Theme.kt). */
@@ -369,20 +382,21 @@ internal fun DepthSpec.tinted(color: Color, darkContent: Boolean): DepthSpec =
 
 /**
  * Batch 1.0.70: ornamen kartu khas gaya (sprite statis yang sudah ada: nebula/rasi untuk Cosmic Orange, sulur/pinus untuk Midnight Forest,
- * kipas Art Deco + riak pasir untuk Desert Titanium [Batch 1.0.98]). Gaya lain: tanpa ornamen. Dipasang SEBAGAI saudara di belakang isi kartu (bukan digambar di dalam bake badan): sprite-nya sudah di-cache per densitas.
+ * kipas Art Deco + riak pasir untuk Desert Titanium [Batch 1.0.98], mahkota + plakat untuk Burgundy Frost [Batch 1.0.100], ranting sakura + seigaiha untuk Sakura Midnight [Batch 1.0.108]). Gaya lain: tanpa ornamen. Dipasang SEBAGAI saudara di belakang isi kartu (bukan digambar di dalam bake badan): sprite-nya sudah di-cache per densitas.
  */
 internal fun Modifier.depthOrnament(style: ThemeStyleOption): Modifier = when (style) {
     ThemeStyleOption.COSMIC_ORANGE -> cosmicCardOrnament()
     ThemeStyleOption.MIDNIGHT_FOREST -> forestCardOrnament()
     ThemeStyleOption.DESERT_TITANIUM -> desertCardOrnament()
     ThemeStyleOption.BURGUNDY_FROST -> burgundyCardOrnament()
+    ThemeStyleOption.SAKURA_MIDNIGHT -> sakuraCardOrnament()
     else -> this
 }
 
 /** [Batch 1.0.98] Gaya yang punya ornamen kartu (satu sumber kebenaran untuk `TactileSurface` dan [DepthCardFace]). */
 internal fun ThemeStyleOption.hasCardOrnament(): Boolean =
     this == ThemeStyleOption.COSMIC_ORANGE || this == ThemeStyleOption.MIDNIGHT_FOREST || this == ThemeStyleOption.DESERT_TITANIUM ||
-        this == ThemeStyleOption.BURGUNDY_FROST
+        this == ThemeStyleOption.BURGUNDY_FROST || this == ThemeStyleOption.SAKURA_MIDNIGHT
 
 private val NoPress: () -> Float = { 0f }
 

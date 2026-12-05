@@ -86,6 +86,9 @@ object InsetWellTokens {
     /** [Batch 1.0.100] Burgundy Frost: sama dengan Desert Titanium (sumur sedang, rim sedikit lebih terang = tepi benang perak). */
     private val BurgundyWell = Profile(depthDp = 6f, shadowAlpha = 0.64f, rimAlpha = 0.20f, floorLiftAlpha = 0.04f)
 
+    /** [Batch 1.0.108] Sakura Midnight: sama dengan Burgundy Frost (sumur sedang, rim sedikit lebih terang = tepi kelopak pucat). */
+    private val SakuraWell = Profile(depthDp = 6f, shadowAlpha = 0.64f, rimAlpha = 0.20f, floorLiftAlpha = 0.04f)
+
     /**
      * [Batch 1.0.35] Profil KHUSUS kartu (`VaultCard`, `well = true`). Penyebab kartu terlihat datar di 1.0.34:
      * bayangan hitam di atas fill gelap (0xFF181A20) hanya turun ~10-25 level dan tepi atas/kiri jadi LEBIH
@@ -110,6 +113,9 @@ object InsetWellTokens {
     /** [Batch 1.0.100] Kartu Burgundy Frost. Alas 0.10 di permukaan terterang 0xFF262C39: teks sekunder 0xFFC8CDDA tetap >= 7:1 (lihat `BurgundyTokens.kt`). */
     private val CardBurgundyWell = Profile(depthDp = 11f, shadowAlpha = 0.90f, rimAlpha = 0.34f, floorLiftAlpha = 0.10f)
 
+    /** [Batch 1.0.108] Kartu Sakura Midnight. Alas 0.10 di permukaan terterang 0xFF2A2E49: teks sekunder 0xFFCFCBE0 tetap >= 6:1 (lihat `SakuraTokens.kt`). */
+    private val CardSakuraWell = Profile(depthDp = 11f, shadowAlpha = 0.90f, rimAlpha = 0.34f, floorLiftAlpha = 0.10f)
+
     /** Pure. Neumorphism paling dalam; Cupertino paling halus (flat iOS). */
     fun profile(style: ThemeStyleOption): Profile = when (style) {
         ThemeStyleOption.NEUMORPHISM -> Neumorphism
@@ -120,6 +126,7 @@ object InsetWellTokens {
         ThemeStyleOption.MIDNIGHT_FOREST -> ForestWell
         ThemeStyleOption.DESERT_TITANIUM -> DesertWell
         ThemeStyleOption.BURGUNDY_FROST -> BurgundyWell
+        ThemeStyleOption.SAKURA_MIDNIGHT -> SakuraWell
     }
 
     /** Pure. Profil sumur untuk kartu besar; urutan kekuatan antar gaya sama dgn [profile]. */
@@ -132,6 +139,7 @@ object InsetWellTokens {
         ThemeStyleOption.MIDNIGHT_FOREST -> CardForestWell
         ThemeStyleOption.DESERT_TITANIUM -> CardDesertWell
         ThemeStyleOption.BURGUNDY_FROST -> CardBurgundyWell
+        ThemeStyleOption.SAKURA_MIDNIGHT -> CardSakuraWell
     }
 
     /**
