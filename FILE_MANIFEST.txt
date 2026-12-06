@@ -1,5 +1,5 @@
 # FILE_MANIFEST.txt -- Sortify (dulu PromptVault)
-# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.121, 2026-12-06
+# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.122, 2026-12-06
 
 .github/workflows/android-artifact.yml
 .github/workflows/build.yml
@@ -134,6 +134,7 @@ app/src/test/java/com/elprompter/promptvault/shizuku/ShizukuStatusPermissionTest
 app/src/test/java/com/elprompter/promptvault/shizuku/SilentInstallTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/components/SegmentedLayoutTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/components/ThemeGalleryTest.kt
+app/src/test/java/com/elprompter/promptvault/ui/screens/ShizukuTabLogicTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/AppIconsTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/BurgundyPaletteContrastTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/BurgundyTokensTest.kt

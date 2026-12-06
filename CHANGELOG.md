@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Refaktor kartu tahap 1: tab Shizuku + temuan SpotBugs ditutup -- Batch 1.0.122 (2026-12-06)
+
+Permintaan user (`Sortify_v1_0_121.zip`, laporan CI run 125): "Bukti perbaikan lencana update vX Not verified karena baru unduhan pertama. Beresin temuan spotbugs lalu lanjut refactor layout kartu bertahap agar lebih clean, premium vibes, dan tidak menyulitkan user awam".
+
+- Lencana "Update vX": kode TIDAK diubah. Status HP tetap NOT VERIFIED (belum ada rilis lebih baru dari build terpasang); rilis Batch 1.0.122 menjadi ujian pertamanya.
+- SpotBugs (run 125, 3 temuan): 2x `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `ThemeStyleToggle.kt:170` (`ThemeTile`) masuk regex Class grup G `exclude.xml` (pola Compose `remember { MutableInteractionSource() }` + `pressScale`, sama dengan `TactileSwitch`/`TabLens`; berkas tanpa `!!` dan tanpa API platform Java); 1x `MS_EXPOSE_REP` `THEME_GALLERY` ditutup Match F3b khusus `ThemeStyleToggleKt` (pola F3 `FileSorterKt`). Hilangnya baru terbukti oleh laporan CI berikutnya.
+- Refaktor kartu bertahap, tahap 1 = tab Shizuku (`ShizukuTab.kt`, signature dan callback TETAP): paragraf pengantar dihapus; kartu status = judul + satu kalimat fungsi, titik status berwarna + judul status + satu kalimat langkah berikutnya, SATU tombol utama sesuai keadaan, sisanya tombol teks (himpunan aksi per status sama dengan tombol lama); kartu folder tujuan = toggle "Folder tujuan khusus (opsional)" + satu baris keadaan, sedangkan peringatan (dipersingkat), isian path, dan Simpan hanya tampil saat toggle ON; Simpan aktif hanya bila path berubah. Alur yang berubah disengaja: path tidak bisa diisi sebelum toggle dinyalakan.
+- `strings.xml`: -12 string tak terpakai, +14 string baru, 2 diubah teksnya. Tes +10 (`ShizukuTabLogicTest`: himpunan aksi per status = tombol lama, tombol utama per keadaan, judul/kalimat unik, nada, keadaan folder, aturan tombol Simpan); 372 -> 382 menurut hitungan `@Test`.
+- Sengaja TIDAK dikerjakan: kartu tab Beranda dan Pengaturan (tahap berikutnya), animasi tampil/sembunyi.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `ShizukuTab.kt`, `strings.xml`, `exclude.xml` ke Batch 1.0.121 + hapus `ShizukuTabLogicTest.kt`.
+
 ## [FIX] Lencana "Update vX" di Beranda muncul tidak konsisten -- Batch 1.0.121 (2026-12-06)
 
 Permintaan user (video `1000093938.mp4`, `Sortify_v1_0_120.zip`, laporan CI run 124): "perbaiki mekanisme lencana shortcut update di ujung atas yang kemunculannya tidak konsisten tiap ada pembaruan app".

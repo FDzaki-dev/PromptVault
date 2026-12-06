@@ -135,6 +135,14 @@
         <Bug pattern="MS_EXPOSE_REP"/>
         <Class name="com.elprompter.promptvault.util.FileSorterKt"/>
     </Match>
+    <!-- F3b (Batch 1.0.122). MS_EXPOSE_REP (ThemeStyleToggle.kt:256, laporan CI run 124 dan 125): `internal val THEME_GALLERY: List<ThemeGalleryEntry>`
+         = `listOf(...)` bertipe List read-only Kotlin berisi kelas `@Immutable` (semua properti `val`), tanpa pemanggil Java (0 berkas .java);
+         getter static hanya dipakai `ThemeStyleToggle` dan `ThemeGalleryTest` di modul yang sama. Pola dan alasan sama dengan F3 (FileSorterKt).
+         Dibatasi ke satu kelas file: konstanta publik static lain di kelas lain tetap tampil. -->
+    <Match>
+        <Bug pattern="MS_EXPOSE_REP"/>
+        <Class name="com.elprompter.promptvault.ui.components.ThemeStyleToggleKt"/>
+    </Match>
     <!-- F4. FileSorter (nama kelas dan kelas turunan lambda/continuation):
          - SA_LOCAL_SELF_ASSIGNMENT (baris 1055): baris itu hanya ekspresi `created` penutup `try { } catch { }` di findOrCreateChildDirSaf;
            tidak ada penugasan di sumber (artefak penampung hasil try-expression).
@@ -182,10 +190,15 @@
          Tambahan Batch 1.0.106: ui.components.SegmentedControl (laporan CI run 109, 3x di TabLens: baris 188 x2 dan 205, yaitu panggilan `Box(`
          dengan modifier bersaksi `remember { BringIntoViewRequester() }` dan `Modifier.clearAndSetSemantics`). Pola artefak (1) di atas: berkas itu
          100% Kotlin tanpa `!!`, tanpa API platform Java yang bisa null (hanya Compose, `Animatable`, `kotlinx.coroutines`). Bila laporan berikutnya masih
-         menampilkannya, regex Class tidak cocok. -->
+         menampilkannya, regex Class tidak cocok.
+         Tambahan Batch 1.0.122: ui.components.ThemeStyleToggle (laporan CI run 124 dan 125, 2x di ThemeTile baris 170, yaitu panggilan `Column(`
+         dengan modifier `.pressScale(interaction)` dari `remember { MutableInteractionSource() }`). Pola artefak (1) di atas, persis sama dengan
+         TactileSwitch:64 dan TabLens di SegmentedControl: `Composer.rememberedValue()` bertanda @Nullable lalu dipakai `pressScale`
+         (`collectIsPressedAsState`). Bukti sumber: berkas 100% Kotlin tanpa `!!`, satu-satunya impor non-Compose `androidx.annotation.StringRes`,
+         tanpa API platform Java yang bisa null; proyek 0 berkas .java. Bila laporan berikutnya masih menampilkannya, regex Class tidak cocok. -->
     <Match>
         <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
-        <Class name="~com\.elprompter\.promptvault\.(MainActivity|data\.(BackupManager|LegacyDataMigration|MoveHistoryRepository|RuleRepository)|ui\.(MainViewModel|components\.(GroupedListRow|SegmentedControl|TactileSwitch)|screens\.(ActivityLog|AddEditRule|Diagnostics|Home|Onboarding|RuleList|Settings)Screen)|util\.FileSorter|worker\.(AutoSortWorker|ScanExecution|WorkScheduler))(Kt)?(\$.*)?"/>
+        <Class name="~com\.elprompter\.promptvault\.(MainActivity|data\.(BackupManager|LegacyDataMigration|MoveHistoryRepository|RuleRepository)|ui\.(MainViewModel|components\.(GroupedListRow|SegmentedControl|TactileSwitch|ThemeStyleToggle)|screens\.(ActivityLog|AddEditRule|Diagnostics|Home|Onboarding|RuleList|Settings)Screen)|util\.FileSorter|worker\.(AutoSortWorker|ScanExecution|WorkScheduler))(Kt)?(\$.*)?"/>
     </Match>
 
     <!-- H. FileSorter dan UpdateRepository, dibaca satu per satu:
