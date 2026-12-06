@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Navbar dijiplak ulang dari video contoh user -- Batch 1.0.112 (2026-12-06)
+
+Umpan balik user: desain navbar 1.0.104-1.0.107 \"kurang memuaskan\"; user mengunggah video contoh untuk dijiplak sungguh-sungguh, gerak wajib real-time dengan telunjuk. Bukti 1.0.111: CI run 115 hijau (353 tes), logcat HP 1.0.349 vonis BERSIH.
+
+- Video diukur frame demi frame: lensa melompat per tab ke tab di bawah jari (pegas ~0,25 dtk, regangan puncak ~24 persen), bar membesar seragam ~4,3 persen saat disentuh, aksen hanya di dalam lensa, bar pil datar bergaris tepi 1dp + bayangan bawah, lensa pil gelap datar dengan bayangan dalam tipis, ikon di atas label.
+- `SegmentedControl.kt` ditulis ulang mengikuti itu. Parameter baru opsional `icons`; Beranda (Home/Settings/Build) dan Riwayat (History/Undo/Archive) memakainya. Tab dipilih langsung saat jari menyeret melewati batas tab (`SELECT_WHILE_DRAGGING`; false = saat lepas). Tinggi bar tetap 54dp.
+- Tes 353 -> 351 (4 tes `deepWell`/`deepRaised` diganti 3 tes `flatBar`; batas regangan 0,26).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: 4 berkas kode ke 1.0.111.
+
 ## [UI+Diagnostik] Relief timbul disempurnakan + perbaikan hitung temuan logcat -- Batch 1.0.111 (2026-12-06)
 
 Umpan balik user (HP): relief 1.0.110 "dikit lagi sempurna". CI run 114 (Batch 1.0.110): semua exit 0 kecuali tes unit (1 gagal dari 352), SpotBugs 0, detekt 0, lint 0 error. Tes gagal: `LogcatAnalyzerTest.known oem noise...` = bug nyata yang juga tampak di HP (log tetap "MASALAH" padahal bising sudah dikenali).

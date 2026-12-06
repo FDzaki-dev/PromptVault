@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.elprompter.promptvault.ui.components.VaultCard
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
@@ -204,6 +205,8 @@ fun ActivityLogScreen(
         }
     ) { padding ->
     Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+        // [Batch 1.0.112] Ikon di atas label (gaya video contoh user): Log, Undo, Pemulihan. Urutan = urutan `options`.
+        val tabIcons = remember { listOf(Icons.Filled.History, Icons.AutoMirrored.Filled.Undo, Icons.Filled.Archive) }
         com.elprompter.promptvault.ui.components.SegmentedControl(
             options = listOf(
                 stringResource(R.string.activitylog_tab_log),
@@ -214,7 +217,8 @@ fun ActivityLogScreen(
             onSelect = {
                 tab = it
                 exitSelectionMode() // ganti tab -> keluar mode seleksi, hindari state nyangkut
-            }
+            },
+            icons = tabIcons
         )
 
         // Disembunyikan saat mode seleksi aktif -- top bar sudah ganti fokus ke

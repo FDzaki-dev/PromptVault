@@ -66,59 +66,43 @@ class SegmentedLayoutTest {
         assertEquals(0f, tabStretchFraction(0f), 0f)
         assertEquals(tabStretchFraction(900f), tabStretchFraction(-900f), 0f)
         val max = tabStretchFraction(1_000_000f)
-        assertEquals(0.12f, max, 1e-6f)
-        assertTrue(tabStretchFraction(1200f) in 0.01f..max)
+        // Batch 1.0.112: puncak regangan lensa dari video contoh sekitar 24 persen; batas atas 26 persen.
+        assertEquals(0.26f, max, 1e-6f)
+        assertTrue(tabStretchFraction(1150f) in 0.20f..0.26f)
     }
 
     @Test
-    fun deepWell_isDarkerAndMoreShaded_forEveryStyle() {
+    fun flatBar_hasOneBodyColorAndNoBevelOrSheen_forEveryStyle() {
         for (style in ThemeStyleOption.entries) {
-            val base = depthSpecFor(style)
-            val deep = base.deepWell()
-            assertTrue("$style wellDark", deep.wellDark.luminance() < base.wellDark.luminance())
-            assertTrue("$style wellLight", deep.wellLight.luminance() < base.wellLight.luminance())
-            assertEquals("$style insetShadow", 1f, deep.insetShadowAlpha, 0f)
-            assertTrue("$style insetHighlight", deep.insetHighlightAlpha >= base.insetHighlightAlpha && deep.insetHighlightAlpha <= 1f)
-            assertTrue("$style lipDark", deep.lipDarkAlpha >= base.lipDarkAlpha && deep.lipDarkAlpha <= 1f)
-            assertTrue("$style lipLight", deep.lipLightAlpha >= base.lipLightAlpha && deep.lipLightAlpha <= 1f)
+            val flat = depthSpecFor(style).flatBar()
+            assertEquals("$style body", flat.bodyHi, flat.bodyLo)
+            assertEquals("$style highlight", 0f, flat.highlightAlpha, 0f)
+            assertEquals("$style sheen", 0f, flat.sheenAlpha, 0f)
+            assertEquals("$style rimLight", 0f, flat.rimLightAlpha, 0f)
+            assertEquals("$style rimDark", 0f, flat.rimDarkAlpha, 0f)
         }
     }
 
     @Test
-    fun deepWell_keepsBarBodyAndShadowColors() {
+    fun flatBar_keepsThemeShadowAndWellColors() {
         for (style in ThemeStyleOption.entries) {
             val base = depthSpecFor(style)
-            val deep = base.deepWell()
-            assertEquals("$style bodyHi", base.bodyHi, deep.bodyHi)
-            assertEquals("$style bodyLo", base.bodyLo, deep.bodyLo)
-            assertEquals("$style shadow", base.shadow, deep.shadow)
-            assertEquals("$style highlight", base.highlight, deep.highlight)
+            val flat = base.flatBar()
+            assertEquals("$style shadow", base.shadow, flat.shadow)
+            assertEquals("$style shadowAlpha", base.shadowAlpha, flat.shadowAlpha, 0f)
+            assertEquals("$style highlight color", base.highlight, flat.highlight)
+            assertEquals("$style wellDark", base.wellDark, flat.wellDark)
+            assertEquals("$style wellLight", base.wellLight, flat.wellLight)
         }
     }
 
     @Test
-    fun deepRaised_isMoreDefinedButKeepsBodyDarkEnoughForLabels() {
+    fun flatBar_bodyIsLiftedSlightlyButStaysDarkEnoughForLabels() {
         for (style in ThemeStyleOption.entries) {
             val base = depthSpecFor(style)
-            val raised = base.deepRaised()
-            assertTrue("$style shadow", raised.shadowAlpha >= base.shadowAlpha && raised.shadowAlpha <= 1f)
-            assertTrue("$style highlight", raised.highlightAlpha >= base.highlightAlpha && raised.highlightAlpha <= 1f)
-            assertTrue("$style rimLight", raised.rimLightAlpha >= base.rimLightAlpha && raised.rimLightAlpha <= 1f)
-            assertTrue("$style rimDark", raised.rimDarkAlpha >= base.rimDarkAlpha && raised.rimDarkAlpha <= 1f)
-            assertTrue("$style gradient wider", raised.bodyHi.luminance() > base.bodyHi.luminance())
-            assertTrue("$style gradient wider lo", raised.bodyLo.luminance() < base.bodyLo.luminance())
-            assertTrue("$style bodyHi ceiling ${raised.bodyHi.luminance()}", raised.bodyHi.luminance() <= 0.06f)
-        }
-    }
-
-    @Test
-    fun deepRaised_keepsWellColors() {
-        for (style in ThemeStyleOption.entries) {
-            val base = depthSpecFor(style)
-            val raised = base.deepRaised()
-            assertEquals("$style wellDark", base.wellDark, raised.wellDark)
-            assertEquals("$style wellLight", base.wellLight, raised.wellLight)
-            assertEquals("$style shadow", base.shadow, raised.shadow)
+            val flat = base.flatBar()
+            assertTrue("$style lifted", flat.bodyHi.luminance() >= base.bodyHi.luminance())
+            assertTrue("$style ceiling ${flat.bodyHi.luminance()}", flat.bodyHi.luminance() <= 0.07f)
         }
     }
 }

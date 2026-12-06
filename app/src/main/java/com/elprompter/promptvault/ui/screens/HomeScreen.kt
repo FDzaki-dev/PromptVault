@@ -23,9 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
@@ -218,10 +220,13 @@ fun HomeScreen(
                     stringResource(R.string.home_tab_tampilan),
                     stringResource(R.string.shizuku_title)
                 )
+                // [Batch 1.0.112] Ikon di atas label (gaya video contoh user): Beranda, Tampilan, Shizuku. Urutan = urutan `tabLabels`.
+                val tabIcons = remember { listOf(Icons.Filled.Home, Icons.Filled.Settings, Icons.Filled.Build) }
                 SegmentedControl(
                     options = tabLabels,
                     selectedIndex = pagerState.targetPage,
-                    onSelect = { index -> pagerScope.launch { pagerState.animateScrollToPage(index) } }
+                    onSelect = { index -> pagerScope.launch { pagerState.animateScrollToPage(index) } },
+                    icons = tabIcons
                 )
             }
 

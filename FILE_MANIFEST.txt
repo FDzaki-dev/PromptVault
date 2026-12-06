@@ -1,5 +1,5 @@
 # FILE_MANIFEST.txt -- Sortify (dulu PromptVault)
-# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.109, 2026-12-06
+# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.112, 2026-12-06
 
 .github/workflows/android-artifact.yml
 .github/workflows/build.yml

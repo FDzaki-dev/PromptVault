@@ -3,17 +3,25 @@ package com.elprompter.promptvault.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,11 +39,21 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.Layout
@@ -47,6 +65,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -54,43 +74,54 @@ import androidx.compose.ui.util.lerp
 import com.elprompter.promptvault.ui.theme.DepthSize
 import com.elprompter.promptvault.ui.theme.DepthSpec
 import com.elprompter.promptvault.ui.theme.LocalDepthSpec
-import com.elprompter.promptvault.ui.theme.depthInset
-import com.elprompter.promptvault.ui.theme.depthPressOverlay
 import com.elprompter.promptvault.ui.theme.depthRaised
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Navbar/tab segmen dengan "lensa" yang bisa diseret (mekanisme dijiplak dari video referensi user, Batch 1.0.104), bergaya kedalaman.
+ * Navbar/tab segmen dengan "lensa" yang mengikuti telunjuk secara langsung. Batch 1.0.112: DIJIPLAK ULANG dari video contoh user
+ * (bar pil datar + lensa sumur gelap + ikon di atas label), setelah desain kedalaman 1.0.104-1.0.107 dinilai kurang memuaskan.
  *
- * Mekanisme:
- * - Sentuh di mana saja pada bar: bar membesar sedikit dan lensa menyusul jari. Seret: lensa mengikuti jari dan meregang menurut kecepatan.
- *   Lepas: lensa menetap di tab terdekat (pegas) dan tab itu BARU dipilih saat itu ([onSelect]); tab terpilih sebelum sentuhan tetap
- *   beraksen selama seretan. Ketukan biasa = sentuh-lepas di satu tab. Pilihan yang berubah dari luar (mis. geser halaman) menggerakkan lensa ke tab itu.
- * - Warna aksen label HANYA tampak di dalam lensa (salinan label beraksen dipotong ke area lensa), sehingga huruf yang separuh
- *   tertutup lensa separuh beraksen, sama seperti video.
- * - Kedalaman: bar adalah SATU permukaan timbul utuh (tanpa sekat atau blok per tab), DIPERKUAT (Batch 1.0.107): bayangan LARGE (8dp, blur 18dp)
- *   dan spesifikasi [deepRaised] (sorot, tepi, bayangan lebih tegas, gradien badan lebih lebar); lensa = satu-satunya sumur CEKUNG ([depthInset]) di
- *   dalamnya. Sumur DIPERDALAM (Batch 1.0.106): badan lebih gelap ([deepWell]), bayangan dalam penuh, bibir bawah-kanan lebih terang, plus
- *   lapisan bayangan dalam kedua yang tebal ([depthPressOverlay] LARGE) di atas badan. Lensa berukuran tetap (di-bake sekali) lalu
- *   digeser/diskalakan lewat layer grafis, jadi tidak ada bake ulang selama seretan.
+ * Perilaku (diukur frame demi frame dari video contoh):
+ * - Sentuh di mana saja pada bar: seluruh bar membesar seragam sekitar 4,3 persen dengan pegas cepat (sekitar 0,1 detik), lepas = kembali.
+ * - Lensa TIDAK mengikuti jari secara kontinu: ia pindah per tab ke tab yang sedang berada di bawah jari, dengan pegas cepat nyaris tanpa
+ *   pantulan (sekitar 0,25 detik untuk satu tab) dan lebarnya meregang menurut kecepatan (puncak sekitar 24 persen di tengah lompatan).
+ * - Pindah tab terjadi SAAT jari menyeret (real-time): begitu jari melewati batas tab, [onSelect] dipanggil seketika bila
+ *   [SELECT_WHILE_DRAGGING] true (false = baru dipilih saat jari dilepas). Ketukan di tab lain = lensa pindah saat sentuh, tab dipilih saat lepas.
+ * - Warna aksen (ikon + label) HANYA tampak di dalam lensa (salinan beraksen dipotong ke area lensa); tab lama tidak mempertahankan aksen
+ *   begitu lensa meninggalkannya, dan huruf yang separuh tertutup lensa separuh beraksen.
+ *
+ * Tampilan: bar = pil penuh, permukaan DATAR (bukan gradien/bevel) dengan garis tepi tipis 1dp dan bayangan jatuh di bawahnya (bake
+ * `depthRaised` SMALL, spesifikasi [flatBar]); lensa = pil gelap datar dengan bayangan dalam tipis di bagian atas, ikon di atas label bila [icons] diberikan.
+ * Ukuran lensa = sel dikurangi [LENS_SIDE_INSET] kiri-kanan dan [LENS_VERTICAL_INSET] atas-bawah (terukur dari video).
  *
  * Mode gulir: bila label terpanjang + [EQUAL_MIN_SIDE_PADDING] x 2 tidak muat di bagian sama-rata (diukur dengan teks nyata), tab memakai
  * lebar alami di `horizontalScroll` dan tab terpilih digulirkan ke area terlihat (perilaku Batch 1.0.103). Di mode ini geseran jari
  * TETAP menggulir bar (tidak menyeret lensa); ketukan tetap memindahkan lensa. Pada layar normal mode sama-rata dipakai.
  *
- * Semantics TalkBack: `Role.Tab` + `selected` + aksi klik per tab, `selectableGroup` di grup. Tinggi tab 48dp (14 + 20 + 14, target sentuh minimum).
- * Tinggi total bar tetap 54dp seperti sebelumnya. Perilaku di HP BELUM terverifikasi.
+ * [icons] opsional: bila ukurannya sama dengan [options], tiap tab menampilkan ikon di atas label (gaya contoh); selain itu hanya label.
+ * Semantics TalkBack: `Role.Tab` + `selected` + aksi klik per tab, `selectableGroup` di grup. Tinggi total bar tetap 54dp seperti sebelumnya.
+ * Perilaku di HP BELUM terverifikasi.
  */
 @Composable
-fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+fun SegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    icons: List<ImageVector>? = null
+) {
     val colors = MaterialTheme.colorScheme
     // Indeks di luar rentang diklem supaya selalu ada satu tab terpilih selama `options` tidak kosong (hardening audit P2 UI-18).
     val effectiveIndex = if (options.isEmpty()) -1 else selectedIndex.coerceIn(0, options.lastIndex)
+    val tabIcons = icons?.takeIf { it.size == options.size }
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.titleSmall
+    val labelStyle = if (tabIcons != null) {
+        MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+    } else {
+        MaterialTheme.typography.titleSmall
+    }
     // Lebar label terpanjang (px) dari pengukuran nyata; dihitung ulang hanya bila opsi/gaya/kerapatan berubah.
     val longestLabelPx = remember(options, labelStyle, density, textMeasurer) {
         options.maxOfOrNull { label ->
@@ -98,8 +129,9 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
         } ?: 0
     }
     val baseSpec = LocalDepthSpec.current
-    val raisedSpec = remember(baseSpec) { baseSpec.deepRaised() }
-    val trackShape = MaterialTheme.shapes.medium
+    val barSpec = remember(baseSpec) { baseSpec.flatBar() }
+    val barShape = remember { RoundedCornerShape(percent = BAR_CORNER_PERCENT) }
+    val barRim = colors.onSurface.copy(alpha = BAR_RIM_ALPHA)
     val scope = rememberCoroutineScope()
     val state = remember(options.size) { LensState(options.size, scope) }
     val selectedState = rememberUpdatedState(effectiveIndex)
@@ -126,16 +158,19 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
                     scaleX = 1f + BAR_PRESS_SCALE_X * p
                     scaleY = 1f + BAR_PRESS_SCALE_Y * p
                 }
-                .depthRaised(raisedSpec, trackShape, DepthSize.LARGE),
-            shape = trackShape,
+                .depthRaised(barSpec, barShape, DepthSize.SMALL),
+            shape = barShape,
             color = Color.Transparent,
             contentColor = colors.onSurface,
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp
+            shadowElevation = 0.dp,
+            border = BorderStroke(BAR_RIM_WIDTH, barRim)
         ) {
             if (fitsEqually) {
                 TabLens(
                     options = options,
+                    icons = tabIcons,
+                    labelStyle = labelStyle,
                     selectedIndex = effectiveIndex,
                     scrollable = false,
                     minContentWidthPx = trackInnerPx,
@@ -153,6 +188,8 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
                 Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     TabLens(
                         options = options,
+                        icons = tabIcons,
+                        labelStyle = labelStyle,
                         selectedIndex = effectiveIndex,
                         scrollable = true,
                         minContentWidthPx = trackInnerPx,
@@ -170,13 +207,15 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
 }
 
 /**
- * Tata letak satu kesatuan: urutan anak = [options].size sel (hanya label biasa, tanpa latar sendiri), 1 lensa (sumur cekung), lalu [options].size label beraksen.
- * Urutan penempatan = urutan gambar, jadi lensa menutupi sel di bawahnya dan label beraksen (dipotong ke lensa) ada di atas lensa.
+ * Tata letak satu kesatuan: urutan anak = [options].size sel (hanya ikon + label biasa, tanpa latar sendiri), 1 lensa (sumur datar gelap), lalu [options].size salinan beraksen.
+ * Urutan penempatan = urutan gambar, jadi lensa menutupi sel di bawahnya dan salinan beraksen (dipotong ke lensa) ada di atas lensa.
  * Posisi tiap sel dihitung di sini dan diumumkan ke [state] (dibaca fase gambar), bukan diukur ulang dari luar.
  */
 @Composable
 private fun TabLens(
     options: List<String>,
+    icons: List<ImageVector>?,
+    labelStyle: TextStyle,
     selectedIndex: Int,
     scrollable: Boolean,
     minContentWidthPx: Int,
@@ -186,13 +225,6 @@ private fun TabLens(
 ) {
     val colors = MaterialTheme.colorScheme
     val baseSpec = LocalDepthSpec.current
-    val wellSpec = remember(baseSpec) { baseSpec.deepWell() }
-    val cellShape = MaterialTheme.shapes.small
-    val labelStyle = MaterialTheme.typography.titleSmall
-    val labelModifier = Modifier.padding(
-        horizontal = if (scrollable) SCROLL_SIDE_PADDING else 0.dp,
-        vertical = CELL_VERTICAL_PADDING
-    )
     Layout(
         modifier = modifier,
         content = {
@@ -216,20 +248,16 @@ private fun TabLens(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, color = colors.onSurface, style = labelStyle, maxLines = 1, modifier = labelModifier)
+                    TabFace(label, icons?.get(index), colors.onSurface, labelStyle, scrollable)
                 }
             }
-            Box(
-                modifier = Modifier
-                    .depthInset(wellSpec, cellShape, DepthSize.WELL)
-                    .depthPressOverlay(wellSpec, cellShape, DepthSize.LARGE) { 1f }
-            )
+            Box(modifier = Modifier.lensWell(fill = baseSpec.wellDark, shade = baseSpec.shadow))
             options.forEachIndexed { index, label ->
                 Box(
                     modifier = Modifier.clearAndSetSemantics { }.accentClip(state, index),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, color = colors.primary, style = labelStyle, maxLines = 1, modifier = labelModifier)
+                    TabFace(label, icons?.get(index), colors.primary, labelStyle, scrollable)
                 }
             }
         }
@@ -251,17 +279,20 @@ private fun TabLens(
         val layoutWidth = if (equal) constraints.maxWidth else maxOf(cellWidths.sum() + gap * (count - 1), minContentWidthPx)
         val lefts = tabCellLefts(cellWidths, gap, layoutWidth)
         val height = cells.maxOf { it.height }
-        val lens = measurables[count].measure(Constraints.fixed(cellWidths.max(), height))
+        val sideInset = LENS_SIDE_INSET.roundToPx()
+        val verticalInset = LENS_VERTICAL_INSET.roundToPx()
+        val lens = measurables[count].measure(
+            Constraints.fixed((cellWidths.max() - 2 * sideInset).coerceAtLeast(0), (height - 2 * verticalInset).coerceAtLeast(0))
+        )
         val accents = ArrayList<Placeable>(count)
         for (i in 0 until count) accents.add(measurables[count + 1 + i].measure(Constraints.fixed(cellWidths[i], height)))
-        state.commit(lefts, cellWidths)
+        state.commit(lefts, cellWidths, sideInset.toFloat())
         layout(layoutWidth, height) {
             for (i in 0 until count) cells[i].place(lefts[i], 0)
-            lens.placeWithLayer(0, 0) {
+            lens.placeWithLayer(0, verticalInset) {
                 val baseWidth = lens.width.toFloat()
                 translationX = state.center.value - baseWidth / 2f
                 scaleX = if (baseWidth > 0f) state.lensWidth(density) / baseWidth else 1f
-                scaleY = state.lensScaleY()
                 alpha = if (state.ready) 1f else 0f
             }
             for (i in 0 until count) accents[i].place(lefts[i], 0)
@@ -269,8 +300,27 @@ private fun TabLens(
     }
 }
 
+/** Isi satu tab: ikon di atas label (bila [icon] ada) atau hanya label. Dipakai untuk sel biasa dan salinan beraksen supaya ukurannya identik. */
+@Composable
+private fun TabFace(label: String, icon: ImageVector?, color: Color, style: TextStyle, scrollable: Boolean) {
+    Column(
+        modifier = Modifier.padding(
+            horizontal = if (scrollable) SCROLL_SIDE_PADDING else 0.dp,
+            vertical = if (icon != null) FACE_VERTICAL_PADDING else CELL_VERTICAL_PADDING
+        ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        if (icon != null) {
+            Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(ICON_SIZE))
+            Spacer(modifier = Modifier.height(ICON_LABEL_GAP))
+        }
+        Text(label, color = color, style = style, maxLines = 1)
+    }
+}
+
 /**
- * Keadaan lensa (utas utama saja). [center] = pusat lensa di koordinat isi (px), [press] = progres sentuh 0..1 (membesarkan bar dan lensa).
+ * Keadaan lensa (utas utama saja). [center] = pusat lensa di koordinat isi (px), [press] = progres sentuh 0..1 (membesarkan bar).
  * Posisi/lebar sel disimpan sebagai state supaya fase gambar/layer ikut ter-update saat tata letak berubah, tanpa rekomposisi per frame.
  */
 @Stable
@@ -285,11 +335,16 @@ private class LensState(val count: Int, private val scope: CoroutineScope) {
     var layoutStamp by mutableIntStateOf(0)
         private set
 
-    /** Tab yang tetap beraksen selama seretan (tab terpilih saat sentuhan dimulai); [NO_INDEX] bila tidak ada. */
-    var keepIndex by mutableIntStateOf(NO_INDEX)
-
     /** True selama jari menyentuh bar; efek penyelaras tidak boleh menggerakkan lensa saat ini. */
     var pressed = false
+        private set
+
+    /** Tab tempat lensa berada atau sedang menuju; [NO_INDEX] sebelum siap. */
+    var lensIndex = NO_INDEX
+        private set
+
+    /** Jarak kiri-kanan lensa terhadap sel (px), diumumkan tata letak. */
+    var sideInsetPx = 0f
         private set
 
     private val lefts: List<MutableFloatState> = List(count) { mutableFloatStateOf(0f) }
@@ -303,7 +358,8 @@ private class LensState(val count: Int, private val scope: CoroutineScope) {
     fun centerOf(index: Int): Float = lefts[index].floatValue + widths[index].floatValue / 2f
 
     /** Menyimpan hasil ukur; menulis state hanya bila ada yang berubah (hindari pengukuran ulang berulang). */
-    fun commit(newLefts: IntArray, newWidths: IntArray) {
+    fun commit(newLefts: IntArray, newWidths: IntArray, newSideInsetPx: Float) {
+        sideInsetPx = newSideInsetPx
         var changed = false
         for (i in 0 until count) {
             if (seenLefts[i] != newLefts[i] || seenWidths[i] != newWidths[i]) {
@@ -335,13 +391,11 @@ private class LensState(val count: Int, private val scope: CoroutineScope) {
         return widths[count - 1].floatValue
     }
 
-    /** Skala tegak lensa: membesar sedikit saat disentuh. */
-    fun lensScaleY(): Float = 1f + LENS_PRESS_SCALE * press.value
-
-    /** Lebar lensa tergambar (px): lebar sel di pusatnya x skala sentuh x regangan menurut kecepatan. */
+    /** Lebar lensa tergambar (px): lebar sel di pusatnya dikurangi jarak kiri-kanan, dikali regangan menurut kecepatan. */
     fun lensWidth(density: Float): Float {
         val speedDp = abs(center.velocity) / density
-        return widthAt(center.value) * lensScaleY() * (1f + tabStretchFraction(speedDp))
+        val base = (widthAt(center.value) - 2f * sideInsetPx).coerceAtLeast(0f)
+        return base * (1f + tabStretchFraction(speedDp))
     }
 
     fun nearestIndex(x: Float): Int {
@@ -360,44 +414,43 @@ private class LensState(val count: Int, private val scope: CoroutineScope) {
     /** Lensa ke tab [index]; pertama kali tanpa animasi. */
     suspend fun settle(index: Int) {
         if (index !in 0 until count) return
+        lensIndex = index
         val target = centerOf(index)
         if (ready) {
-            center.animateTo(target, SETTLE_SPEC)
+            center.animateTo(target, LENS_SPEC)
         } else {
             center.snapTo(target)
             ready = true
         }
     }
 
-    /** Lensa menyusul jari ([x] di koordinat isi); dibatasi ke pusat tab pertama/terakhir. */
-    fun follow(x: Float) {
-        if (!ready || count == 0) return
-        val target = x.coerceIn(centerOf(0), centerOf(count - 1))
-        scope.launch { center.animateTo(target, FOLLOW_SPEC) }
+    /** Lensa melompat (pegas) ke tab [index] bila berbeda dari yang sekarang; true bila berpindah. */
+    fun moveTo(index: Int): Boolean {
+        if (!ready || index !in 0 until count || index == lensIndex) return false
+        lensIndex = index
+        scope.launch { center.animateTo(centerOf(index), LENS_SPEC) }
+        return true
     }
 
-    fun beginPress(selected: Int, keepSelectedAccent: Boolean) {
+    fun beginPress(index: Int) {
         pressed = true
-        keepIndex = if (keepSelectedAccent) selected else NO_INDEX
         scope.launch { press.animateTo(1f, PRESS_SPEC) }
+        moveTo(index)
     }
 
     fun endPress(index: Int) {
         pressed = false
-        keepIndex = NO_INDEX
         scope.launch { press.animateTo(0f, RELEASE_SPEC) }
         scope.launch { settle(index) }
     }
 }
 
 /**
- * Salinan label beraksen: hanya digambar di dalam area lensa (dipotong), ditambah utuh bila ini tab yang dipertahankan selama seretan.
+ * Salinan beraksen (ikon + label): hanya digambar di dalam area lensa (dipotong); tab yang ditinggalkan lensa kembali netral.
  * Koordinat potong = area lensa dikurangi posisi kiri sel ini.
  */
 private fun Modifier.accentClip(state: LensState, index: Int): Modifier = this.drawWithContent {
-    if (index == state.keepIndex) {
-        drawContent()
-    } else if (state.ready) {
+    if (state.ready) {
         val half = state.lensWidth(density) / 2f
         val mid = state.center.value - state.leftOf(index)
         val clipLeft = mid - half
@@ -411,8 +464,38 @@ private fun Modifier.accentClip(state: LensState, index: Int): Modifier = this.d
 }
 
 /**
- * Gestur bar. Dibaca di pass Main tanpa mengonsumsi apa pun. [dragEnabled] = true: lensa menyusul jari dan tab terdekat dipilih saat
- * jari dilepas. false (mode gulir): hanya ketukan; geseran melewati touchSlop atau yang sudah dikonsumsi penggulir membatalkan sentuhan.
+ * Lensa: pil gelap datar ([fill]) dengan bayangan dalam tipis di bagian atas dan cincin tepi tipis ([shade] beralfa), seperti video contoh.
+ * Digambar sekali (ukuran lensa tetap), lalu digeser/diskalakan lewat layer grafis.
+ */
+private fun Modifier.lensWell(fill: Color, shade: Color): Modifier = this.drawWithCache {
+    val w = size.width
+    val h = size.height
+    val radius = h / 2f
+    val ringPx = LENS_RING_WIDTH.toPx()
+    val outline = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(radius, radius))) }
+    val topShade = Brush.verticalGradient(
+        0f to shade.copy(alpha = LENS_TOP_SHADE_ALPHA),
+        LENS_TOP_SHADE_END to shade.copy(alpha = 0f),
+        startY = 0f,
+        endY = h
+    )
+    onDrawBehind {
+        drawRoundRect(color = fill, cornerRadius = CornerRadius(radius, radius))
+        clipPath(outline) { drawRect(brush = topShade) }
+        drawRoundRect(
+            color = shade.copy(alpha = LENS_RING_ALPHA),
+            topLeft = Offset(ringPx / 2f, ringPx / 2f),
+            size = Size((w - ringPx).coerceAtLeast(1f), (h - ringPx).coerceAtLeast(1f)),
+            cornerRadius = CornerRadius((radius - ringPx / 2f).coerceAtLeast(0f)),
+            style = Stroke(width = ringPx)
+        )
+    }
+}
+
+/**
+ * Gestur bar. Dibaca di pass Main tanpa mengonsumsi apa pun. [dragEnabled] = true: lensa melompat ke tab di bawah jari dan, bila jari
+ * menyeret melewati touchSlop, tab itu langsung dipilih ([SELECT_WHILE_DRAGGING]); saat lepas tab di bawah jari dipilih bila belum.
+ * false (mode gulir): hanya ketukan; geseran melewati touchSlop atau yang sudah dikonsumsi penggulir membatalkan sentuhan.
  * [insetPx] = padding track (koordinat sentuh dihitung dari tepi luar, koordinat sel dari tepi dalam).
  */
 private fun Modifier.lensGestures(
@@ -425,9 +508,9 @@ private fun Modifier.lensGestures(
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val slop = viewConfiguration.touchSlop
-        state.beginPress(selectedIndex(), keepSelectedAccent = dragEnabled)
         var lastX = down.position.x - insetPx
-        if (dragEnabled) state.follow(lastX)
+        state.beginPress(if (dragEnabled) state.nearestIndex(lastX) else selectedIndex())
+        var dragged = false
         var released = false
         try {
             while (true) {
@@ -441,7 +524,9 @@ private fun Modifier.lensGestures(
                 if (dragEnabled) {
                     if (change.positionChanged()) {
                         lastX = change.position.x - insetPx
-                        state.follow(lastX)
+                        if (!dragged && (change.position - down.position).getDistance() > slop) dragged = true
+                        val index = state.nearestIndex(lastX)
+                        if (state.moveTo(index) && dragged && SELECT_WHILE_DRAGGING && index != selectedIndex()) onSelect(index)
                     }
                 } else if (change.isConsumed || (change.position - down.position).getDistance() > slop) {
                     break
@@ -485,32 +570,21 @@ internal fun tabCellLefts(cellWidths: IntArray, gap: Int, layoutWidth: Int): Int
 }
 
 /**
- * Spesifikasi sumur lensa yang diperdalam: badan digelapkan ke arah warna bayangan tema, bayangan dalam penuh (alfa 1), sorot dan bibir
- * terang bawah-kanan diperkuat supaya dinding sumur terbaca jelas di atas bar timbul. Warna badan bar dan bayangan tema TIDAK berubah.
+ * Spesifikasi bar DATAR (gaya video contoh): badan satu warna (ujung terang [DepthSpec.bodyHi] diangkat sedikit ke arah sorot tema), TANPA
+ * kilau, sorot, atau tepi bevel; yang tersisa hanya bayangan jatuh tema (warna dan alfa tema TIDAK diubah). Garis tepi tipis digambar
+ * terpisah lewat `BorderStroke`. Badan tetap sangat gelap, jadi kontras label yang sudah diaudit tidak turun.
  */
-internal fun DepthSpec.deepWell(): DepthSpec = copy(
-    wellDark = lerpColor(wellDark, shadow, DEEP_BODY_DARKEN),
-    wellLight = lerpColor(wellLight, shadow, DEEP_BODY_DARKEN * DEEP_LIGHT_END_SHARE),
-    insetShadowAlpha = 1f,
-    insetHighlightAlpha = (insetHighlightAlpha * DEEP_HIGHLIGHT_BOOST).coerceAtMost(1f),
-    lipDarkAlpha = (lipDarkAlpha * DEEP_LIP_DARK_BOOST).coerceAtMost(1f),
-    lipLightAlpha = (lipLightAlpha * DEEP_LIP_LIGHT_BOOST).coerceAtMost(1f)
-)
-
-/**
- * Spesifikasi bar timbul yang diperkuat: bayangan, sorot, kilau, dan tepi bevel dipertegas; gradien badan dilebarkan (ujung kiri-atas sedikit
- * lebih terang ke arah sorot, ujung kanan-bawah lebih gelap ke arah bayangan) sehingga bar tampak menonjol dari latar. Badan tetap sangat gelap
- * (luminans ujung terang <= 0,06), jadi kontras label yang sudah diaudit tidak turun. Spesifikasi sumur lensa TIDAK diubah di sini ([deepWell]).
- */
-internal fun DepthSpec.deepRaised(): DepthSpec = copy(
-    bodyHi = lerpColor(bodyHi, highlight, RAISED_BODY_LIFT),
-    bodyLo = lerpColor(bodyLo, shadow, RAISED_BODY_SINK),
-    shadowAlpha = (shadowAlpha * RAISED_SHADOW_BOOST).coerceAtMost(1f),
-    highlightAlpha = (highlightAlpha * RAISED_HIGHLIGHT_BOOST).coerceAtMost(1f),
-    sheenAlpha = (sheenAlpha * RAISED_SHEEN_BOOST).coerceAtMost(1f),
-    rimLightAlpha = (rimLightAlpha * RAISED_RIM_LIGHT_BOOST).coerceAtMost(1f),
-    rimDarkAlpha = (rimDarkAlpha * RAISED_RIM_DARK_BOOST).coerceAtMost(1f)
-)
+internal fun DepthSpec.flatBar(): DepthSpec {
+    val body = lerpColor(bodyHi, highlight, BAR_BODY_LIFT)
+    return copy(
+        bodyHi = body,
+        bodyLo = body,
+        highlightAlpha = 0f,
+        sheenAlpha = 0f,
+        rimLightAlpha = 0f,
+        rimDarkAlpha = 0f
+    )
+}
 
 /** Regangan lensa 0..[LENS_STRETCH_MAX] menurut kecepatan ([speedDpPerSecond] dp per detik); mencapai maksimum di [STRETCH_FULL_DP_PER_S]. */
 internal fun tabStretchFraction(speedDpPerSecond: Float): Float =
@@ -522,8 +596,13 @@ private val TRACK_PADDING = 3.dp
 /** Celah antar-tab: NOL, bar harus tampak satu permukaan utuh (bukan sekat-sekat). */
 private val CELL_GAP = 0.dp
 
-/** Jarak vertikal label di dalam sel (tinggi sel 48dp dengan lineHeight 20dp). */
+/** Jarak vertikal label di dalam sel mode teks saja (tinggi sel 48dp dengan lineHeight 20dp). */
 private val CELL_VERTICAL_PADDING = 14.dp
+
+/** Mode ikon: ikon 20dp + celah 2dp + label 16dp (labelMedium) + 5dp atas-bawah = sel 48dp, tinggi bar tetap 54dp. */
+private val FACE_VERTICAL_PADDING = 5.dp
+private val ICON_SIZE = 20.dp
+private val ICON_LABEL_GAP = 2.dp
 
 /** Jarak minimal kiri-kanan label di mode sama-rata; di bawah ini beralih ke mode gulir. */
 private val EQUAL_MIN_SIDE_PADDING = 8.dp
@@ -531,36 +610,41 @@ private val EQUAL_MIN_SIDE_PADDING = 8.dp
 /** Jarak kiri-kanan label di mode gulir. */
 private val SCROLL_SIDE_PADDING = 16.dp
 
-/** Pembesaran bar saat disentuh (terukur dari video referensi: lebar sekitar 5,0 persen, tinggi sekitar 3,3 persen). */
-private const val BAR_PRESS_SCALE_X = 0.05f
-private const val BAR_PRESS_SCALE_Y = 0.033f
+/** Bentuk bar: pil penuh (sudut = setengah tinggi). */
+private const val BAR_CORNER_PERCENT = 50
 
-/** Pembesaran lensa saat disentuh (perkiraan dari video, belum dicocokkan di HP). */
-private const val LENS_PRESS_SCALE = 0.06f
+/** Garis tepi bar: 1dp, onSurface beralfa (video contoh: garis terang tipis seragam di atas dan bawah). */
+private val BAR_RIM_WIDTH = 1.dp
+private const val BAR_RIM_ALPHA = 0.16f
 
-/** Regangan lebar maksimum lensa pada kecepatan seret tinggi, dan kecepatan (dp per detik) yang dianggap penuh. */
-private const val LENS_STRETCH_MAX = 0.12f
-private const val STRETCH_FULL_DP_PER_S = 2400f
+/** Badan bar: porsi pengangkatan warna badan tema ke arah sorot (permukaan datar sedikit lebih terang dari latar). */
+private const val BAR_BODY_LIFT = 0.08f
+
+/** Jarak lensa terhadap sel (terukur dari video: sekitar 4dp kiri-kanan, sekitar 1dp atas-bawah). */
+private val LENS_SIDE_INSET = 4.dp
+private val LENS_VERTICAL_INSET = 1.dp
+
+/** Lensa: cincin tepi 1dp, bayangan dalam atas (alfa awal dan titik pudar sebagai pecahan tinggi). */
+private val LENS_RING_WIDTH = 1.dp
+private const val LENS_RING_ALPHA = 0.5f
+private const val LENS_TOP_SHADE_ALPHA = 0.35f
+private const val LENS_TOP_SHADE_END = 0.5f
+
+/** Pembesaran bar saat disentuh (terukur dari video contoh: lebar 4,1 persen, tinggi 4,6 persen). Lensa ikut membesar bersama bar, tanpa tambahan. */
+private const val BAR_PRESS_SCALE_X = 0.041f
+private const val BAR_PRESS_SCALE_Y = 0.046f
+
+/** Regangan lebar maksimum lensa (video: puncak sekitar 24 persen di tengah lompatan) dan kecepatan (dp per detik) yang dianggap penuh. */
+private const val LENS_STRETCH_MAX = 0.26f
+private const val STRETCH_FULL_DP_PER_S = 1300f
+
+/** true = tab dipilih (halaman berganti) SAAT jari menyeret melewati batas tab; false = baru saat jari dilepas. */
+private const val SELECT_WHILE_DRAGGING = true
 
 private const val NO_INDEX = -1
 
-/** Penguatan bar timbul (lihat [deepRaised]): porsi badan diangkat/ditenggelamkan dan pengali bayangan, sorot, kilau, tepi terang/gelap. */
-private const val RAISED_BODY_LIFT = 0.10f
-private const val RAISED_BODY_SINK = 0.30f
-private const val RAISED_SHADOW_BOOST = 1.25f
-private const val RAISED_HIGHLIGHT_BOOST = 1.6f
-private const val RAISED_SHEEN_BOOST = 1.4f
-private const val RAISED_RIM_LIGHT_BOOST = 1.5f
-private const val RAISED_RIM_DARK_BOOST = 1.3f
+private val PRESS_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.8f, stiffness = 1500f)
+private val RELEASE_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.85f, stiffness = 1100f)
 
-/** Penguatan sumur lensa (lihat [deepWell]): porsi penggelapan badan, bagian ujung terang yang ikut digelapkan, dan pengali sorot/bibir. */
-private const val DEEP_BODY_DARKEN = 0.55f
-private const val DEEP_LIGHT_END_SHARE = 0.7f
-private const val DEEP_HIGHLIGHT_BOOST = 1.6f
-private const val DEEP_LIP_DARK_BOOST = 1.3f
-private const val DEEP_LIP_LIGHT_BOOST = 1.8f
-
-private val PRESS_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.62f, stiffness = 420f)
-private val RELEASE_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.72f, stiffness = 380f)
-private val FOLLOW_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.9f, stiffness = 900f)
-private val SETTLE_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.66f, stiffness = 340f)
+/** Lompatan lensa antar-tab: nyaris teredam kritis, sekitar 0,25 detik untuk satu tab (diukur dari video). */
+private val LENS_SPEC: SpringSpec<Float> = spring(dampingRatio = 0.92f, stiffness = 520f)
