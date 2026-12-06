@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Sumur cekung kedalaman dikembalikan di lensa navbar -- Batch 1.0.113 (2026-12-06)
+
+Umpan balik user (video HP 1.0.112): lensa hanya pil hitam, efek sumur kedalaman hilang. Akar: 1.0.112 menjiplak lensa datar dari video contoh dan membuang sumur.
+
+- `SegmentedControl.kt`: lensa kembali sumur cekung (`depthInset` + `deepWell()` + `depthPressOverlay`, bentuk pil); `lensWell` datar dihapus. Mekanisme 1.0.112 tidak berubah.
+- Tes 351 -> 353 (`deepWell` x2 dipulihkan).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `SegmentedControl.kt` + `SegmentedLayoutTest.kt` ke 1.0.112.
+
 ## [UI] Navbar dijiplak ulang dari video contoh user -- Batch 1.0.112 (2026-12-06)
 
 Umpan balik user: desain navbar 1.0.104-1.0.107 \"kurang memuaskan\"; user mengunggah video contoh untuk dijiplak sungguh-sungguh, gerak wajib real-time dengan telunjuk. Bukti 1.0.111: CI run 115 hijau (353 tes), logcat HP 1.0.349 vonis BERSIH.
