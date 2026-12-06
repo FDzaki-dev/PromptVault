@@ -42,10 +42,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -463,13 +466,18 @@ private fun Modifier.accentClip(state: LensState, index: Int): Modifier = this.d
 }
 
 /**
- * Lensa: sumur cekung ala video contoh. Isi [fill] datar + bayangan dalam [shade] di atas dan kiri, tepi bawah tipis gelap, dan sisi kanan sedikit
- * terangkat ([lift]); semua dipotong ke bentuk pil. Digambar sekali (ukuran lensa tetap), lalu digeser/diskalakan lewat layer grafis.
+ * Lensa: sumur cekung ala video contoh + efek 3D (Batch 1.0.115). Dasar (profil terukur dari video): isi [fill] datar + bayangan dalam [shade] di atas dan
+ * kiri, tepi bawah tipis gelap, sisi kanan sedikit terangkat ([lift]). Tambahan 3D: (1) dinding dalam melengkung mengikuti kontur pil (bayangan tebal di
+ * atas memudar ke bawah, ikut membulat di kedua ujung); (2) kilau tipis di tepi dalam bawah; (3) bibir terang di LUAR bawah sumur dan bayangan di LUAR atas
+ * (bevel cekung: cahaya dari kiri-atas); semua dipotong ke bentuk pil kecuali bibir luar. Digambar sekali (ukuran lensa tetap), lalu digeser/diskalakan
+ * lewat layer grafis.
  */
 private fun Modifier.lensWell(fill: Color, shade: Color, lift: Color): Modifier = this.drawWithCache {
     val w = size.width
     val h = size.height
     val radius = h / 2f
+    val lip = WELL_LIP_WIDTH.toPx()
+    val wall = h * WELL_WALL_WIDTH
     val outline = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(radius, radius))) }
     val rightLift = Brush.horizontalGradient(
         0f to lift.copy(alpha = 0f),
@@ -493,13 +501,55 @@ private fun Modifier.lensWell(fill: Color, shade: Color, lift: Color): Modifier 
         startX = 0f,
         endX = w
     )
+    val curvedWall = Brush.verticalGradient(
+        0f to shade.copy(alpha = WELL_WALL_TOP_ALPHA),
+        WELL_WALL_MID to shade.copy(alpha = WELL_WALL_MID_ALPHA),
+        1f to shade.copy(alpha = 0f),
+        startY = 0f,
+        endY = h
+    )
+    val innerLip = Brush.verticalGradient(
+        0f to lift.copy(alpha = 0f),
+        WELL_INNER_LIP_START to lift.copy(alpha = 0f),
+        1f to lift.copy(alpha = WELL_INNER_LIP_ALPHA),
+        startY = 0f,
+        endY = h
+    )
+    val outerLip = Brush.verticalGradient(
+        0f to lift.copy(alpha = 0f),
+        WELL_OUTER_LIP_START to lift.copy(alpha = 0f),
+        1f to lift.copy(alpha = WELL_OUTER_LIP_ALPHA),
+        startY = 0f,
+        endY = h + lip
+    )
+    val outerShade = Brush.verticalGradient(
+        0f to shade.copy(alpha = WELL_OUTER_SHADE_ALPHA),
+        WELL_OUTER_SHADE_END to shade.copy(alpha = 0f),
+        startY = -lip,
+        endY = h
+    )
     onDrawBehind {
+        // Bibir luar dulu (di bawah isi): cincin selebar [lip] tepat di luar tepi sumur.
+        val outerTopLeft = Offset(-lip / 2f, -lip / 2f)
+        val outerSize = Size(w + lip, h + lip)
+        val outerCorner = CornerRadius(radius + lip / 2f)
+        drawRoundRect(brush = outerLip, topLeft = outerTopLeft, size = outerSize, cornerRadius = outerCorner, style = Stroke(width = lip))
+        drawRoundRect(brush = outerShade, topLeft = outerTopLeft, size = outerSize, cornerRadius = outerCorner, style = Stroke(width = lip))
         drawRoundRect(color = fill, cornerRadius = CornerRadius(radius, radius))
         clipPath(outline) {
             drawRect(brush = rightLift)
             drawRect(brush = topAndBottom)
             drawRect(brush = leftWall)
+            // Dinding dalam melengkung: cincin selebar 2 x [wall] berpusat di tepi, separuh luarnya terpotong.
+            drawRoundRect(brush = curvedWall, size = Size(w, h), cornerRadius = CornerRadius(radius, radius), style = Stroke(width = 2f * wall))
         }
+        drawRoundRect(
+            brush = innerLip,
+            topLeft = Offset(lip / 2f, lip / 2f),
+            size = Size((w - lip).coerceAtLeast(1f), (h - lip).coerceAtLeast(1f)),
+            cornerRadius = CornerRadius((radius - lip / 2f).coerceAtLeast(0f)),
+            style = Stroke(width = lip)
+        )
     }
 }
 
@@ -651,6 +701,19 @@ private const val WELL_LEFT_ALPHA = 0.35f
 private const val WELL_LEFT_PLATEAU = 0.08f
 private const val WELL_LEFT_END = 0.13f
 private const val WELL_RIGHT_LIFT_ALPHA = 0.03f
+
+/** Efek 3D tambahan (Batch 1.0.115, bukan dari video contoh): dinding dalam melengkung, kilau tepi dalam bawah, bibir terang luar bawah, bayangan luar atas. */
+private const val WELL_WALL_WIDTH = 0.12f
+private const val WELL_WALL_TOP_ALPHA = 0.55f
+private const val WELL_WALL_MID = 0.45f
+private const val WELL_WALL_MID_ALPHA = 0.18f
+private val WELL_LIP_WIDTH = 1.5.dp
+private const val WELL_INNER_LIP_START = 0.6f
+private const val WELL_INNER_LIP_ALPHA = 0.16f
+private const val WELL_OUTER_LIP_START = 0.45f
+private const val WELL_OUTER_LIP_ALPHA = 0.30f
+private const val WELL_OUTER_SHADE_ALPHA = 0.5f
+private const val WELL_OUTER_SHADE_END = 0.5f
 
 /** Pembesaran bar saat disentuh (terukur dari video contoh: lebar 4,1 persen, tinggi 4,6 persen). Lensa ikut membesar bersama bar, tanpa tambahan. */
 private const val BAR_PRESS_SCALE_X = 0.041f

@@ -3,6 +3,13 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Efek 3D pada sumur lensa navbar -- Batch 1.0.115 (2026-12-06)
+
+Permintaan user: tambahkan efek 3D pada sumur kedalaman pil yang sekarang (1.0.114).
+
+- `SegmentedControl.kt` (`lensWell`): profil dasar 1.0.114 tetap; ditambah dinding dalam melengkung mengikuti kontur pil, kilau tipis tepi dalam bawah, bibir terang luar bawah, dan bayangan luar atas (cahaya dari kiri-atas). Konstanta `WELL_*`.
+- Tes tidak berubah (351). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `SegmentedControl.kt` ke 1.0.114.
+
 ## [UI] Sumur lensa navbar memakai profil terukur dari video contoh -- Batch 1.0.114 (2026-12-06)
 
 Umpan balik user: sumur harus sama dengan video contoh, bukan `deepWell` buatan Claude (1.0.113); 1.0.112 sebelumnya hanya pil hitam datar.
