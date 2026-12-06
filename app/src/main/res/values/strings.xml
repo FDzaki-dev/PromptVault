@@ -310,18 +310,6 @@
     <string name="theme_toggle_desert_titanium">Desert Titanium</string>
     <string name="theme_toggle_burgundy_frost">Burgundy Frost</string>
     <string name="theme_toggle_sakura_midnight">Sakura Midnight</string>
-    <string name="theme_gallery_active_label">SEDANG AKTIF</string>
-    <string name="theme_gallery_section">Semua gaya</string>
-    <string name="theme_tagline_glassmorphism">Kaca beku dengan kilau es</string>
-    <string name="theme_tagline_neumorphism">Lembut dan timbul halus, teal &amp; amber</string>
-    <string name="theme_tagline_material3">Bersih, tonal, standar Material</string>
-    <string name="theme_tagline_cupertino">Sudut membulat ala iOS</string>
-    <string name="theme_tagline_cosmic_orange">Nebula ungu, aksen jingga surya</string>
-    <string name="theme_tagline_midnight_forest">Hutan malam, zamrud &amp; ultramarine</string>
-    <string name="theme_tagline_desert_titanium">Titanium, sampanye &amp; oasis</string>
-    <string name="theme_tagline_burgundy_frost">Anggur tua dengan embun dingin</string>
-    <string name="theme_tagline_sakura_midnight">Sakura di bawah langit malam</string>
-
 
     <!-- [Roadmap Fase 1.3 batch 6/N, 2026-08-20] Ekstraksi MURNI OnboardingScreen.kt -->
     <string name="onboarding_step1_title">Selamat datang di Sortify</string>

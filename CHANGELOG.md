@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Galeri tema disederhanakan -- Batch 1.0.120 (2026-12-06)
+
+Laporan user (screenshot HP tab Tampilan): "Masih terlalu ramai dan membingungkan. Tolong dirapihkan lagi!!"
+
+- Dibuang: kartu "Sedang aktif" (menduplikasi tile terpilih), label "Semua gaya", tagline 9 gaya, motif/cahaya/bayangan di tile, bilah navigasi mini, patch label berwarna per gaya.
+- Sisa: judul + satu kalimat + grid 3x3. Pratinjau tiap gaya = latar, satu kartu, satu garis teks, satu tombol aksen, satu titik aksen kedua (+ ciri permukaan Glass/Neumorphism dan kelengkungan sudut). Terpilih = cincin `primary` + centang.
+- Nama gaya di luar tile (warna teks gaya aktif, `labelSmall`, 2 baris tetap); "Glassmorphism" tidak lagi terpotong di tengah kata pada font normal.
+- Tanpa `AnimatedVisibility` (sumber galat build run 356). `strings.xml` -11 string; `ThemeGalleryTest` tetap 6 tes. Perilaku pemilihan tidak berubah (tepat satu gaya aktif, ketuk gaya aktif = tidak berbuat apa-apa, berlaku langsung).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `ThemeStyleToggle.kt`, `strings.xml`, `ThemeGalleryTest.kt` ke Batch 1.0.119.
+
 ## [FIX] Build rilis run 356 gagal: AnimatedVisibility di kartu tema -- Batch 1.0.119 (2026-12-06)
 
 Laporan user: `log_fail_v1_0_356-release-run356.zip` (build.yml, commit 5a6c852f). `:app:compileReleaseKotlin` gagal dengan satu galat di `ThemeStyleToggle.kt:271:13`: `fun ColumnScope.AnimatedVisibility(...)` tidak boleh dipanggil dengan receiver implisit.

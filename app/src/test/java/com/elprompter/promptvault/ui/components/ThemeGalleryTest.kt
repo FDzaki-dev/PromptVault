@@ -9,8 +9,10 @@ import kotlin.math.pow
 
 /**
  * [Batch 1.0.118] Mengunci data galeri pemilih tema (`ThemeStyleToggle.kt`): setiap gaya punya TEPAT satu kartu (gaya baru tanpa
- * entri = tes gagal, bukan gaya yang diam-diam tak bisa dipilih), pemecahan baris grid benar, dan teks/aksen kartu terbaca
- * dengan kontras WCAG 2.x yang dihitung dari nilai warna sebenarnya (kartu memakai palet gayanya sendiri, bukan gaya aktif).
+ * entri = tes gagal, bukan gaya yang diam-diam tak bisa dipilih), pemecahan baris grid benar, dan unsur pratinjau (garis teks,
+ * tombol aksen, titik aksen kedua) terbaca di atas kartunya dengan kontras WCAG 2.x yang dihitung dari nilai warna sebenarnya.
+ * [Batch 1.0.120] Tagline dihapus (tile kini hanya pratinjau + nama); cincin/centang terpilih memakai `primary` gaya aktif, jadi
+ * kontrasnya dijaga tema aktif, bukan data galeri.
  */
 class ThemeGalleryTest {
 
@@ -35,9 +37,8 @@ class ThemeGalleryTest {
     }
 
     @Test
-    fun `names and taglines are distinct string resources`() {
+    fun `names are distinct string resources`() {
         assertEquals(THEME_GALLERY.size, THEME_GALLERY.map { it.nameRes }.toSet().size)
-        assertEquals(THEME_GALLERY.size, THEME_GALLERY.map { it.taglineRes }.toSet().size)
     }
 
     @Test
@@ -56,7 +57,7 @@ class ThemeGalleryTest {
     }
 
     @Test
-    fun `tile label is readable on its own card`() {
+    fun `preview text line is readable on its card`() {
         for (e in THEME_GALLERY) {
             val ratio = contrast(e.text, e.card)
             assertTrue("${e.option}: teks/kartu $ratio < 4.5", ratio >= 4.5)
@@ -64,12 +65,12 @@ class ThemeGalleryTest {
     }
 
     @Test
-    fun `accent ring and check badge are visible`() {
+    fun `preview accent button and dot are visible on the card`() {
         for (e in THEME_GALLERY) {
-            val ring = contrast(e.accent, e.card)
-            assertTrue("${e.option}: cincin aksen/kartu $ring < 3", ring >= 3.0)
-            val mark = contrast(e.base, e.accent)
-            assertTrue("${e.option}: centang/aksen $mark < 3", mark >= 3.0)
+            val button = contrast(e.accent, e.card)
+            assertTrue("${e.option}: tombol aksen/kartu $button < 3", button >= 3.0)
+            val dot = contrast(e.accent2, e.card)
+            assertTrue("${e.option}: titik aksen kedua/kartu $dot < 3", dot >= 3.0)
         }
     }
 }
