@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Sumur lensa navbar memakai profil terukur dari video contoh -- Batch 1.0.114 (2026-12-06)
+
+Umpan balik user: sumur harus sama dengan video contoh, bukan `deepWell` buatan Claude (1.0.113); 1.0.112 sebelumnya hanya pil hitam datar.
+
+- Profil sumur contoh diukur per piksel: isi datar sekitar 38 persen terang bar, pita bayangan dalam di atas dan kiri, tepi bawah tipis gelap, sisi kanan sedikit terang; tanpa bibir terang/cincin luar.
+- `SegmentedControl.kt`: `lensWell` (gambar sekali, dipotong ke pil) menggantikan `depthInset`/`deepWell`. Mekanisme 1.0.112 tidak berubah. Tes 353 -> 351 (2 tes `deepWell` dihapus).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `SegmentedControl.kt` + tes ke 1.0.113.
+
 ## [UI] Sumur cekung kedalaman dikembalikan di lensa navbar -- Batch 1.0.113 (2026-12-06)
 
 Umpan balik user (video HP 1.0.112): lensa hanya pil hitam, efek sumur kedalaman hilang. Akar: 1.0.112 menjiplak lensa datar dari video contoh dan membuang sumur.

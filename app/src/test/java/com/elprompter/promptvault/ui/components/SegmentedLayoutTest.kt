@@ -72,32 +72,6 @@ class SegmentedLayoutTest {
     }
 
     @Test
-    fun deepWell_isDarkerAndMoreShaded_forEveryStyle() {
-        for (style in ThemeStyleOption.entries) {
-            val base = depthSpecFor(style)
-            val deep = base.deepWell()
-            assertTrue("$style wellDark", deep.wellDark.luminance() < base.wellDark.luminance())
-            assertTrue("$style wellLight", deep.wellLight.luminance() < base.wellLight.luminance())
-            assertEquals("$style insetShadow", 1f, deep.insetShadowAlpha, 0f)
-            assertTrue("$style insetHighlight", deep.insetHighlightAlpha >= base.insetHighlightAlpha && deep.insetHighlightAlpha <= 1f)
-            assertTrue("$style lipDark", deep.lipDarkAlpha >= base.lipDarkAlpha && deep.lipDarkAlpha <= 1f)
-            assertTrue("$style lipLight", deep.lipLightAlpha >= base.lipLightAlpha && deep.lipLightAlpha <= 1f)
-        }
-    }
-
-    @Test
-    fun deepWell_keepsBarBodyAndShadowColors() {
-        for (style in ThemeStyleOption.entries) {
-            val base = depthSpecFor(style)
-            val deep = base.deepWell()
-            assertEquals("$style bodyHi", base.bodyHi, deep.bodyHi)
-            assertEquals("$style bodyLo", base.bodyLo, deep.bodyLo)
-            assertEquals("$style shadow", base.shadow, deep.shadow)
-            assertEquals("$style highlight", base.highlight, deep.highlight)
-        }
-    }
-
-    @Test
     fun flatBar_hasOneBodyColorAndNoBevelOrSheen_forEveryStyle() {
         for (style in ThemeStyleOption.entries) {
             val flat = depthSpecFor(style).flatBar()

@@ -39,8 +39,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
@@ -65,8 +71,6 @@ import androidx.compose.ui.util.lerp
 import com.elprompter.promptvault.ui.theme.DepthSize
 import com.elprompter.promptvault.ui.theme.DepthSpec
 import com.elprompter.promptvault.ui.theme.LocalDepthSpec
-import com.elprompter.promptvault.ui.theme.depthInset
-import com.elprompter.promptvault.ui.theme.depthPressOverlay
 import com.elprompter.promptvault.ui.theme.depthRaised
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -86,7 +90,7 @@ import kotlinx.coroutines.launch
  *   begitu lensa meninggalkannya, dan huruf yang separuh tertutup lensa separuh beraksen.
  *
  * Tampilan: bar = pil penuh, permukaan DATAR (bukan gradien/bevel) dengan garis tepi tipis 1dp dan bayangan jatuh di bawahnya (bake
- * `depthRaised` SMALL, spesifikasi [flatBar]); lensa = SUMUR CEKUNG bergaya kedalaman aplikasi ([depthInset] + [deepWell]: badan gelap, bayangan dalam tebal, bibir terang bawah-kanan; Batch 1.0.113 mengembalikannya setelah 1.0.112 salah menjiplak lensa hitam datar), ikon di atas label bila [icons] diberikan.
+ * `depthRaised` SMALL, spesifikasi [flatBar]); lensa = sumur cekung dengan profil bayangan dalam yang DIUKUR dari video contoh ([lensWell]; Batch 1.0.114: 1.0.112 salah memakai pil hitam datar, 1.0.113 salah memakai `deepWell` buatan Claude), ikon di atas label bila [icons] diberikan.
  * Ukuran lensa = sel dikurangi [LENS_SIDE_INSET] kiri-kanan dan [LENS_VERTICAL_INSET] atas-bawah (terukur dari video).
  *
  * Mode gulir: bila label terpanjang + [EQUAL_MIN_SIDE_PADDING] x 2 tidak muat di bagian sama-rata (diukur dengan teks nyata), tab memakai
@@ -218,8 +222,8 @@ private fun TabLens(
 ) {
     val colors = MaterialTheme.colorScheme
     val baseSpec = LocalDepthSpec.current
-    val wellSpec = remember(baseSpec) { baseSpec.deepWell() }
-    val lensShape = remember { RoundedCornerShape(percent = BAR_CORNER_PERCENT) }
+    // Isi sumur = badan bar datar digelapkan ke warna bayangan tema (video contoh: isi sumur sekitar 38 persen terang bar, BUKAN hitam pekat).
+    val lensFill = remember(baseSpec) { lerpColor(baseSpec.flatBar().bodyHi, baseSpec.shadow, WELL_FILL_DARKEN) }
     Layout(
         modifier = modifier,
         content = {
@@ -246,11 +250,7 @@ private fun TabLens(
                     TabFace(label, icons?.get(index), colors.onSurface, labelStyle, scrollable)
                 }
             }
-            Box(
-                modifier = Modifier
-                    .depthInset(wellSpec, lensShape, DepthSize.WELL)
-                    .depthPressOverlay(wellSpec, lensShape, DepthSize.LARGE) { 1f }
-            )
+            Box(modifier = Modifier.lensWell(fill = lensFill, shade = baseSpec.shadow, lift = baseSpec.highlight))
             options.forEachIndexed { index, label ->
                 Box(
                     modifier = Modifier.clearAndSetSemantics { }.accentClip(state, index),
@@ -463,6 +463,47 @@ private fun Modifier.accentClip(state: LensState, index: Int): Modifier = this.d
 }
 
 /**
+ * Lensa: sumur cekung ala video contoh. Isi [fill] datar + bayangan dalam [shade] di atas dan kiri, tepi bawah tipis gelap, dan sisi kanan sedikit
+ * terangkat ([lift]); semua dipotong ke bentuk pil. Digambar sekali (ukuran lensa tetap), lalu digeser/diskalakan lewat layer grafis.
+ */
+private fun Modifier.lensWell(fill: Color, shade: Color, lift: Color): Modifier = this.drawWithCache {
+    val w = size.width
+    val h = size.height
+    val radius = h / 2f
+    val outline = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(radius, radius))) }
+    val rightLift = Brush.horizontalGradient(
+        0f to lift.copy(alpha = 0f),
+        1f to lift.copy(alpha = WELL_RIGHT_LIFT_ALPHA),
+        startX = 0f,
+        endX = w
+    )
+    val topAndBottom = Brush.verticalGradient(
+        0f to shade.copy(alpha = WELL_TOP_ALPHA),
+        WELL_TOP_PLATEAU to shade.copy(alpha = WELL_TOP_PLATEAU_ALPHA),
+        WELL_TOP_END to shade.copy(alpha = 0f),
+        1f - WELL_BOTTOM_SPAN to shade.copy(alpha = 0f),
+        1f to shade.copy(alpha = WELL_BOTTOM_ALPHA),
+        startY = 0f,
+        endY = h
+    )
+    val leftWall = Brush.horizontalGradient(
+        0f to shade.copy(alpha = WELL_LEFT_ALPHA),
+        (h * WELL_LEFT_PLATEAU / w).coerceIn(0.001f, 0.5f) to shade.copy(alpha = WELL_LEFT_ALPHA),
+        (h * WELL_LEFT_END / w).coerceIn(0.002f, 0.6f) to shade.copy(alpha = 0f),
+        startX = 0f,
+        endX = w
+    )
+    onDrawBehind {
+        drawRoundRect(color = fill, cornerRadius = CornerRadius(radius, radius))
+        clipPath(outline) {
+            drawRect(brush = rightLift)
+            drawRect(brush = topAndBottom)
+            drawRect(brush = leftWall)
+        }
+    }
+}
+
+/**
  * Gestur bar. Dibaca di pass Main tanpa mengonsumsi apa pun. [dragEnabled] = true: lensa melompat ke tab di bawah jari dan, bila jari
  * menyeret melewati touchSlop, tab itu langsung dipilih ([SELECT_WHILE_DRAGGING]); saat lepas tab di bawah jari dipilih bila belum.
  * false (mode gulir): hanya ketukan; geseran melewati touchSlop atau yang sudah dikonsumsi penggulir membatalkan sentuhan.
@@ -540,19 +581,6 @@ internal fun tabCellLefts(cellWidths: IntArray, gap: Int, layoutWidth: Int): Int
 }
 
 /**
- * Spesifikasi sumur lensa yang diperdalam: badan digelapkan ke arah warna bayangan tema, bayangan dalam penuh (alfa 1), sorot dan bibir
- * terang bawah-kanan diperkuat supaya dinding sumur terbaca jelas di atas bar timbul. Warna badan bar dan bayangan tema TIDAK berubah.
- */
-internal fun DepthSpec.deepWell(): DepthSpec = copy(
-    wellDark = lerpColor(wellDark, shadow, DEEP_BODY_DARKEN),
-    wellLight = lerpColor(wellLight, shadow, DEEP_BODY_DARKEN * DEEP_LIGHT_END_SHARE),
-    insetShadowAlpha = 1f,
-    insetHighlightAlpha = (insetHighlightAlpha * DEEP_HIGHLIGHT_BOOST).coerceAtMost(1f),
-    lipDarkAlpha = (lipDarkAlpha * DEEP_LIP_DARK_BOOST).coerceAtMost(1f),
-    lipLightAlpha = (lipLightAlpha * DEEP_LIP_LIGHT_BOOST).coerceAtMost(1f)
-)
-
-/**
  * Spesifikasi bar DATAR (gaya video contoh): badan satu warna (ujung terang [DepthSpec.bodyHi] diangkat sedikit ke arah sorot tema), TANPA
  * kilau, sorot, atau tepi bevel; yang tersisa hanya bayangan jatuh tema (warna dan alfa tema TIDAK diubah). Garis tepi tipis digambar
  * terpisah lewat `BorderStroke`. Badan tetap sangat gelap, jadi kontras label yang sudah diaudit tidak turun.
@@ -607,12 +635,22 @@ private const val BAR_BODY_LIFT = 0.08f
 private val LENS_SIDE_INSET = 4.dp
 private val LENS_VERTICAL_INSET = 1.dp
 
-/** Penguatan sumur lensa (lihat [deepWell]): porsi penggelapan badan, bagian ujung terang yang ikut digelapkan, dan pengali sorot/bibir. */
-private const val DEEP_BODY_DARKEN = 0.55f
-private const val DEEP_LIGHT_END_SHARE = 0.7f
-private const val DEEP_HIGHLIGHT_BOOST = 1.6f
-private const val DEEP_LIP_DARK_BOOST = 1.3f
-private const val DEEP_LIP_LIGHT_BOOST = 1.8f
+/**
+ * Profil sumur lensa, terukur per piksel dari video contoh (tinggi lensa 74 px): isi datar; pita bayangan dalam di atas (alfa ~0,30-0,34 sampai 9 persen
+ * tinggi, pudar penuh di 17 persen), di kiri (~0,35 sampai 8 persen tinggi, pudar di 13 persen), tepi bawah tipis gelap (~0,20 di 4 persen terakhir),
+ * dan sisi kanan sedikit lebih terang (isi kiri 21 -> kanan 25 dari 255).
+ */
+private const val WELL_FILL_DARKEN = 0.62f
+private const val WELL_TOP_ALPHA = 0.34f
+private const val WELL_TOP_PLATEAU_ALPHA = 0.30f
+private const val WELL_TOP_PLATEAU = 0.09f
+private const val WELL_TOP_END = 0.17f
+private const val WELL_BOTTOM_ALPHA = 0.20f
+private const val WELL_BOTTOM_SPAN = 0.04f
+private const val WELL_LEFT_ALPHA = 0.35f
+private const val WELL_LEFT_PLATEAU = 0.08f
+private const val WELL_LEFT_END = 0.13f
+private const val WELL_RIGHT_LIFT_ALPHA = 0.03f
 
 /** Pembesaran bar saat disentuh (terukur dari video contoh: lebar 4,1 persen, tinggi 4,6 persen). Lensa ikut membesar bersama bar, tanpa tambahan. */
 private const val BAR_PRESS_SCALE_X = 0.041f
