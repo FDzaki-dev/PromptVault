@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Galeri pemilih tema (Home > Tampilan) -- Batch 1.0.118 (2026-12-06)
+
+Permintaan user (dengan screenshot): refactor layout pemilih tema supaya tidak bertumpuk ke bawah (9 baris saklar) dan lebih terasa aplikasi premium.
+
+- `ThemeStyleToggle.kt` ditulis ulang. Dua bagian: (1) kartu "Sedang aktif" (miniatur besar + nama + tagline + 3 titik palet; isi berganti dengan crossfade, tinggi tetap), (2) grid 3 kolom kartu pratinjau (9 gaya = 3x3, diperkirakan muat satu layar tanpa gulir di HP umum). Tiap kartu menggambar miniatur gayanya sendiri (latar, kartu, bilah nav mini, aksen, motif khas: bintang/pinus/bukit pasir/garis es/kelopak) dari konstanta palet asli, bukan salinan heksa.
+- Perilaku sama dengan versi saklar: tepat satu gaya aktif, mengetuk gaya aktif tidak berbuat apa-apa, pilihan berlaku langsung lewat `onSelect` (signature `ThemeStyleToggle` tidak berubah, `HomeScreen.kt` tidak disentuh). Tambahan: haptik tick ringan saat memilih, cincin + cahaya halus + lencana centang pada kartu terpilih, tekan-mengecil (`pressScale`), semantik `RadioButton` + `selectableGroup` untuk TalkBack.
+- Performa: kartu pratinjau TIDAK memakai `TactileSurface` (tanpa bake kedalaman 9x), miniatur = primitif Canvas murah (tanpa blur/shader/bitmap); satu-satunya bayangan = cahaya kartu terpilih. Warna label/cincin/lencana kartu dari palet gaya yang dipratinjau, jadi kontras terjaga di gaya aktif mana pun.
+- `strings.xml`: +11 string (`theme_gallery_*`, 9 `theme_tagline_*`). `ToggleRow.kt`: hanya komentar KDoc yang menyebut `ThemeStyleSwitchRow` (sudah tidak ada) dikoreksi.
+- `ThemeGalleryTest.kt` (BARU, 6 tes JVM): tiap `ThemeStyleOption` punya tepat satu entri galeri (gaya baru tanpa entri = tes gagal), nama/tagline unik, grid 3x3 dan baris terakhir pendek, kontras label >= 4,5:1, cincin aksen dan centang >= 3:1 (nilai dihitung ulang di sandbox: label 14,77-15,61; cincin 6,83-11,84; centang 7,54-13,14). Tes 358 -> 364 menurut hitungan `@Test`.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Terverifikasi di sandbox hanya `preflight_check.sh` (hijau) dan hitungan kontras; kompilasi Compose TIDAK diverifikasi (tanpa kotlinc/Gradle di sesi ini). Risiko diketahui: SpotBugs bisa melaporkan `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` pada panggilan `Box(` kelas baru ini (pola sama dengan `SegmentedControl`/`GroupedListRow`/`TactileSwitch`, grup G `exclude.xml`); TIDAK dikecualikan di muka, tunggu bukti CI. Tampilan miniatur dan kerapatan 3 kolom di HP (label 2 baris di lebar ~94dp) belum terlihat. Rollback: `ThemeStyleToggle.kt`, `strings.xml`, `ToggleRow.kt` ke 1.0.117 + hapus `ThemeGalleryTest.kt`.
+
 ## [Performa] Kontingensi regresi jank cold start -- Batch 1.0.117 (2026-12-06)
 
 Permintaan user: jank tiap muat ulang app sudah hilang (1.0.116, laporan user), tetapi minta kontingensi lebih supaya masalah serupa tidak terulang.

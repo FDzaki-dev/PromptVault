@@ -23,10 +23,10 @@ import androidx.compose.ui.unit.dp
  * hasil render & interaksi 100% identik dgn kode inline sebelumnya di
  * ketiga pemanggil, cuma dipindah ke 1 tempat supaya tidak diketik ulang.
  *
- * SENGAJA TIDAK dipakai utk `ThemeStyleSwitchRow` (`ThemeStyleToggle.kt`) --
- * itu pola visual BERBEDA (dibungkus `TactileSurface` berwarna/elevasi
- * sesuai state `checked`, dipakai utk pilihan mutually-exclusive), memaksa
- * reuse di situ akan MENGUBAH tampilannya -- di luar scope task ini.
+ * SENGAJA TIDAK dipakai utk pemilih gaya tema (`ThemeStyleToggle.kt`) --
+ * itu pola visual BERBEDA (pilihan mutually-exclusive; sejak Batch 1.0.118
+ * berupa galeri kartu pratinjau, bukan baris saklar), memaksa reuse di situ
+ * akan MENGUBAH tampilannya -- di luar scope task ini.
  *
  * @param style default `titleSmall` sesuai pemanggil pertama (hold-back-zip);
  *   2 pemanggil lain (`SettingsScreen.kt`) pass `titleMedium` eksplisit,
