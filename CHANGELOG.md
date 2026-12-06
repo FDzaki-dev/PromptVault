@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Lencana "Update vX" di Beranda muncul tidak konsisten -- Batch 1.0.121 (2026-12-06)
+
+Permintaan user (video `1000093938.mp4`, `Sortify_v1_0_120.zip`, laporan CI run 124): "perbaiki mekanisme lencana shortcut update di ujung atas yang kemunculannya tidak konsisten tiap ada pembaruan app".
+
+- Bukti dari sumber (Batch 1.0.82 s/d 1.0.120): `MainViewModel.checkForUpdateSilently()` dipanggil SEKALI dari `init` (satu GET ke GitHub Releases per proses). Semua hasil selain "ada update" (jaringan belum siap saat dibuka, HTTP 403/429 batas laju 60/jam tanpa token, rilis tanpa APK, token tersimpan ditolak 401) dibuang tanpa percobaan ulang, dan tidak ada pemicu cek lain. Akibatnya lencana tidak muncul sepanjang proses itu, termasuk bila rilis baru terbit selagi proses masih hidup di recents.
+- Video: lencana "Update v1.0.358" tampil pada versi terpasang 1.0.357, lalu pembaruan lewat Shizuku jalan dan lencana hilang pada 1.0.358 (benar). Video hanya memuat kasus lencana MUNCUL; penyebab kasus tidak muncul di HP user NOT VERIFIED (tidak ada logcat kasus itu).
+- Perbaikan: `refreshUpdateSilently()` (ganti nama dari `checkForUpdateSilently`) dipanggil dari `init` DAN `MainActivity.onStart` (tiap aplikasi kembali ke latar depan). Dibatasi `UpdateRefreshPolicy` (BARU, murni, `update/`): satu putaran sekaligus, jeda minimum 10 menit sesudah jawaban pasti dan 1 menit sesudah putaran gagal total; tiap putaran maksimum 3 percobaan (jeda 5 dan 15 detik) untuk galat dan rilis tanpa APK. Jawaban pasti = `UpdateAvailable` (lencana tampil) atau `UpToDate` (lencana dihapus); hasil lain tidak mengubah lencana yang sudah ada. HTTP 401 pada cek yang memakai token diulang SEKALI tanpa token (repo publik). Kartu Pembaruan di Pengaturan ikut diperbarui hanya bila kosong atau masih memuat rilis lama DAN tidak ada unduhan berjalan/selesai.
+- `UpdateCheckResult.Error` mendapat field opsional `httpCode: Int? = null` (diisi `UpdateRepository` dari respons HTTP) supaya 401 bisa dibedakan dari batas laju dan jaringan putus; pemakai lama (`SettingsScreen`) tidak berubah.
+- Tes +8 (`UpdateRefreshPolicyTest`: jeda, jam mundur, jawaban pasti, batas percobaan, fallback tanpa token); 364 -> 372 menurut hitungan `@Test`.
+- Sengaja TIDAK dikerjakan: cek periodik/WorkManager/notifikasi (keputusan Batch 1.0.82 tetap), menyimpan hasil terakhir ke DataStore (lencana muncul seketika walau offline; butuh invalidasi versi), permintaan bersyarat ETag.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `MainViewModel.kt`, `MainActivity.kt`, `UpdateModels.kt`, `UpdateRepository.kt` ke Batch 1.0.120 + hapus `UpdateRefreshPolicy.kt` dan `UpdateRefreshPolicyTest.kt`.
+
 ## [UI] Galeri tema disederhanakan -- Batch 1.0.120 (2026-12-06)
 
 Laporan user (screenshot HP tab Tampilan): "Masih terlalu ramai dan membingungkan. Tolong dirapihkan lagi!!"

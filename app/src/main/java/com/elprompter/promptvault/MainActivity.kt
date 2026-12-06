@@ -226,6 +226,16 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /**
+     * [Batch 1.0.121] Tiap aplikasi kembali ke latar depan, cek ulang rilis terbaru untuk lencana "Update vX" di Beranda. Sebelumnya
+     * cek hanya jalan sekali saat proses dibuat, jadi rilis yang terbit selagi proses masih hidup di recents tidak pernah tampil.
+     * `refreshUpdateSilently` membatasi frekuensi sendiri (jeda minimum, satu putaran sekaligus), jadi aman dipanggil di sini.
+     */
+    override fun onStart() {
+        super.onStart()
+        viewModel.refreshUpdateSilently()
+    }
 }
 
 /** Durasi transisi back (ms): layar keluar bergeser penuh ke tepi, layar tujuan bergeser paralaks dari belakangnya. */

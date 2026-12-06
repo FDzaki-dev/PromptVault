@@ -3,6 +3,7 @@ package com.elprompter.promptvault.ui
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
@@ -24,6 +25,7 @@ import com.elprompter.promptvault.shizuku.ShizukuManager
 import com.elprompter.promptvault.update.DownloadState
 import com.elprompter.promptvault.update.GithubAssetDto
 import com.elprompter.promptvault.update.UpdateCheckResult
+import com.elprompter.promptvault.update.UpdateRefreshPolicy
 import com.elprompter.promptvault.update.UpdateRepository
 import com.elprompter.promptvault.util.FileSorter
 import com.elprompter.promptvault.util.PatternPreviewResult
@@ -35,6 +37,7 @@ import com.elprompter.promptvault.worker.WorkScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -893,21 +896,76 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Putaran cek senyap yang sedang berjalan; mencegah dua putaran paralel (mis. `init` dan `MainActivity.onStart` berurutan). */
+    private var silentUpdateJob: Job? = null
+
+    /** Jam monoton ([SystemClock.elapsedRealtime]) saat putaran cek senyap terakhir selesai; `null` = belum pernah. */
+    private var silentCheckAtMs: Long? = null
+
+    /** Putaran cek senyap terakhir berakhir dengan jawaban pasti (lihat [UpdateRefreshPolicy.isAnswer]). */
+    private var silentCheckAnswered = false
+
     /**
-     * [Batch 1.0.82] Cek senyap SEKALI per proses (dipanggil dari `init`), satu permintaan GET ke GitHub Releases (repo publik,
-     * tanpa token kecuali sudah tersimpan). Hanya update yang tersedia yang muncul ke UI: ia mengisi [availableUpdate] (kartu
-     * di Beranda) dan, bila Pengaturan belum menampilkan hasil apa pun, [updateCheckState] (kartu Pembaruan langsung memuat
-     * tombol Unduh). Hasil lain (sudah terbaru, galat, tanpa APK) dibuang supaya Pengaturan tidak berisi pesan yang tidak
-     * diminta. Cek manual yang sedang berjalan atau sudah menampilkan hasil TIDAK ditimpa.
+     * [Batch 1.0.82, direvisi Batch 1.0.121] Cek senyap rilis terbaru GitHub untuk lencana "Update vX" di Beranda. Dipanggil dari
+     * `init` dan tiap `MainActivity.onStart` (aplikasi kembali ke latar depan), dibatasi [UpdateRefreshPolicy.isDue] supaya hemat
+     * batas laju GitHub. Sebelumnya hanya SEKALI per proses dan tanpa percobaan ulang, sehingga rilis baru yang terbit saat proses
+     * masih hidup, atau jaringan yang belum siap saat dibuka, membuat lencana tidak muncul. Sekarang: sampai
+     * [UpdateRefreshPolicy.MAX_ATTEMPTS] percobaan (jeda 5 dan 15 detik) untuk galat dan rilis tanpa APK; hasil lain-lain tidak
+     * mengubah lencana (nilai terakhir yang diketahui dipertahankan). Hanya jawaban pasti yang diterapkan lewat
+     * [applySilentUpdateResult]; pesan galat tidak pernah ditampilkan atau dicatat (sengaja senyap).
      */
-    private fun checkForUpdateSilently() {
-        viewModelScope.launch {
-            val result = updateRepository.checkLatestRelease(currentVersionName(), githubToken.value)
-            if (result is UpdateCheckResult.UpdateAvailable) {
-                _availableUpdate.value = result
-                if (_updateCheckState.value == null) _updateCheckState.value = result
+    fun refreshUpdateSilently() {
+        if (silentUpdateJob?.isActive == true) return
+        if (!UpdateRefreshPolicy.isDue(SystemClock.elapsedRealtime(), silentCheckAtMs, silentCheckAnswered)) return
+        silentUpdateJob = viewModelScope.launch {
+            var answered = false
+            try {
+                for (attempt in 1..UpdateRefreshPolicy.MAX_ATTEMPTS) {
+                    answered = applySilentUpdateResult(fetchLatestForSilentCheck())
+                    if (answered) break
+                    delay(UpdateRefreshPolicy.retryDelayMs(attempt) ?: break)
+                }
+            } finally {
+                silentCheckAtMs = SystemClock.elapsedRealtime()
+                silentCheckAnswered = answered
             }
         }
+    }
+
+    /**
+     * Satu permintaan GET ke GitHub Releases. Token tersimpan dipakai bila sudah termuat (saat `init` DataStore belum terbaca,
+     * jadi percobaan pertama bisa tanpa token); bila GitHub menolaknya (HTTP 401) diulang SEKALI tanpa token, sebab repo ini
+     * publik dan token kedaluwarsa tidak boleh mematikan lencana.
+     */
+    private suspend fun fetchLatestForSilentCheck(): UpdateCheckResult {
+        val current = currentVersionName()
+        val token = githubToken.value
+        val first = updateRepository.checkLatestRelease(current, token)
+        return if (UpdateRefreshPolicy.shouldRetryWithoutToken(first, usedToken = !token.isNullOrBlank())) {
+            updateRepository.checkLatestRelease(current, null)
+        } else {
+            first
+        }
+    }
+
+    /**
+     * Menerapkan hasil cek senyap. [UpdateCheckResult.UpdateAvailable]: lencana tampil, dan kartu Pembaruan di Pengaturan ikut
+     * terisi bila kosong atau masih memuat rilis lama DAN tidak ada unduhan yang berjalan/selesai (jangan merusak instal yang
+     * sedang berlangsung). [UpdateCheckResult.UpToDate]: lencana dihapus (mis. rilis ditarik). Hasil lain tidak mengubah apa
+     * pun. Mengembalikan `true` bila hasilnya jawaban pasti.
+     */
+    private fun applySilentUpdateResult(result: UpdateCheckResult): Boolean {
+        when (result) {
+            is UpdateCheckResult.UpdateAvailable -> {
+                _availableUpdate.value = result
+                val shown = _updateCheckState.value
+                val shownIsReplaceable = shown == null || shown is UpdateCheckResult.UpdateAvailable
+                if (shownIsReplaceable && _downloadState.value is DownloadState.Idle) _updateCheckState.value = result
+            }
+            is UpdateCheckResult.UpToDate -> _availableUpdate.value = null
+            else -> Unit
+        }
+        return UpdateRefreshPolicy.isAnswer(result)
     }
 
     /** Reset state pengecekan (mis. saat user menutup kartu hasil "sudah versi terbaru"/error). */
@@ -994,7 +1052,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runRuleRecoveryScan(manual = false) { app -> scanDocumentsForRecovery(app) }
         }
         // [Batch 1.0.82] Terpisah dari coroutine di atas supaya cek jaringan tidak menunggu / menahan pemulihan rule.
-        checkForUpdateSilently()
+        refreshUpdateSilently()
     }
 }
 

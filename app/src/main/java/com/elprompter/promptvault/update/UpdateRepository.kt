@@ -71,7 +71,8 @@ class UpdateRepository(private val context: Context) {
                 client.newCall(requestBuilder.build()).execute().use { response ->
                     if (!response.isSuccessful) {
                         return@withContext UpdateCheckResult.Error(
-                            "GitHub API gagal (HTTP ${response.code}). Coba lagi nanti."
+                            "GitHub API gagal (HTTP ${response.code}). Coba lagi nanti.",
+                            httpCode = response.code
                         )
                     }
                     // Metadata rilis JSON selalu kecil (KB, bukan MB) -- .string()

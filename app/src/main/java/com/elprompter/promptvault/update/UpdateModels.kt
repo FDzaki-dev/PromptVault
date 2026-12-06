@@ -38,7 +38,11 @@ sealed class UpdateCheckResult {
     ) : UpdateCheckResult()
     /** Rilis baru ada, tapi tidak ada asset .apk terlampir (mis. rilis draft/CI belum publish APK). */
     data class NoApkAsset(val latestVersion: String, val releaseUrl: String) : UpdateCheckResult()
-    data class Error(val message: String) : UpdateCheckResult()
+    /**
+     * [Batch 1.0.121] [httpCode] = kode HTTP respons GitHub bila galat berasal dari respons (mis. 401 token ditolak, 403/429 batas
+     * laju); `null` untuk jaringan putus atau respons yang tak terbaca. Dipakai cek senyap untuk memilih ulang tanpa token.
+     */
+    data class Error(val message: String, val httpCode: Int? = null) : UpdateCheckResult()
 }
 
 /** Progres download APK, dipancarkan tiap chunk (lihat [UpdateRepository.downloadApk]). */
