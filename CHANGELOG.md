@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [Performa] Kontingensi regresi jank cold start -- Batch 1.0.117 (2026-12-06)
+
+Permintaan user: jank tiap muat ulang app sudah hilang (1.0.116, laporan user), tetapi minta kontingensi lebih supaya masalah serupa tidak terulang.
+
+- `ReliefBake.kt` (`renderReliefSprite`): PENGAMAN runtime. Bila dipanggil di utas utama (regresi: cache sinkron atau jalur yang melewati `ReliefSpriteCache`), bake berat dilewati dan sprite tanpa relief dikembalikan; satu `Log.w` per proses (tag `ReliefBake`). Jalur normal (utas latar) tidak berubah.
+- `LogcatAnalyzer.kt`: temuan baru `UI_THREAD_BAKE` (MASALAH) untuk peringatan itu, jadi laporan Diagnostik langsung menunjuk regresi dan langkah perbaikannya.
+- `ReliefSpriteCacheTest.kt` (BARU, 5 tes JVM): `slot()` tidak membangun di utas pemanggil, bake sekali per densitas, kegagalan (OOM) mengosongkan slot tanpa crash/ulang, permintaan serentak membangun sekali.
+- `ArchitectureTest.kt`: 8 -> 12 aturan (report-only): mesin bake relief hanya di `ui.theme`; tanpa `runBlocking` (dua bentuk); tanpa `Thread.sleep`. Diharapkan 0 pelanggaran.
+- Tes +6 (`LogcatAnalyzerTest` +1). Status: CI NOT VERIFIED, HP NOT VERIFIED (pengaman tidur di jalur normal). Rollback: 4 berkas ke 1.0.116 + hapus `ReliefSpriteCacheTest.kt`.
+
 ## [Performa] Jank beberapa detik saat cold start -- Batch 1.0.116 (2026-12-06)
 
 Permintaan user: perbaiki jank beberapa detik setiap kali aplikasi baru dimuat ulang. Bukti: logcat HP 1.0.353 BERSIH (tanpa `Skipped frames`), tetapi memuat `primary.prof: No such file or directory` setelah 4 instal ulang (ART tanpa profil = interpreter/JIT).

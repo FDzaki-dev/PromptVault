@@ -197,6 +197,10 @@ object LogcatAnalyzer {
         gcFinding(lines, used, processTag)?.let { out.add(it) }
         tagFinding(lines, used, "STRICTMODE", Severity.WARNING, "StrictMode: pelanggaran thread/IO",
             "Buka baris bukti: cari pemanggil di main thread (disk/jaringan) dan pindahkan ke Dispatchers.IO.") { it.tag == "StrictMode" }?.let { out.add(it) }
+        // Tag "ReliefBake" HARUS sama dengan BAKE_LOG_TAG di ui/theme/ReliefBake.kt (util tak boleh bergantung pada ui, jadi string diulang).
+        tagFinding(lines, used, "UI_THREAD_BAKE", Severity.PROBLEM, "Bake relief ornamen terpanggil di utas UI (regresi jank cold start)",
+            "Pengaman melewati bake sehingga ornamen tampil tanpa relief. Cari pemanggil sinkron renderReliefSprite di ui/theme/*Tokens.kt " +
+                "dan pindahkan ke ReliefSpriteCache (utas latar).") { it.tag == "ReliefBake" }?.let { out.add(it) }
         tagFinding(lines, used, "WORKMANAGER", Severity.WARNING, "WorkManager melaporkan W/E",
             "Cek worker terkait (AutoSortWorker/ManualScanWorker) dan status di Diagnostik > Status Auto-Sort Worker.") {
             it.tag.startsWith("WM-") && it.level in WARN_UP

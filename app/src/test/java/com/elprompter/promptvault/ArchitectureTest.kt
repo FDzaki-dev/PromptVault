@@ -18,7 +18,8 @@ import java.io.File
  *
  * Aturan memakai dependensi nyata paket proyek (dipetakan dari import per paket pada v1.0.237): lapisan
  * `data`/`util`/`worker` tidak boleh menarik `ui`, UI tidak menyentuh DAO langsung, dan unduhan tidak
- * memuat seluruh body ke memori (guard streaming).
+ * memuat seluruh body ke memori (guard streaming). Sejak Batch 1.0.117 ditambah guard blokir utas: mesin bake relief hanya di
+ * `ui.theme`, dan kode aplikasi tanpa `runBlocking`/`Thread.sleep`.
  */
 class ArchitectureTest {
 
@@ -95,7 +96,33 @@ class ArchitectureTest {
             noClasses().that().resideInAPackage("$ROOT.ui.theme..")
                 .should().dependOnClassesThat().resideInAnyPackage("$ROOT.ui.components..", "$ROOT.ui.screens.."),
         "tidak memanggil okhttp3.ResponseBody.bytes() (wajib streaming source()/byteStream())" to
-            noClasses().should().callMethod("okhttp3.ResponseBody", "bytes")
+            noClasses().should().callMethod("okhttp3.ResponseBody", "bytes"),
+        // [Batch 1.0.117, kontingensi jank cold-start] Bake relief (CPU berat) hanya milik ui.theme lewat ReliefSpriteCache (utas latar).
+        // Jank multi-detik di cold start (Batch 1.0.109-1.0.115) berasal dari bake sinkron di utas UI; layar/komponen tidak boleh
+        // menyentuh mesin bake sama sekali. Aturan ini kasar: pemanggil sinkron DI DALAM ui.theme ditangkap pengaman runtime di
+        // `renderReliefSprite` dan tes `ReliefSpriteCacheTest`, bukan di sini.
+        "mesin bake relief (ReliefBake/ReliefMath/ReliefSpriteCache) hanya dipakai di ui.theme" to
+            noClasses().that().resideOutsideOfPackage("$ROOT.ui.theme..")
+                .should().dependOnClassesThat()
+                .haveNameMatching(".*\\.ui\\.theme\\.(ReliefBakeKt|ReliefMath|ReliefSpriteCache|SpriteSlot)"),
+        "tidak memakai runBlocking (memblokir utas pemanggil; utas utama dilarang diblokir)" to
+            noClasses().should().callMethod(
+                "kotlinx.coroutines.BuildersKt",
+                "runBlocking",
+                "kotlin.coroutines.CoroutineContext",
+                "kotlin.jvm.functions.Function2"
+            ),
+        "tidak memakai runBlocking dengan konteks bawaan (bentuk \$default)" to
+            noClasses().should().callMethod(
+                "kotlinx.coroutines.BuildersKt",
+                "runBlocking\$default",
+                "kotlin.coroutines.CoroutineContext",
+                "kotlin.jvm.functions.Function2",
+                "int",
+                "java.lang.Object"
+            ),
+        "tidak memakai Thread.sleep (memblokir utas; pakai delay atau event)" to
+            noClasses().should().callMethod("java.lang.Thread", "sleep", "long")
     )
 
     private fun writeReport(text: String) {

@@ -275,6 +275,21 @@ class LogcatAnalyzerTest {
     }
 
     @Test
+    fun `relief bake guard warning becomes its own problem finding and claims the line first`() {
+        val report = LogcatAnalyzer.analyze(
+            raw(line('W', "ReliefBake", "renderReliefSprite dipanggil di utas utama: bake relief dilewati (sprite tanpa relief).")),
+            ctx
+        )
+        val finding = report.findings.single { it.code == "UI_THREAD_BAKE" }
+        assertEquals(LogcatAnalyzer.Severity.PROBLEM, finding.severity)
+        assertTrue(finding.title.contains("1 baris"))
+        assertTrue(finding.evidence.first().contains("renderReliefSprite"))
+        assertEquals(LogcatAnalyzer.Verdict.PROBLEM, report.verdict)
+        assertFalse(codes(report).contains("OTHER_WARNINGS"))
+        assertFalse(codes(report).contains("OTHER_ERRORS"))
+    }
+
+    @Test
     fun `process tag is the last fifteen characters of the package`() {
         assertEquals("ter.promptvault", LogcatAnalyzer.processTag(app))
         assertEquals("a.b", LogcatAnalyzer.processTag("a.b"))

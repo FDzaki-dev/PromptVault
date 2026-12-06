@@ -1,6 +1,8 @@
 package com.elprompter.promptvault.ui.theme
 
 import android.graphics.Bitmap
+import android.os.Looper
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.floor
 import kotlin.math.min
 
@@ -205,6 +208,12 @@ internal object ReliefMath {
  * [Batch 1.0.109, diperkuat 1.0.110] Render satu sprite ornamen kartu ber-relief; dipanggil SEKALI per sprite per densitas dari cache tiap tema.
  * [glow] = kilau halus (tidak ikut timbul), [shapes] = bentuk keras yang diberi relief. Tanpa [shapes] (sprite kilau saja)
  * hasilnya sama dengan render biasa. Bila pembacaan piksel gagal, kembali ke sprite tanpa relief (tampilan lama).
+ *
+ * [Batch 1.0.117, kontingensi jank cold-start] PENGAMAN: bake relief (CPU berat, ~10 lintasan per piksel) TIDAK boleh berjalan di utas
+ * utama. Bila fungsi ini dipanggil di utas utama (regresi: cache sinkron seperti sebelum 1.0.116, atau jalur baru yang melewati
+ * [ReliefSpriteCache]), bake DILEWATI dan sprite tanpa relief dikembalikan (biayanya = render biasa seperti sebelum 1.0.109): kesalahan
+ * serupa berakibat ornamen tanpa relief, bukan utas UI macet beberapa detik. Satu peringatan `Log.w` per proses (tag [BAKE_LOG_TAG]) ikut
+ * terkumpul di laporan Diagnostik sebagai temuan `UI_THREAD_BAKE`. Jalur normal (utas latar [ReliefSpriteCache]) tidak terpengaruh.
  */
 internal fun renderReliefSprite(
     density: Density,
@@ -220,6 +229,10 @@ internal fun renderReliefSprite(
         shapes?.invoke(this)
     }
     if (shapes == null) return base
+    if (isMainThread()) {
+        noteMainThreadBake()
+        return base
+    }
     val shapesOnly = ImageBitmap(widthPx, heightPx)
     CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(shapesOnly), size, shapes)
     return try {
@@ -231,6 +244,25 @@ internal fun renderReliefSprite(
         Bitmap.createBitmap(baked, widthPx, heightPx, Bitmap.Config.ARGB_8888).asImageBitmap()
     } catch (_: RuntimeException) {
         base
+    }
+}
+
+/** Tag log pengaman utas utama. HARUS sama dengan tag yang dicari `LogcatAnalyzer` (temuan `UI_THREAD_BAKE`): ubah keduanya bersama. */
+private const val BAKE_LOG_TAG = "ReliefBake"
+
+private val mainThreadBakeNoted = AtomicBoolean(false)
+
+/** True bila dipanggil di utas utama aplikasi. Looper gagal dibaca = dianggap BUKAN utas utama (jalur normal tak pernah terganggu). */
+private fun isMainThread(): Boolean = try {
+    Looper.myLooper() === Looper.getMainLooper()
+} catch (_: RuntimeException) {
+    false
+}
+
+/** Satu peringatan per proses supaya log tak banjir bila pemanggil sinkron menggambar banyak sprite. */
+private fun noteMainThreadBake() {
+    if (mainThreadBakeNoted.compareAndSet(false, true)) {
+        Log.w(BAKE_LOG_TAG, "renderReliefSprite dipanggil di utas utama: bake relief dilewati (sprite tanpa relief). Bake wajib lewat ReliefSpriteCache.")
     }
 }
 
