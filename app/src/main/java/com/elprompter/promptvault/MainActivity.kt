@@ -424,8 +424,9 @@ private fun PromptVaultRoot(
             val scanFeedback by viewModel.scanFeedback.collectAsStateWithLifecycle()
             val homeStats by viewModel.homeStats.collectAsStateWithLifecycle()
             val themeStyleHome by viewModel.themeStyle.collectAsStateWithLifecycle()
-            // [Batch 1.0.82] Rilis baru yang sudah diketahui -> kartu "Update vX" di Beranda (membuka Pengaturan).
-            val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+            // [Batch 1.0.82, diperluas Batch 1.0.123] Lencana pembaruan di Beranda: "Update vX" (membuka Pengaturan) atau centang
+            // "Versi terbaru" bila versi terpasang sudah terbaru.
+            val updateBadge by viewModel.updateBadge.collectAsStateWithLifecycle()
 
             HomeScreen(
                 ruleCount = rules.count { it.enabled },
@@ -447,7 +448,7 @@ private fun PromptVaultRoot(
                 onOpenStatistics = { navController.navigate(Routes.STATISTICS) },
                 themeStyle = themeStyleHome,
                 onSelectThemeStyle = { viewModel.setThemeStyle(it) },
-                availableUpdateVersion = availableUpdate?.latestVersion,
+                updateBadge = updateBadge,
                 onOpenUpdate = { navController.navigate(Routes.SETTINGS) },
                 // [Batch 1.0.103] Halaman Shizuku kini tab ketiga di navbar Beranda (dulu rute sendiri dari Pengaturan). State dikumpulkan
                 // DI DALAM lambda ini: hanya terkomposisi (dan hanya mengumpulkan flow) saat tab Shizuku tampil.

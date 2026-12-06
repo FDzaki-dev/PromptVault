@@ -299,6 +299,7 @@
 
     <!-- [Pending Queue, tab "Tampilan"; KERANGKA SAJA, belum wired ke engine tema] -->
     <string name="home_update_chip_fmt">Update v%1$s</string>
+    <string name="home_update_latest_chip">Versi terbaru</string>
     <string name="home_tab_beranda">Beranda</string>
     <string name="home_tab_tampilan">Tampilan</string>
     <string name="theme_toggle_title">Gaya Tema</string>

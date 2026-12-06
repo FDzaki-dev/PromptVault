@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +71,7 @@ import com.elprompter.promptvault.ui.components.ThemeStyleToggle
 import com.elprompter.promptvault.ui.components.VaultCard
 import com.elprompter.promptvault.ui.theme.TactileTokens
 import com.elprompter.promptvault.ui.theme.VaultTheme
+import com.elprompter.promptvault.update.UpdateBadge
 import kotlinx.coroutines.launch
 
 @Composable
@@ -103,9 +105,9 @@ fun HomeScreen(
     // [v8.23.2] Toggle gaya tema LIVE -- lihat ThemeStyleToggle.kt.
     themeStyle: com.elprompter.promptvault.data.ThemeStyleOption,
     onSelectThemeStyle: (com.elprompter.promptvault.data.ThemeStyleOption) -> Unit,
-    // [Batch 1.0.82] Versi rilis baru yang sudah diketahui (null = tidak ada). Bila ada, kartu kecil "Update vX" muncul di baris
-    // judul (tanpa menambah tinggi Beranda) dan membuka Pengaturan, tempat kartu Pembaruan kini berada paling atas.
-    availableUpdateVersion: String? = null,
+    // [Batch 1.0.82, diperluas Batch 1.0.123] Isi lencana pembaruan di baris judul (tanpa menambah tinggi Beranda); ketukan membuka
+    // Pengaturan, tempat kartu Pembaruan berada paling atas. Available = "Update vX", Latest = centang "Versi terbaru", Unknown = kosong.
+    updateBadge: UpdateBadge = UpdateBadge.Unknown,
     onOpenUpdate: () -> Unit = {},
     // [Batch 1.0.103] Isi tab ketiga (Shizuku). Berupa slot supaya HomeScreen tidak bergantung pada ShizukuManager/ViewModel: pemanggil
     // (MainActivity) mengumpulkan state Shizuku DI DALAM lambda ini, jadi hanya tab Shizuku yang terkomposisi ulang saat statusnya berubah.
@@ -207,8 +209,10 @@ fun HomeScreen(
                         color = colors.onBackground,
                         modifier = Modifier.weight(1f)
                     )
-                    if (availableUpdateVersion != null) {
-                        UpdateChip(version = availableUpdateVersion, onClick = onOpenUpdate)
+                    when (updateBadge) {
+                        is UpdateBadge.Available -> UpdateChip(version = updateBadge.version, onClick = onOpenUpdate)
+                        UpdateBadge.Latest -> LatestChip(onClick = onOpenUpdate)
+                        UpdateBadge.Unknown -> Unit
                     }
                 }
                 Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -419,6 +423,34 @@ private fun UpdateChip(version: String, onClick: () -> Unit, modifier: Modifier 
             stringResource(R.string.home_update_chip_fmt, version),
             style = MaterialTheme.typography.labelLarge,
             color = colors.onPrimary,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * [Batch 1.0.123] Lencana "Versi terbaru" untuk keadaan sudah terbaru: pil datar `surfaceVariant` (lebih tenang daripada pil `primary`
+ * milik [UpdateChip], karena tidak ada yang perlu dilakukan) dengan ikon centang `primary` dan teks `onSurfaceVariant` (pasangan
+ * yang sama dengan teks sekunder di permukaan kartu). Ukuran dan padding SAMA dengan [UpdateChip] supaya baris judul tidak bergeser
+ * saat lencana berganti. Tanpa shadow/blur/efek kedalaman (anggaran GPU tema). [modifier] dipasang di elemen root.
+ */
+@Composable
+private fun LatestChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(colors.surfaceVariant)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Filled.TaskAlt, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            stringResource(R.string.home_update_latest_chip),
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.onSurfaceVariant,
             maxLines = 1
         )
     }

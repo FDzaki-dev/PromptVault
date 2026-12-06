@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Lencana pembaruan: centang "Versi terbaru" saat sudah terbaru -- Batch 1.0.123 (2026-12-06)
+
+Permintaan user (`Sortify_v1_0_122.zip` + screenshot tab Shizuku): "Lencana vX gercep sesuai ekspektasi. Tetapi alangkah baiknya jika versi app sudah terkini maka isi lencana diganti icon centang versi terbaru/apa kek gitu sampai muncul update selanjutnya".
+
+- HP (laporan user): lencana "Update vX" tampil cepat sesuai ekspektasi setelah rilis Batch 1.0.122 terbit (perbaikan Batch 1.0.121, kasus tampil). Screenshot juga memperlihatkan tab Shizuku Batch 1.0.122 tampil sesuai rancangan (keadaan "Siap dipakai", toggle folder tujuan OFF); keadaan lain tetap NOT VERIFIED. Pada screenshot ruang lencana di sebelah judul kosong karena versi terpasang sudah terbaru: itu yang diubah.
+- Lencana kini tiga keadaan (`UpdateBadge`, BARU, murni, `update/`): `Unknown` = belum ada jawaban pasti (tidak tampil), `Available(version)` = pil `primary` "Update vX" (tidak berubah), `Latest` = pil datar `surfaceVariant` dengan ikon centang (`TaskAlt`, `primary`) dan teks "Versi terbaru". `Latest` TETAP tampil sampai jawaban pasti berikutnya menyatakan ada rilis lebih baru, lalu berganti `Available`; sesudah pembaruan terpasang kembali jadi `Latest`.
+- Aturan peralihan `UpdateBadge.after(current, result)`: hanya jawaban pasti (`UpdateAvailable`, `UpToDate`; sama dengan `UpdateRefreshPolicy.isAnswer`) yang mengubah lencana; `Checking`, `NoApkAsset`, dan `Error` mempertahankan isi terakhir (centang tidak berkedip saat jaringan putus atau GitHub membatasi laju). Lencana TIDAK pernah mengaku "terbaru" tanpa jawaban pasti: saat baru dibuka atau offline ia kosong sampai GitHub menjawab. Disimpan di memori saja (hilang bersama proses), konsisten dengan keputusan Batch 1.0.121 (tanpa DataStore).
+- Perubahan perilaku: cek MANUAL di Pengaturan yang menjawab "sudah terbaru" kini juga menampilkan centang (dulu hanya cek senyap yang menyentuh lencana, dan hanya untuk `UpdateAvailable`); cek senyap yang menjawab "sudah terbaru" menampilkan centang (dulu mengosongkan lencana). Ketukan pada centang membuka Pengaturan, sama dengan "Update vX" (tempat tombol cek manual).
+- Berkas: `update/UpdateBadge.kt` (BARU), `ui/MainViewModel.kt` (`availableUpdate` -> `updateBadge`), `MainActivity.kt`, `ui/screens/HomeScreen.kt` (parameter `availableUpdateVersion` -> `updateBadge`, komposabel `LatestChip` seukuran `UpdateChip` supaya baris judul tidak bergeser), `res/values/strings.xml` (+1 `home_update_latest_chip`), `UpdateBadgeTest.kt` (BARU, 10 tes). Pembenaran 6 berkas (di atas batas 5): kontrak state ViewModel dan tanda tangan `HomeScreen` berubah.
+- Tes 382 -> 392 menurut hitungan `@Test`. Sengaja TIDAK dikerjakan: menyimpan "sudah terbaru" ke DataStore (centang akan muncul seketika walau offline, tetapi butuh invalidasi versi), animasi pergantian lencana, perubahan tab Beranda/Pengaturan.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Terverifikasi di sandbox: `preflight_check.sh` hijau, XML valid, hitungan `@Test` dari sumber. Rollback: `MainViewModel.kt`, `MainActivity.kt`, `HomeScreen.kt`, `strings.xml` ke Batch 1.0.122 + hapus `UpdateBadge.kt` dan `UpdateBadgeTest.kt`.
+
 ## [UI] Refaktor kartu tahap 1: tab Shizuku + temuan SpotBugs ditutup -- Batch 1.0.122 (2026-12-06)
 
 Permintaan user (`Sortify_v1_0_121.zip`, laporan CI run 125): "Bukti perbaikan lencana update vX Not verified karena baru unduhan pertama. Beresin temuan spotbugs lalu lanjut refactor layout kartu bertahap agar lebih clean, premium vibes, dan tidak menyulitkan user awam".

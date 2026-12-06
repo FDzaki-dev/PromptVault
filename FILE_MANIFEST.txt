@@ -1,5 +1,5 @@
 # FILE_MANIFEST.txt -- Sortify (dulu PromptVault)
-# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.122, 2026-12-06
+# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.123, 2026-12-06
 
 .github/workflows/android-artifact.yml
 .github/workflows/build.yml
@@ -89,6 +89,7 @@ app/src/main/java/com/elprompter/promptvault/ui/theme/Shapes.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/TactileTokens.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/Theme.kt
 app/src/main/java/com/elprompter/promptvault/ui/theme/Type.kt
+app/src/main/java/com/elprompter/promptvault/update/UpdateBadge.kt
 app/src/main/java/com/elprompter/promptvault/update/UpdateModels.kt
 app/src/main/java/com/elprompter/promptvault/update/UpdateRefreshPolicy.kt
 app/src/main/java/com/elprompter/promptvault/update/UpdateRepository.kt
@@ -149,6 +150,7 @@ app/src/test/java/com/elprompter/promptvault/ui/theme/ReliefMathTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/ReliefSpriteCacheTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/SakuraPaletteContrastTest.kt
 app/src/test/java/com/elprompter/promptvault/ui/theme/SakuraTokensTest.kt
+app/src/test/java/com/elprompter/promptvault/update/UpdateBadgeTest.kt
 app/src/test/java/com/elprompter/promptvault/update/UpdateRefreshPolicyTest.kt
 app/src/test/java/com/elprompter/promptvault/util/DiagnosticCaptureStoreTest.kt
 app/src/test/java/com/elprompter/promptvault/util/ExcludePatternTest.kt

@@ -38,7 +38,7 @@ Repo publik: https://github.com/FDzaki-dev/PromptVault (nama repo tetap
   (warna/shape/typography/aksen) -- detail lengkap tiap sumbu ada di
   `PROJECT_STATE.md`.
 - Undo pemindahan, Riwayat Aktivitas, Diagnostik, Crash Logger.
-- Pembaruan dari GitHub Releases; bila Shizuku aktif, APK baru dipasang diam-diam (tanpa dialog installer), selain itu lewat installer sistem.
+- Pembaruan dari GitHub Releases; bila Shizuku aktif, APK baru dipasang diam-diam (tanpa dialog installer), selain itu lewat installer sistem. Di Beranda, lencana di sebelah judul menampilkan "Update vX" bila ada rilis baru, atau centang "Versi terbaru" bila versi terpasang sudah terbaru.
 
 ## Untuk user baru (bukan developer)
 

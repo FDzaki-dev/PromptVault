@@ -24,6 +24,7 @@ import com.elprompter.promptvault.data.ThemeStyleOption
 import com.elprompter.promptvault.shizuku.ShizukuManager
 import com.elprompter.promptvault.update.DownloadState
 import com.elprompter.promptvault.update.GithubAssetDto
+import com.elprompter.promptvault.update.UpdateBadge
 import com.elprompter.promptvault.update.UpdateCheckResult
 import com.elprompter.promptvault.update.UpdateRefreshPolicy
 import com.elprompter.promptvault.update.UpdateRepository
@@ -870,13 +871,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val downloadState: StateFlow<DownloadState> = _downloadState.asStateFlow()
 
     /**
-     * [Batch 1.0.82] Rilis lebih baru yang SUDAH diketahui (cek senyap saat aplikasi dibuka, atau cek manual di Pengaturan).
-     * `null` = belum ada update / belum diketahui. Dipakai Beranda untuk menampilkan kartu update tanpa harus membuka
-     * Pengaturan. Hanya hasil [UpdateCheckResult.UpdateAvailable] yang disimpan di sini; "sudah terbaru", galat, dan
-     * jaringan putus pada cek senyap sengaja diabaikan (tidak ada pesan, tidak ada log).
+     * [Batch 1.0.82, diperluas Batch 1.0.123] Isi lencana pembaruan di baris judul Beranda (cek senyap saat aplikasi dibuka, atau
+     * cek manual di Pengaturan). [UpdateBadge.Unknown] = belum ada jawaban pasti (tidak tampil); [UpdateBadge.Available] = ada rilis
+     * baru ("Update vX"); [UpdateBadge.Latest] = GitHub menjawab pasti bahwa versi terpasang sudah terbaru (centang, tetap tampil
+     * sampai ada rilis lebih baru). Peralihan diatur [UpdateBadge.after]: hanya jawaban pasti yang mengubah isi; galat dan jaringan
+     * putus pada cek senyap sengaja diabaikan (tidak ada pesan, tidak ada log). Disimpan di memori saja (hilang bersama proses).
      */
-    private val _availableUpdate = MutableStateFlow<UpdateCheckResult.UpdateAvailable?>(null)
-    val availableUpdate: StateFlow<UpdateCheckResult.UpdateAvailable?> = _availableUpdate.asStateFlow()
+    private val _updateBadge = MutableStateFlow<UpdateBadge>(UpdateBadge.Unknown)
+    val updateBadge: StateFlow<UpdateBadge> = _updateBadge.asStateFlow()
 
     /** Versi terpasang saat ini, dibaca dari PackageManager -- pola sama dgn [CrashLogger.writeCrashLog]
      * (bukan BuildConfig.VERSION_NAME, karena `buildFeatures.buildConfig` sengaja tidak diaktifkan). */
@@ -892,7 +894,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _updateCheckState.value = UpdateCheckResult.Checking
             val result = updateRepository.checkLatestRelease(currentVersionName(), githubToken.value)
             _updateCheckState.value = result
-            if (result is UpdateCheckResult.UpdateAvailable) _availableUpdate.value = result
+            _updateBadge.value = UpdateBadge.after(_updateBadge.value, result)
         }
     }
 
@@ -949,21 +951,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Menerapkan hasil cek senyap. [UpdateCheckResult.UpdateAvailable]: lencana tampil, dan kartu Pembaruan di Pengaturan ikut
-     * terisi bila kosong atau masih memuat rilis lama DAN tidak ada unduhan yang berjalan/selesai (jangan merusak instal yang
-     * sedang berlangsung). [UpdateCheckResult.UpToDate]: lencana dihapus (mis. rilis ditarik). Hasil lain tidak mengubah apa
-     * pun. Mengembalikan `true` bila hasilnya jawaban pasti.
+     * Menerapkan hasil cek senyap. Lencana diperbarui lewat [UpdateBadge.after]: [UpdateCheckResult.UpdateAvailable] = "Update vX",
+     * [UpdateCheckResult.UpToDate] = centang "Versi terbaru" (Batch 1.0.123; dulu lencana dikosongkan), hasil lain tidak mengubah
+     * lencana. Khusus [UpdateCheckResult.UpdateAvailable], kartu Pembaruan di Pengaturan ikut terisi bila kosong atau masih memuat
+     * rilis lama DAN tidak ada unduhan yang berjalan/selesai (jangan merusak instal yang sedang berlangsung). Mengembalikan
+     * `true` bila hasilnya jawaban pasti.
      */
     private fun applySilentUpdateResult(result: UpdateCheckResult): Boolean {
-        when (result) {
-            is UpdateCheckResult.UpdateAvailable -> {
-                _availableUpdate.value = result
-                val shown = _updateCheckState.value
-                val shownIsReplaceable = shown == null || shown is UpdateCheckResult.UpdateAvailable
-                if (shownIsReplaceable && _downloadState.value is DownloadState.Idle) _updateCheckState.value = result
-            }
-            is UpdateCheckResult.UpToDate -> _availableUpdate.value = null
-            else -> Unit
+        _updateBadge.value = UpdateBadge.after(_updateBadge.value, result)
+        if (result is UpdateCheckResult.UpdateAvailable) {
+            val shown = _updateCheckState.value
+            val shownIsReplaceable = shown == null || shown is UpdateCheckResult.UpdateAvailable
+            if (shownIsReplaceable && _downloadState.value is DownloadState.Idle) _updateCheckState.value = result
         }
         return UpdateRefreshPolicy.isAnswer(result)
     }
