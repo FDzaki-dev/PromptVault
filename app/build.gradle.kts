@@ -199,6 +199,11 @@ dependencies {
     // [Batch 1.0.20, toolchain tahap 2b cluster 6] core-splashscreen 1.0.1 -> 1.2.0 (rilis stabil terbaru; compileSdk 35 = sudah, Batch 1.0.12).
     // Dipakai hanya lewat installSplashScreen() + Theme.SplashScreen (themes.xml). Rollback: 1.0.1.
     implementation("androidx.core:core-splashscreen:1.2.0")
+    // [Batch 1.0.116, jank cold-start] profileinstaller dideklarasikan eksplisit: memasang Baseline Profile (`src/main/baseline-prof.txt`, dikompilasi AGP menjadi
+    // `assets/dexopt/baseline.prof`) pada peluncuran pertama. Instal di luar Play (updater dalam-app / `pm install` Shizuku) TIDAK mengompilasi profil saat instal:
+    // log HP 1.0.353 memuat `primary.prof: No such file or directory` tepat setelah tiap PACKAGE_UPDATED, artinya kode app jalan interpreter/JIT. Kompilasi AOT dari
+    // profil terjadi di dexopt latar berikutnya (idle + mengisi daya), BUKAN seketika. Rollback: hapus baris ini dan `app/src/main/baseline-prof.txt`.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     // [Batch 1.0.21, toolchain tahap 2b cluster 7, DIGABUNG] compose-bom 2024.06.00 -> 2025.02.00 (Compose 1.6.8 -> 1.7.8, material3 1.2.1 -> 1.3.1;
     // BOM terakhir di jalur Compose 1.7.x) + navigation-compose 2.7.7 -> 2.8.9 (rilis 2.8.x terakhir). Satu batch karena navigation-compose 2.8.x

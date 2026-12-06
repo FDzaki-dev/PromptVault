@@ -369,24 +369,16 @@ internal fun Modifier.burgundyBackdrop(): Modifier = this
 
 /** Sprite ornamen kartu hasil prarender: sekali per densitas, dipakai semua kartu. */
 private class BurgundySprites(
-    val density: Float,
     val crest: ImageBitmap,
     val rule: ImageBitmap
 )
 
-/** Hanya diakses dari thread UI (fase draw Compose); sengaja tanpa kunci. */
-private var burgundySpriteCache: BurgundySprites? = null
-
-private fun burgundySprites(density: Density): BurgundySprites {
-    val cached = burgundySpriteCache
-    if (cached != null && cached.density == density.density) return cached
-    val built = BurgundySprites(
-        density = density.density,
+/** [Batch 1.0.116] Dibangun di utas latar ([ReliefSpriteCache]); kartu digambar tanpa ornamen sampai sprite siap, lalu otomatis digambar ulang. */
+private val burgundySpriteCache = ReliefSpriteCache { density ->
+    BurgundySprites(
         crest = renderBurgundySprite(density, BurgundyTokens.CREST_SPRITE_DP, BurgundyTokens.CREST_SPRITE_DP, glow = { spriteCrestGlow() }) { spriteCrest() },
         rule = renderBurgundySprite(density, BurgundyTokens.RULE_SPRITE_WIDTH_DP, BurgundyTokens.RULE_SPRITE_HEIGHT_DP) { spriteRule() }
     )
-    burgundySpriteCache = built
-    return built
 }
 
 /**
@@ -477,9 +469,10 @@ internal fun Modifier.burgundyCardOrnament(): Modifier = this.drawWithCache {
     if (level == BurgundyTokens.CardOrnamentLevel.NONE) {
         onDrawBehind { }
     } else {
-        val sprites = burgundySprites(this)
+        val slot = burgundySpriteCache.slot(this)
         val crestOnly = level == BurgundyTokens.CardOrnamentLevel.CREST
         onDrawBehind {
+            val sprites = slot.value ?: return@onDrawBehind
             drawImage(sprites.crest, Offset(w - sprites.crest.width, 0f))
             if (!crestOnly) {
                 drawImage(sprites.rule, Offset(w - sprites.rule.width, h - sprites.rule.height))

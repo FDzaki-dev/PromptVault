@@ -508,28 +508,20 @@ internal fun Modifier.forestBackdrop(): Modifier = this
 
 /** Sprite ornamen kartu hasil prarender: sekali per densitas, dipakai semua kartu. */
 private class ForestSprites(
-    val density: Float,
     val glow: ImageBitmap,
     val full: ImageBitmap,
     val treeline: ImageBitmap
 )
 
-/** Hanya diakses dari thread UI (fase draw Compose); sengaja tanpa kunci. */
-private var forestSpriteCache: ForestSprites? = null
-
-private fun forestSprites(density: Density): ForestSprites {
-    val cached = forestSpriteCache
-    if (cached != null && cached.density == density.density) return cached
-    val built = ForestSprites(
-        density = density.density,
+/** [Batch 1.0.116] Dibangun di utas latar ([ReliefSpriteCache]); kartu digambar tanpa ornamen sampai sprite siap, lalu otomatis digambar ulang. */
+private val forestSpriteCache = ReliefSpriteCache { density ->
+    ForestSprites(
         glow = renderForestSprite(density, ForestTokens.CARD_GLOW_RADIUS_DP, ForestTokens.CARD_GLOW_RADIUS_DP, glow = { spriteFoxfire() }),
         full = renderForestSprite(density, ForestTokens.CARD_SPRITE_WIDTH_DP, ForestTokens.CARD_SPRITE_HEIGHT_DP, glow = { spriteFoxfire() }) {
             spriteVine()
         },
         treeline = renderForestSprite(density, ForestTokens.TREELINE_SPRITE_WIDTH_DP, ForestTokens.TREELINE_SPRITE_HEIGHT_DP) { spriteTreeline() }
     )
-    forestSpriteCache = built
-    return built
 }
 
 /**
@@ -639,9 +631,10 @@ internal fun Modifier.forestCardOrnament(): Modifier = this.drawWithCache {
     if (level == ForestTokens.CardOrnamentLevel.NONE) {
         onDrawBehind { }
     } else {
-        val sprites = forestSprites(this)
+        val slot = forestSpriteCache.slot(this)
         val glowOnly = level == ForestTokens.CardOrnamentLevel.GLOW
         onDrawBehind {
+            val sprites = slot.value ?: return@onDrawBehind
             if (glowOnly) {
                 drawImage(sprites.glow, Offset(w - sprites.glow.width, 0f))
             } else {

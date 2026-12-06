@@ -39,7 +39,7 @@ import kotlin.math.sin
  *   cakrawala, planet bola, cincin, orbit, bulan, bintang); tiap frame = 1 blit tekstur. Layer ini SATU-SATUNYA
  *   yang boleh offscreen, dan WAJIB saudara (sibling) Surface di root, bukan modifier-nya (lihat `MainActivity`).
  * - Kartu: ornamen di-prarender SEKALI per densitas ke `ImageBitmap` kecil (sprite kanan-atas + sprite orbit kanan-bawah);
- *   tiap kartu hanya 1-2 `drawImage` 1:1 tanpa shader. Cache sprite global (+-1 MB), dibangun saat kartu pertama digambar.
+ *   tiap kartu hanya 1-2 `drawImage` 1:1 tanpa shader. Cache sprite global (+-1 MB), diminta saat kartu pertama digambar dan DIBANGUN di utas latar (Batch 1.0.116, [ReliefSpriteCache]).
  * - DILARANG: blur, RenderEffect, shadow native, animasi/infinite transition, sensor, layer offscreen per kartu, dan
  *   gradien/path/goresan yang digambar langsung per kartu per frame.
  * Efek 3D = isyarat kedalaman statis dengan satu arah cahaya (kiri-atas): bola berbayang (kilap + terminator + atmosfer),
@@ -482,28 +482,20 @@ internal fun Modifier.cosmicBackdrop(): Modifier = this
 
 /** Sprite ornamen kartu hasil prarender: sekali per densitas, dipakai semua kartu. */
 private class CardSprites(
-    val density: Float,
     val glow: ImageBitmap,
     val full: ImageBitmap,
     val orbit: ImageBitmap
 )
 
-/** Hanya diakses dari thread UI (fase draw Compose); sengaja tanpa kunci. */
-private var cardSpriteCache: CardSprites? = null
-
-private fun cardSprites(density: Density): CardSprites {
-    val cached = cardSpriteCache
-    if (cached != null && cached.density == density.density) return cached
-    val built = CardSprites(
-        density = density.density,
+/** [Batch 1.0.116] Dibangun di utas latar ([ReliefSpriteCache]); kartu digambar tanpa ornamen sampai sprite siap, lalu otomatis digambar ulang. */
+private val cardSpriteCache = ReliefSpriteCache { density ->
+    CardSprites(
         glow = renderSprite(density, CosmicTokens.CARD_SPRITE_WIDTH_DP, CosmicTokens.CARD_SPRITE_HEIGHT_DP, glow = { spriteGlow() }),
         full = renderSprite(density, CosmicTokens.CARD_SPRITE_WIDTH_DP, CosmicTokens.CARD_SPRITE_HEIGHT_DP, glow = { spriteGlow() }) {
             spriteConstellation()
         },
         orbit = renderSprite(density, CosmicTokens.CARD_ORBIT_SPRITE_DP, CosmicTokens.CARD_ORBIT_SPRITE_DP) { spriteOrbits() }
     )
-    cardSpriteCache = built
-    return built
 }
 
 /**
@@ -615,9 +607,10 @@ internal fun Modifier.cosmicCardOrnament(): Modifier = this.drawWithCache {
     if (level == CosmicTokens.CardOrnamentLevel.NONE) {
         onDrawBehind { }
     } else {
-        val sprites = cardSprites(this)
+        val slot = cardSpriteCache.slot(this)
         val glowOnly = level == CosmicTokens.CardOrnamentLevel.GLOW
         onDrawBehind {
+            val sprites = slot.value ?: return@onDrawBehind
             if (glowOnly) {
                 drawImage(sprites.glow, Offset(w - sprites.glow.width, 0f))
             } else {

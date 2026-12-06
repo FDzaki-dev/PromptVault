@@ -377,24 +377,16 @@ internal fun Modifier.desertBackdrop(): Modifier = this
 
 /** Sprite ornamen kartu hasil prarender: sekali per densitas, dipakai semua kartu. */
 private class DesertSprites(
-    val density: Float,
     val fan: ImageBitmap,
     val ripple: ImageBitmap
 )
 
-/** Hanya diakses dari thread UI (fase draw Compose); sengaja tanpa kunci. */
-private var desertSpriteCache: DesertSprites? = null
-
-private fun desertSprites(density: Density): DesertSprites {
-    val cached = desertSpriteCache
-    if (cached != null && cached.density == density.density) return cached
-    val built = DesertSprites(
-        density = density.density,
+/** [Batch 1.0.116] Dibangun di utas latar ([ReliefSpriteCache]); kartu digambar tanpa ornamen sampai sprite siap, lalu otomatis digambar ulang. */
+private val desertSpriteCache = ReliefSpriteCache { density ->
+    DesertSprites(
         fan = renderDesertSprite(density, DesertTokens.FAN_SPRITE_DP, DesertTokens.FAN_SPRITE_DP, glow = { spriteFanGlow() }) { spriteFan() },
         ripple = renderDesertSprite(density, DesertTokens.RIPPLE_SPRITE_WIDTH_DP, DesertTokens.RIPPLE_SPRITE_HEIGHT_DP) { spriteRipple() }
     )
-    desertSpriteCache = built
-    return built
 }
 
 /**
@@ -482,9 +474,10 @@ internal fun Modifier.desertCardOrnament(): Modifier = this.drawWithCache {
     if (level == DesertTokens.CardOrnamentLevel.NONE) {
         onDrawBehind { }
     } else {
-        val sprites = desertSprites(this)
+        val slot = desertSpriteCache.slot(this)
         val fanOnly = level == DesertTokens.CardOrnamentLevel.FAN
         onDrawBehind {
+            val sprites = slot.value ?: return@onDrawBehind
             drawImage(sprites.fan, Offset(w - sprites.fan.width, 0f))
             if (!fanOnly) {
                 drawImage(sprites.ripple, Offset(w - sprites.ripple.width, h - sprites.ripple.height))

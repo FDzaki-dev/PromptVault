@@ -1,5 +1,5 @@
 # FILE_MANIFEST.txt -- Sortify (dulu PromptVault)
-# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.115, 2026-12-06
+# Regenerasi otomatis dari isi disk aktual (find), Batch 1.0.116, 2026-12-06
 
 .github/workflows/android-artifact.yml
 .github/workflows/build.yml
@@ -16,6 +16,7 @@ app/lint.xml
 app/proguard-rules.pro
 app/src/main/AndroidManifest.xml
 app/src/main/aidl/com/elprompter/promptvault/shizuku/IFileOpsService.aidl
+app/src/main/baseline-prof.txt
 app/src/main/java/androidx/compose/material/icons/automirrored/filled/AppIconsAutoMirrored.kt
 app/src/main/java/androidx/compose/material/icons/filled/AppIconsFilled.kt
 app/src/main/java/com/elprompter/promptvault/MainActivity.kt

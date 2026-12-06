@@ -489,24 +489,16 @@ internal fun Modifier.sakuraBackdrop(): Modifier = this
 
 /** Sprite ornamen kartu hasil prarender: sekali per densitas, dipakai semua kartu. */
 private class SakuraSprites(
-    val density: Float,
     val twig: ImageBitmap,
     val waves: ImageBitmap
 )
 
-/** Hanya diakses dari thread UI (fase draw Compose); sengaja tanpa kunci. */
-private var sakuraSpriteCache: SakuraSprites? = null
-
-private fun sakuraSprites(density: Density): SakuraSprites {
-    val cached = sakuraSpriteCache
-    if (cached != null && cached.density == density.density) return cached
-    val built = SakuraSprites(
-        density = density.density,
+/** [Batch 1.0.116] Dibangun di utas latar ([ReliefSpriteCache]); kartu digambar tanpa ornamen sampai sprite siap, lalu otomatis digambar ulang. */
+private val sakuraSpriteCache = ReliefSpriteCache { density ->
+    SakuraSprites(
         twig = renderSakuraSprite(density, SakuraTokens.TWIG_SPRITE_DP, SakuraTokens.TWIG_SPRITE_DP, glow = { spriteTwigGlow() }) { spriteTwig() },
         waves = renderSakuraSprite(density, SakuraTokens.WAVE_SPRITE_WIDTH_DP, SakuraTokens.WAVE_SPRITE_HEIGHT_DP) { spriteWaves() }
     )
-    sakuraSpriteCache = built
-    return built
 }
 
 /**
@@ -607,9 +599,10 @@ internal fun Modifier.sakuraCardOrnament(): Modifier = this.drawWithCache {
     if (level == SakuraTokens.CardOrnamentLevel.NONE) {
         onDrawBehind { }
     } else {
-        val sprites = sakuraSprites(this)
+        val slot = sakuraSpriteCache.slot(this)
         val twigOnly = level == SakuraTokens.CardOrnamentLevel.TWIG
         onDrawBehind {
+            val sprites = slot.value ?: return@onDrawBehind
             drawImage(sprites.twig, Offset(w - sprites.twig.width, 0f))
             if (!twigOnly) {
                 drawImage(sprites.waves, Offset(w - sprites.waves.width, h - sprites.waves.height))

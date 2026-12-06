@@ -1,6 +1,9 @@
 package com.elprompter.promptvault.ui.theme
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
@@ -9,6 +12,10 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlin.math.floor
 import kotlin.math.min
 
@@ -224,5 +231,43 @@ internal fun renderReliefSprite(
         Bitmap.createBitmap(baked, widthPx, heightPx, Bitmap.Config.ARGB_8888).asImageBitmap()
     } catch (_: RuntimeException) {
         base
+    }
+}
+
+/**
+ * [Batch 1.0.116, jank cold-start] Tempat hasil bake sprite. `value` = state Compose: `null` selama bake berjalan (atau gagal), dan gambar
+ * yang membacanya di fase draw otomatis digambar ulang begitu sprite siap (pola sama dengan `BakeSlot` di Depth.kt).
+ */
+internal class SpriteSlot<T : Any> {
+    var value: T? by mutableStateOf(null)
+}
+
+/** Utas latar tunggal untuk bake sprite relief: CPU berat ke `Dispatchers.Default`, satu utas supaya tak berebut inti dengan `DepthBakery`. */
+private val spriteBakeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+
+/**
+ * [Batch 1.0.116, jank cold-start] Cache sprite ornamen kartu per densitas yang dibangun di LUAR utas UI.
+ *
+ * Akar masalah (terbukti dari sumber; HP NOT VERIFIED): sejak 1.0.109 [renderReliefSprite] menjalankan ~10 lintasan per piksel
+ * ([ReliefMath.bake]: siluet, geser, buram kotak, komposit) pada sprite sampai ~110 ribu piksel, dan cache lama (`xSprites(density)` di tiap
+ * berkas tema) memanggilnya SINKRON di dalam `drawWithCache` = utas UI saat kartu pertama digambar. Tepat setelah proses baru
+ * (terutama sesudah instal ulang, saat ART belum punya profil terkompilasi: log HP `primary.prof: No such file or directory`) kode itu masih
+ * diinterpretasi/JIT, sehingga utas UI macet sampai beberapa detik di tiap cold start.
+ *
+ * Kini [slot] hanya mendaftarkan bake SEKALI per densitas di [spriteBakeScope] dan langsung mengembalikan [SpriteSlot]; pemanggil menggambar
+ * tanpa ornamen sampai `value` terisi (lalu otomatis digambar ulang). Kegagalan bake (mis. OOM) = `value` tetap `null` (kartu tanpa ornamen),
+ * bukan crash. Peta [slots] hanya disentuh di dalam `synchronized`.
+ */
+internal class ReliefSpriteCache<T : Any>(private val build: (Density) -> T) {
+    private val slots = HashMap<Float, SpriteSlot<T>>()
+
+    /** Aman dipanggil dari fase komposisi/gambar; tidak pernah memblokir. */
+    fun slot(density: Density): SpriteSlot<T> {
+        val fresh = SpriteSlot<T>()
+        val existing = synchronized(slots) { slots[density.density] ?: run { slots[density.density] = fresh; null } }
+        if (existing != null) return existing
+        val snapshot = Density(density.density, density.fontScale)
+        spriteBakeScope.launch { fresh.value = runCatching { build(snapshot) }.getOrNull() }
+        return fresh
     }
 }

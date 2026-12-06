@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [Performa] Jank beberapa detik saat cold start -- Batch 1.0.116 (2026-12-06)
+
+Permintaan user: perbaiki jank beberapa detik setiap kali aplikasi baru dimuat ulang. Bukti: logcat HP 1.0.353 BERSIH (tanpa `Skipped frames`), tetapi memuat `primary.prof: No such file or directory` setelah 4 instal ulang (ART tanpa profil = interpreter/JIT).
+
+- Akar (dari sumber, belum diukur di HP): sprite relief ornamen kartu (`renderReliefSprite` -> `ReliefMath.bake`, sejak 1.0.109) dibangun SINKRON di utas UI saat kartu pertama digambar.
+- `ReliefBake.kt`: `ReliefSpriteCache`/`SpriteSlot` membangun sprite SEKALI per densitas di `Dispatchers.Default.limitedParallelism(1)`; gambar kartu melewati ornamen sampai siap lalu digambar ulang otomatis. 5 berkas `*Tokens.kt` (Cosmic, Forest, Desert, Burgundy, Sakura) memakainya.
+- `app/build.gradle.kts` + `app/src/main/baseline-prof.txt`: Baseline Profile + `profileinstaller 1.4.1` (dikompilasi di dexopt latar berikutnya pada instal luar-Play, bukan seketika).
+- Tes tidak berubah (351). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `ReliefBake.kt` + 5 `*Tokens.kt` ke 1.0.115; hapus profil/dependensi bila tugas profil gagal.
+
 ## [UI] Efek 3D pada sumur lensa navbar -- Batch 1.0.115 (2026-12-06)
 
 Permintaan user: tambahkan efek 3D pada sumur kedalaman pil yang sekarang (1.0.114).
