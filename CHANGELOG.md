@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [Fix] Lencana "Update vX" lambat/tidak tampil saat app dibuka panas -- Batch 1.0.124 (2026-12-06)
+
+Laporan user (video HP, Android 16): "Lencana vX gagal tayang sebelum saya pindah langsung ke tab unduhan", lalu "Dipercepat!!".
+
+- Bukti dari video (diurai frame demi frame): app dibuka PANAS dari launcher pada build 1.0.360 (tab Shizuku terpulihkan, animasi buka dari ikon); baris judul TANPA lencana selama ~6 detik sebelum user pindah layar; cek manual di Pengaturan sekitar detik ke-8,5 langsung menemukan v1.0.361 ("saat ini v1.0.360") dengan APK (rilis terbit 13,5 menit sebelumnya menurut `releases.atom`); sesudah dipasang lewat Shizuku, app dibuka dingin dan centang "Versi terbaru" (Batch 1.0.123) TAMPIL pada frame pertama.
+- Penyebab lencana absen NOT VERIFIED: video tidak bisa membedakan (a) percobaan pertama gagal sementara lalu ulang baru 5 detik kemudian, sehingga lencana datang sesudah user meninggalkan Beranda; (b) cek dilewati karena putaran lama masih berjalan atau jeda 10 menit sesudah jawaban terakhir; (c) permintaan menggantung. Jalur cek senyap tidak mencatat apa pun, jadi tidak ada bukti. Cek manual yang berhasil dalam ~1 detik menyingkirkan jaringan mati dan batas laju pada detik itu.
+- `UpdateRefreshPolicy`: percobaan 3 -> 4; jeda ulang 5/15 detik -> 1,5/4/12 detik (percobaan ke-2 kini ~1,5 detik setelah yang pertama, seluruh putaran tetap di bawah 20 detik); jeda antarcek sesudah jawaban pasti 10 -> 2 menit (cek foreground maksimum 30/jam, di bawah batas 60/jam tanpa token; 10 menit menyembunyikan rilis yang terbit sesudah cek terakhir). Jeda sesudah putaran gagal tetap 60 detik.
+- `UpdateRefreshPolicy.describe(result)` (murni) + `MainViewModel`: tiap keputusan cek senyap kini dicatat SATU baris `Log.i` dengan tag `PromptVaultUpdate` (lolos penyaring diagnostik lewat awalan "PromptVault", level I tidak dihitung sebagai temuan): skip (putaran aktif / belum waktunya beserta selang), hasil tiap percobaan beserta lamanya (jenis hasil, kode HTTP, pesan galat 120 karakter), akhir putaran. Bila lencana absen lagi, `diag_logcat` kini membuktikan sebabnya.
+- Sengaja TIDAK dikerjakan: ETag/permintaan bersyarat (dokumentasi GitHub: 304 tidak menghitung batas laju HANYA bila permintaan berotorisasi; tanpa token tetap terhitung), `callTimeout` per percobaan, callback jaringan untuk memicu ulang saat koneksi pulih, DataStore.
+- Berkas: `update/UpdateRefreshPolicy.kt`, `ui/MainViewModel.kt`, `UpdateRefreshPolicyTest.kt` (+3 tes; total 392 -> 395 menurut `@Test`).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Terverifikasi di sandbox: `preflight_check.sh` hijau, hitungan `@Test`. Rollback: tiga berkas itu ke Batch 1.0.123.
+
 ## [UI] Lencana pembaruan: centang "Versi terbaru" saat sudah terbaru -- Batch 1.0.123 (2026-12-06)
 
 Permintaan user (`Sortify_v1_0_122.zip` + screenshot tab Shizuku): "Lencana vX gercep sesuai ekspektasi. Tetapi alangkah baiknya jika versi app sudah terkini maka isi lencana diganti icon centang versi terbaru/apa kek gitu sampai muncul update selanjutnya".

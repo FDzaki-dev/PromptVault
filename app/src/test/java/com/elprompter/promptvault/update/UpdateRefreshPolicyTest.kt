@@ -64,8 +64,9 @@ class UpdateRefreshPolicyTest {
 
     @Test
     fun retryDelay_isBoundedByMaxAttempts() {
-        assertEquals(5_000L, UpdateRefreshPolicy.retryDelayMs(1))
-        assertEquals(15_000L, UpdateRefreshPolicy.retryDelayMs(2))
+        assertEquals(1_500L, UpdateRefreshPolicy.retryDelayMs(1))
+        assertEquals(4_000L, UpdateRefreshPolicy.retryDelayMs(2))
+        assertEquals(12_000L, UpdateRefreshPolicy.retryDelayMs(3))
         assertNull(UpdateRefreshPolicy.retryDelayMs(UpdateRefreshPolicy.MAX_ATTEMPTS))
         assertNull(UpdateRefreshPolicy.retryDelayMs(0))
         assertNull(UpdateRefreshPolicy.retryDelayMs(UpdateRefreshPolicy.MAX_ATTEMPTS + 1))
@@ -76,6 +77,33 @@ class UpdateRefreshPolicyTest {
         for (attempt in 1 until UpdateRefreshPolicy.MAX_ATTEMPTS) {
             assertNotNull("attempt=$attempt", UpdateRefreshPolicy.retryDelayMs(attempt))
         }
+    }
+
+    @Test
+    fun retryDelay_firstRetryIsFastSoBadgeAppearsWhileUserIsStillOnHome() {
+        // Batch 1.0.124: video user, lencana belum tampil ~6 detik setelah app dibuka panas.
+        assertTrue(checkNotNull(UpdateRefreshPolicy.retryDelayMs(1)) <= 2_000L)
+        val total = (1 until UpdateRefreshPolicy.MAX_ATTEMPTS).sumOf { checkNotNull(UpdateRefreshPolicy.retryDelayMs(it)) }
+        assertTrue("seluruh putaran harus selesai dalam 20 detik, total=$total", total <= 20_000L)
+    }
+
+    @Test
+    fun isDue_afterAnswer_intervalStaysBelowGithubRateLimit() {
+        // 60 permintaan/jam tanpa token: cek foreground maksimum 3600000 / interval harus di bawah itu, sisakan ruang cek manual.
+        val perHour = 3_600_000L / UpdateRefreshPolicy.MIN_INTERVAL_AFTER_ANSWER_MS
+        assertTrue("cek foreground maksimum $perHour/jam", perHour <= 30L)
+    }
+
+    @Test
+    fun describe_namesEveryResultAndTruncatesLongErrors() {
+        assertEquals("UpdateAvailable 1.0.358", UpdateRefreshPolicy.describe(available))
+        assertEquals("UpToDate 1.0.358", UpdateRefreshPolicy.describe(UpdateCheckResult.UpToDate("1.0.358")))
+        assertEquals("NoApkAsset 1.0.359", UpdateRefreshPolicy.describe(UpdateCheckResult.NoApkAsset("1.0.359", "https://example.invalid/r")))
+        assertEquals("Checking", UpdateRefreshPolicy.describe(UpdateCheckResult.Checking))
+        assertEquals("Error http=403 batas laju", UpdateRefreshPolicy.describe(UpdateCheckResult.Error("batas laju", httpCode = 403)))
+        assertEquals("Error http=null jaringan putus", UpdateRefreshPolicy.describe(UpdateCheckResult.Error("jaringan putus")))
+        val long = UpdateRefreshPolicy.describe(UpdateCheckResult.Error("x".repeat(500)))
+        assertEquals("Error http=null ".length + 120, long.length)
     }
 
     @Test

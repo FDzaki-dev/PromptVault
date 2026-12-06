@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
@@ -58,6 +59,9 @@ private const val SILENT_READY_WAIT_MS = 3_000L
 
 /** Batch 1.0.102: batas tunggu dialog izin Shizuku (user harus mengetuk Izinkan di aplikasi Shizuku). */
 private const val SHIZUKU_PERMISSION_WAIT_MS = 30_000L
+
+/** Batch 1.0.124: tag log cek pembaruan senyap; awalan "PromptVault" lolos penyaring logcat diagnostik di semua prioritas. */
+private const val UPDATE_LOG_TAG = "PromptVaultUpdate"
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -912,24 +916,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * `init` dan tiap `MainActivity.onStart` (aplikasi kembali ke latar depan), dibatasi [UpdateRefreshPolicy.isDue] supaya hemat
      * batas laju GitHub. Sebelumnya hanya SEKALI per proses dan tanpa percobaan ulang, sehingga rilis baru yang terbit saat proses
      * masih hidup, atau jaringan yang belum siap saat dibuka, membuat lencana tidak muncul. Sekarang: sampai
-     * [UpdateRefreshPolicy.MAX_ATTEMPTS] percobaan (jeda 5 dan 15 detik) untuk galat dan rilis tanpa APK; hasil lain-lain tidak
-     * mengubah lencana (nilai terakhir yang diketahui dipertahankan). Hanya jawaban pasti yang diterapkan lewat
-     * [applySilentUpdateResult]; pesan galat tidak pernah ditampilkan atau dicatat (sengaja senyap).
+     * [UpdateRefreshPolicy.MAX_ATTEMPTS] percobaan (jeda 1,5 / 4 / 12 detik, Batch 1.0.124) untuk galat dan rilis tanpa APK; hasil
+     * lain-lain tidak mengubah lencana (nilai terakhir yang diketahui dipertahankan). Hanya jawaban pasti yang diterapkan lewat
+     * [applySilentUpdateResult]; tidak ada pesan ke layar. Batch 1.0.124: tiap keputusan dicatat SATU baris `Log.i` (tag
+     * [UPDATE_LOG_TAG], lolos penyaring diagnostik lewat awalan "PromptVault"): dilewati (job aktif / belum waktunya), hasil tiap
+     * percobaan beserta lamanya, dan akhir putaran. Dulu seluruh jalur ini senyap total, sehingga lencana yang tidak muncul tidak
+     * bisa dibuktikan penyebabnya (laporan user: video 6 Des 2026).
      */
     fun refreshUpdateSilently() {
-        if (silentUpdateJob?.isActive == true) return
-        if (!UpdateRefreshPolicy.isDue(SystemClock.elapsedRealtime(), silentCheckAtMs, silentCheckAnswered)) return
+        if (silentUpdateJob?.isActive == true) {
+            Log.i(UPDATE_LOG_TAG, "skip: putaran sebelumnya masih berjalan")
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (!UpdateRefreshPolicy.isDue(now, silentCheckAtMs, silentCheckAnswered)) {
+            val sinceMs = now - (silentCheckAtMs ?: now)
+            Log.i(UPDATE_LOG_TAG, "skip: belum waktunya (sejak cek terakhir $sinceMs ms, jawaban pasti=$silentCheckAnswered)")
+            return
+        }
         silentUpdateJob = viewModelScope.launch {
             var answered = false
             try {
                 for (attempt in 1..UpdateRefreshPolicy.MAX_ATTEMPTS) {
-                    answered = applySilentUpdateResult(fetchLatestForSilentCheck())
+                    val startedAt = SystemClock.elapsedRealtime()
+                    val result = fetchLatestForSilentCheck()
+                    Log.i(
+                        UPDATE_LOG_TAG,
+                        "percobaan $attempt/${UpdateRefreshPolicy.MAX_ATTEMPTS}: ${UpdateRefreshPolicy.describe(result)} " +
+                            "(${SystemClock.elapsedRealtime() - startedAt} ms)"
+                    )
+                    answered = applySilentUpdateResult(result)
                     if (answered) break
                     delay(UpdateRefreshPolicy.retryDelayMs(attempt) ?: break)
                 }
             } finally {
                 silentCheckAtMs = SystemClock.elapsedRealtime()
                 silentCheckAnswered = answered
+                Log.i(UPDATE_LOG_TAG, "putaran selesai: jawaban pasti=$answered, lencana=${_updateBadge.value}")
             }
         }
     }
