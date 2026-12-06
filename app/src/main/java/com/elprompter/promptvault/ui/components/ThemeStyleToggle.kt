@@ -16,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -268,14 +269,7 @@ private fun ThemeTile(
     ) {
         Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
             ThemePreviewArt(entry = entry, modifier = Modifier.fillMaxSize())
-            AnimatedVisibility(
-                visible = selected,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
-                enter = scaleIn(animationSpec = tween(BADGE_MS)) + fadeIn(animationSpec = tween(BADGE_MS)),
-                exit = scaleOut(animationSpec = tween(BADGE_MS)) + fadeOut(animationSpec = tween(BADGE_MS))
-            ) {
-                SelectedBadge(fill = entry.accent, mark = entry.base)
-            }
+            SelectedBadgeLayer(selected = selected, entry = entry)
         }
         Text(
             stringResource(entry.nameRes),
@@ -287,6 +281,24 @@ private fun ThemeTile(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 7.dp)
         )
+    }
+}
+
+/**
+ * [Batch 1.0.119] Lencana terpilih dengan animasi masuk/keluar. SENGAJA fungsi ber-receiver [BoxScope] (bukan dipanggil langsung di
+ * lambda `Box` di dalam `Column` pada [ThemeTile]): di sana `AnimatedVisibility` ter-resolve ke overload `ColumnScope.AnimatedVisibility`
+ * lewat receiver implisit `Column` luar, dan kompilator menolaknya (DslMarker `LayoutScopeMarker`: "cannot be called in this context
+ * with an implicit receiver", `build.yml` run 356). Di fungsi ini hanya ada receiver `BoxScope`, jadi yang terpilih overload tingkat atas.
+ */
+@Composable
+private fun BoxScope.SelectedBadgeLayer(selected: Boolean, entry: ThemeGalleryEntry) {
+    AnimatedVisibility(
+        visible = selected,
+        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+        enter = scaleIn(animationSpec = tween(BADGE_MS)) + fadeIn(animationSpec = tween(BADGE_MS)),
+        exit = scaleOut(animationSpec = tween(BADGE_MS)) + fadeOut(animationSpec = tween(BADGE_MS))
+    ) {
+        SelectedBadge(fill = entry.accent, mark = entry.base)
     }
 }
 

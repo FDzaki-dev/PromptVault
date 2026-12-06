@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [FIX] Build rilis run 356 gagal: AnimatedVisibility di kartu tema -- Batch 1.0.119 (2026-12-06)
+
+Laporan user: `log_fail_v1_0_356-release-run356.zip` (build.yml, commit 5a6c852f). `:app:compileReleaseKotlin` gagal dengan satu galat di `ThemeStyleToggle.kt:271:13`: `fun ColumnScope.AnimatedVisibility(...)` tidak boleh dipanggil dengan receiver implisit.
+
+- Akar: `AnimatedVisibility` (lencana centang kartu tema terpilih) dipanggil langsung di lambda `Box` di dalam `Column`. `BoxScope` tidak punya overload `AnimatedVisibility`, jadi kompilator memilih `ColumnScope.AnimatedVisibility` lewat receiver `Column` luar, dan DslMarker `LayoutScopeMarker` menolaknya.
+- Perbaikan (1 berkas, `ThemeStyleToggle.kt`): panggilan dipindah ke fungsi privat `BoxScope.SelectedBadgeLayer`; di sana hanya ada receiver `BoxScope`, sehingga overload tingkat atas terpilih. Animasi, parameter, dan tampilan sama dengan Batch 1.0.118.
+- Dicek dari sumber: simbol palet, nilai enum, dan string galeri lengkap; tidak ada pemakaian `AnimatedVisibility` lain; kurung seimbang; preflight hijau.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED (kompilasi ulang hanya terbukti lewat CI). Tes tetap sama (tanpa tes baru). Rollback: `ThemeStyleToggle.kt` ke Batch 1.0.118 (build merah lagi).
+
 ## [UI] Galeri pemilih tema (Home > Tampilan) -- Batch 1.0.118 (2026-12-06)
 
 Permintaan user (dengan screenshot): refactor layout pemilih tema supaya tidak bertumpuk ke bawah (9 baris saklar) dan lebih terasa aplikasi premium.
