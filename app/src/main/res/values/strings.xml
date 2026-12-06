@@ -285,13 +285,18 @@
     <string name="pandu_footer">Panduan ini bisa dibuka lagi kapan saja lewat menu Home atau kartu di Pengaturan. Konten mengikuti versi app yang sedang kamu pakai.</string>
     <string name="home_subtitle">Rapikan otomatis file di Downloads kamu sesuai rule.</string>
     <string name="home_stat_rule_active">Rule aktif</string>
-    <string name="home_stat_autoscan_interval_fmt">Auto-Sort aktif · tiap %1$d menit</string>
-    <!-- [Fix Auto-Sort ON/OFF, 2026-08-21] -->
-    <string name="home_stat_autoscan_off">Auto-Sort nonaktif</string>
+    <!-- [Batch 1.0.125] Blok status kartu ringkasan Beranda (menggantikan home_stat_autoscan_*). Kalimat dijaga pendek (<= ~36 karakter) supaya muat satu baris. -->
+    <string name="home_status_no_rules_title">Belum ada rule aktif</string>
+    <string name="home_status_no_rules_body">Buat rule dulu di Kelola Rule.</string>
+    <string name="home_status_auto_on_title">Auto-Sort aktif</string>
+    <string name="home_status_auto_on_body_fmt">Downloads diperiksa tiap %1$d menit.</string>
+    <string name="home_status_auto_off_title">Auto-Sort nonaktif</string>
+    <string name="home_status_auto_off_body">Rapikan lewat tombol Scan Sekarang.</string>
 
     <!-- [Roadmap Fase 1.4, 2026-08-21] Statistik ringkas Home. -->
-    <string name="home_stat_sorted_week_label">File minggu ini</string>
-    <string name="home_stat_sorted_month_label">File bulan ini</string>
+    <!-- [Batch 1.0.125] "Dirapikan minggu ini" / "Dirapikan bulan ini": patah dua baris rapi di sel sempit (dulu "File minggu / ini" menyisakan satu kata). -->
+    <string name="home_stat_sorted_week_label">Dirapikan minggu ini</string>
+    <string name="home_stat_sorted_month_label">Dirapikan bulan ini</string>
     <string name="home_skipped_files_button"> Lihat detail file yang dilewati</string>
     <string name="home_scan_now_button">Scan Sekarang</string>
     <string name="home_menu_riwayat">Riwayat Aktivitas &amp; Undo</string>

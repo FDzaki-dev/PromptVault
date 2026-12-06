@@ -1,5 +1,6 @@
 package com.elprompter.promptvault.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TaskAlt
@@ -268,11 +269,10 @@ fun HomeScreen(
                                         MetricCell(value = "${homeStats.thisWeek}", label = stringResource(R.string.home_stat_sorted_week_label), modifier = Modifier.weight(1f))
                                         MetricCell(value = "${homeStats.thisMonth}", label = stringResource(R.string.home_stat_sorted_month_label), modifier = Modifier.weight(1f))
                                     }
-                                    // Status Auto-Sort: aksen primary saat aktif, netral saat nonaktif (dulu hanya tulisan "OFF").
-                                    StatusRow(
-                                        active = autoSortEnabled,
-                                        text = if (autoSortEnabled) stringResource(R.string.home_stat_autoscan_interval_fmt, intervalMinutes) else stringResource(R.string.home_stat_autoscan_off)
-                                    )
+                                    // [Batch 1.0.125] Refaktor kartu tahap 2: status-dulu seperti tab Shizuku (titik berwarna + judul keadaan + satu
+                                    // kalimat langkah/arti), menggantikan satu baris ikon jam + teks. Keadaan: belum ada rule aktif (peringatan),
+                                    // Auto-Sort aktif, Auto-Sort nonaktif (lihat `homeStatusKind`).
+                                    HomeStatusBlock(kind = homeStatusKind(ruleCount, autoSortEnabled), intervalMinutes = intervalMinutes)
                                     if (lastScanSummary != null) {
                                         Text(lastScanSummary, style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
                                     }
@@ -384,22 +384,78 @@ private fun MetricCell(value: String, label: String, modifier: Modifier = Modifi
 }
 
 /**
- * [Batch 1.0.81] Baris status Auto-Sort: ikon jam berwarna `primary` saat aktif, `onSurfaceVariant` (netral) saat nonaktif.
- * Alignment memakai Row + Spacer berbasis layout, bukan spasi literal (UI-16).
+ * [Batch 1.0.125] Blok status kartu ringkasan: titik berwarna (penghias; keadaan dibaca dari teks judul), judul keadaan, dan satu
+ * kalimat. Digabung jadi satu elemen TalkBack. Gaya sama dengan kartu status tab Shizuku (titik 10dp, jarak 12dp); judul `titleMedium`
+ * (bukan `titleLarge`) supaya kartu Beranda hanya ~20dp lebih tinggi dari baris status lama dan tab tetap hampir muat satu layar.
  */
 @Composable
-private fun StatusRow(active: Boolean, text: String) {
+private fun HomeStatusBlock(kind: HomeStatusKind, intervalMinutes: Int) {
     val colors = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.Filled.Schedule,
-            contentDescription = null,
-            tint = if (active) colors.primary else colors.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
-        )
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    val dotColor = when (homeStatusTone(kind)) {
+        HomeStatusTone.OK -> colors.primary
+        HomeStatusTone.WARN -> colors.error
+        HomeStatusTone.NEUTRAL -> colors.onSurfaceVariant
     }
+    val body = if (kind == HomeStatusKind.AUTO_ON) {
+        stringResource(homeStatusBodyRes(kind), intervalMinutes)
+    } else {
+        stringResource(homeStatusBodyRes(kind))
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = HOME_STATUS_DOT_TOP_PADDING)
+                .size(STATUS_DOT_SIZE)
+                .background(dotColor, CircleShape)
+        )
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(homeStatusTitleRes(kind)), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+            Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * [Batch 1.0.125] Keadaan blok status. Urutan prioritas: tanpa rule aktif mengalahkan Auto-Sort (scan tidak memindahkan apa pun tanpa
+ * rule aktif, jadi menyebut "Auto-Sort aktif" saja menyesatkan).
+ */
+internal enum class HomeStatusKind { NO_RULES, AUTO_ON, AUTO_OFF }
+
+/** Warna titik: `OK` = berjalan, `WARN` = perlu tindakan, `NEUTRAL` = tenang/tidak aktif. */
+internal enum class HomeStatusTone { OK, WARN, NEUTRAL }
+
+/** [activeRuleCount] = jumlah rule yang `enabled` (nilai <= 0 dianggap tidak ada). */
+internal fun homeStatusKind(activeRuleCount: Int, autoSortEnabled: Boolean): HomeStatusKind = when {
+    activeRuleCount <= 0 -> HomeStatusKind.NO_RULES
+    autoSortEnabled -> HomeStatusKind.AUTO_ON
+    else -> HomeStatusKind.AUTO_OFF
+}
+
+internal fun homeStatusTone(kind: HomeStatusKind): HomeStatusTone = when (kind) {
+    HomeStatusKind.NO_RULES -> HomeStatusTone.WARN
+    HomeStatusKind.AUTO_ON -> HomeStatusTone.OK
+    HomeStatusKind.AUTO_OFF -> HomeStatusTone.NEUTRAL
+}
+
+@StringRes
+internal fun homeStatusTitleRes(kind: HomeStatusKind): Int = when (kind) {
+    HomeStatusKind.NO_RULES -> R.string.home_status_no_rules_title
+    HomeStatusKind.AUTO_ON -> R.string.home_status_auto_on_title
+    HomeStatusKind.AUTO_OFF -> R.string.home_status_auto_off_title
+}
+
+/** Kalimat keadaan; hanya [HomeStatusKind.AUTO_ON] memakai argumen (interval menit). */
+@StringRes
+internal fun homeStatusBodyRes(kind: HomeStatusKind): Int = when (kind) {
+    HomeStatusKind.NO_RULES -> R.string.home_status_no_rules_body
+    HomeStatusKind.AUTO_ON -> R.string.home_status_auto_on_body_fmt
+    HomeStatusKind.AUTO_OFF -> R.string.home_status_auto_off_body
 }
 
 /**
@@ -457,6 +513,9 @@ private fun LatestChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /** [Batch 1.0.103] Indeks halaman pager Beranda; urutan HARUS sama dengan `tabLabels` di [HomeScreen]. Beranda = 0 (cabang `else`). */
+/** Titik sejajar tengah baris pertama judul `titleMedium` (lineHeight 24sp): (24 - 10) / 2. */
+private val HOME_STATUS_DOT_TOP_PADDING = 7.dp
+
 private const val HOME_TAB_TAMPILAN = 1
 private const val HOME_TAB_SHIZUKU = 2
 private const val HOME_TAB_COUNT = 3

@@ -3,6 +3,19 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Refaktor kartu tahap 2: kartu ringkasan tab Beranda -- Batch 1.0.125 (2026-12-06)
+
+Permintaan user: "Fokus lanjut refactor layout aja deh" (lanjutan "refactor layout kartu bertahap agar lebih clean, premium vibes, dan tidak menyulitkan user awam"; tahap 1 = tab Shizuku, Batch 1.0.122). ZIP ini memuat juga Batch 1.0.124 (lencana lebih cepat + log `PromptVaultUpdate`).
+
+- Kartu ringkasan Beranda: baris status satu-baris (ikon jam + "Auto-Sort aktif · tiap N menit" / "Auto-Sort nonaktif") diganti blok status gaya tab Shizuku: titik berwarna (penghias, 10dp), judul keadaan (`titleMedium`), dan SATU kalimat arti/langkah (`bodySmall`). Tiga keadaan (`homeStatusKind`): `NO_RULES` (titik error, "Belum ada rule aktif" / "Buat rule dulu di Kelola Rule."), `AUTO_ON` (titik primary, "Auto-Sort aktif" / "Downloads diperiksa tiap N menit."), `AUTO_OFF` (titik netral, "Auto-Sort nonaktif" / "Rapikan lewat tombol Scan Sekarang."). Tanpa rule aktif mengalahkan Auto-Sort (scan tidak memindahkan apa pun tanpa rule aktif, jadi "Auto-Sort aktif" saja menyesatkan). Digabung jadi satu elemen TalkBack.
+- Label angka: "File minggu ini" / "File bulan ini" -> "Dirapikan minggu ini" / "Dirapikan bulan ini" (patah dua baris rapi di sel sempit; dulu "File minggu / ini" menyisakan satu kata, dan label kini menyebut apa yang dihitung).
+- Tidak berubah: tiga angka, teks hasil scan terakhir, tombol file dilewati, tombol Scan Sekarang, dua daftar menu, signature `HomeScreen` dan semua callback.
+- Anggaran tinggi (PERKIRAAN dari struktur, belum diukur di HP): blok status 24dp + 2dp + 16dp = 42dp menggantikan baris 20dp, jadi kartu ~22dp lebih tinggi. Dari video user (HP 720x1624), sisa ruang di bawah menu Diagnostik di tab Beranda sekitar 45-50dp pada keadaan tanpa baris hasil scan/file dilewati, jadi masih muat; bila kalimat patah dua baris (+16dp) atau ada baris hasil scan, halaman menggulir (sudah `verticalScroll`). Kalimat dijaga pendek (<= ~36 karakter).
+- `ShizukuTab.kt`: `STATUS_DOT_SIZE` `private` -> `internal` (dipakai bersama; 10dp). `strings.xml`: -2 string (`home_stat_autoscan_*`), +6 string `home_status_*`, 2 label diubah. Ikon `Schedule` tidak lagi diimpor di `HomeScreen` (tetap dipakai Onboarding).
+- Tes +6 (`HomeStatusLogicTest`: prioritas keadaan, jumlah rule negatif, nada titik unik, judul/kalimat unik); 395 -> 401 menurut hitungan `@Test`.
+- Sengaja TIDAK dikerjakan: kartu Pengaturan (tahap 3), menu fitur/sistem Beranda (dua `GroupedList`), animasi, deskripsi di tiap baris menu (menambah tinggi).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Terverifikasi di sandbox: `preflight_check.sh` hijau, XML valid, hitungan `@Test`. Rollback: `HomeScreen.kt`, `ShizukuTab.kt`, `strings.xml` ke Batch 1.0.124 + hapus `HomeStatusLogicTest.kt`.
+
 ## [Fix] Lencana "Update vX" lambat/tidak tampil saat app dibuka panas -- Batch 1.0.124 (2026-12-06)
 
 Laporan user (video HP, Android 16): "Lencana vX gagal tayang sebelum saya pindah langsung ke tab unduhan", lalu "Dipercepat!!".

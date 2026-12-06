@@ -220,7 +220,7 @@ private fun ShizukuDestinationCard(
 // Logika murni (diuji di ShizukuTabLogicTest)
 // ---------------------------------------------------------------------------------------------------------------------
 
-private val STATUS_DOT_SIZE = 10.dp
+internal val STATUS_DOT_SIZE = 10.dp
 
 /** Titik 10dp dijajarkan ke tengah baris pertama `titleLarge` (tinggi baris 28dp): (28 - 10) / 2. */
 private val STATUS_DOT_TOP_PADDING = 9.dp
