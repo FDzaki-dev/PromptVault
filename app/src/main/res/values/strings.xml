@@ -294,9 +294,11 @@
     <string name="home_status_auto_off_body">Rapikan lewat tombol Scan Sekarang.</string>
 
     <!-- [Roadmap Fase 1.4, 2026-08-21] Statistik ringkas Home. -->
-    <!-- [Batch 1.0.125] "Dirapikan minggu ini" / "Dirapikan bulan ini": patah dua baris rapi di sel sempit (dulu "File minggu / ini" menyisakan satu kata). -->
-    <string name="home_stat_sorted_week_label">Dirapikan minggu ini</string>
-    <string name="home_stat_sorted_month_label">Dirapikan bulan ini</string>
+    <!-- [Batch 1.0.127] Label satu baris ("Minggu ini" / "Bulan ini"); kata benda dibawa unit kecil di samping angka ("56 file"). Batch 1.0.125 memakai
+         "Dirapikan minggu ini" yang selalu patah dua baris di sel sempit (~93dp) dan ditolak user. -->
+    <string name="home_stat_sorted_week_label">Minggu ini</string>
+    <string name="home_stat_sorted_month_label">Bulan ini</string>
+    <string name="home_stat_unit_file">file</string>
     <string name="home_skipped_files_button"> Lihat detail file yang dilewati</string>
     <!-- [Batch 1.0.126] Tautan pendek di ujung baris hasil scan (label TalkBack-nya home_skipped_files_button). -->
     <string name="home_skipped_link">Detail</string>

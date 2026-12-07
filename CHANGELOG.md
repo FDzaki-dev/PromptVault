@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Label angka kartu ringkasan satu baris -- Batch 1.0.127 (2026-12-06)
+
+Laporan user (screenshot HP 1080x2436, Batch 1.0.126): Diagnostik muat OK; daftar file dilewati terbuka saat diketuk OK; "Tidak patah jadi 2 baris" GAGAL.
+
+- Bukti dari screenshot: kalimat hasil scan ("1 file dipindahkan, 28 dilewati.") + tautan "Detail" SATU baris, tidak patah. Satu-satunya teks di kartu yang patah dua baris adalah label angka "Dirapikan / minggu ini" dan "Dirapikan / bulan ini" (sedangkan "Rule aktif" satu baris, jadi tidak rata). Interpretasi: butir 3 menunjuk label itu (BELUM dikonfirmasi user; kalimat hasil scan sudah satu baris pada screenshot yang sama).
+- Penyebab: sel metrik ~93dp lebar (satu pertiga kartu), sedangkan "Dirapikan minggu ini" ~138dp pada font ini; label itu tidak mungkin satu baris. Batch 1.0.125 memang sengaja memecahnya jadi dua baris, keputusan yang ditolak user.
+- `MetricCell` kini punya `unit` kecil sebaris dengan angka (selaras garis dasar teks, tinggi baris angka tetap): "56 file", "216 file"; label menjadi "Minggu ini" / "Bulan ini" (~69dp, satu baris). Kata benda yang dulu ada di label pindah ke unit supaya angka tidak kehilangan arti. "Rule aktif" tidak berubah. Kata "Dirapikan" hilang dari label (tersirat dari aplikasi dan tombol Scan Sekarang).
+- Efek samping: kartu ~16dp lebih pendek di semua keadaan (label dua baris -> satu baris), menambah sisa ruang tab Beranda.
+- `strings.xml`: label diubah, +`home_stat_unit_file` ("file"). `HomeScreen.kt`: `MetricCell(unit)`. Logika murni tidak berubah, tes tetap 401.
+- Sengaja TIDAK dikerjakan: menyingkat kalimat hasil scan, memberi sel pertama lebar berbeda, kartu Pengaturan (tahap 3).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Terverifikasi di sandbox: `preflight_check.sh` hijau, XML valid. Rollback: `HomeScreen.kt` dan `strings.xml` ke Batch 1.0.126.
+
 ## [Fix] Tab Beranda tidak muat satu layar setelah scan -- Batch 1.0.126 (2026-12-06)
 
 Laporan user (video HP 720x1624): "Tab tidak muat sehingga harus menggulir sedikit", lalu "Dipercepat!!".

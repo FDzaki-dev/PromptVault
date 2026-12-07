@@ -265,8 +265,8 @@ fun HomeScreen(
                                     // [Batch 1.0.81] Level 1: tiga angka besar sejajar (mudah dipindai) menggantikan 4 baris ikon + label + nilai.
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         MetricCell(value = "$ruleCount", label = stringResource(R.string.home_stat_rule_active), modifier = Modifier.weight(1f))
-                                        MetricCell(value = "${homeStats.thisWeek}", label = stringResource(R.string.home_stat_sorted_week_label), modifier = Modifier.weight(1f))
-                                        MetricCell(value = "${homeStats.thisMonth}", label = stringResource(R.string.home_stat_sorted_month_label), modifier = Modifier.weight(1f))
+                                        MetricCell(value = "${homeStats.thisWeek}", unit = stringResource(R.string.home_stat_unit_file), label = stringResource(R.string.home_stat_sorted_week_label), modifier = Modifier.weight(1f))
+                                        MetricCell(value = "${homeStats.thisMonth}", unit = stringResource(R.string.home_stat_unit_file), label = stringResource(R.string.home_stat_sorted_month_label), modifier = Modifier.weight(1f))
                                     }
                                     // [Batch 1.0.125] Refaktor kartu tahap 2: status-dulu seperti tab Shizuku (titik berwarna + judul keadaan + satu
                                     // kalimat langkah/arti), menggantikan satu baris ikon jam + teks. Keadaan: belum ada rule aktif (peringatan),
@@ -375,10 +375,26 @@ fun HomeScreen(
  * layar sempit/font besar). Digabung jadi satu elemen TalkBack ("12, Rule aktif"). [modifier] dipasang di elemen root.
  */
 @Composable
-private fun MetricCell(value: String, label: String, modifier: Modifier = Modifier) {
+private fun MetricCell(value: String, label: String, modifier: Modifier = Modifier, unit: String? = null) {
+    val colors = MaterialTheme.colorScheme
     Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        // [Batch 1.0.127] [unit] kecil sebaris angka ("216 file") membawa kata benda yang dulu ada di label dua baris, sehingga label
+        // cukup satu baris ("Bulan ini"). Disejajarkan lewat garis dasar teks, tinggi baris angka tidak berubah.
+        Row {
+            Text(value, style = MaterialTheme.typography.headlineSmall, color = colors.onSurface, modifier = Modifier.alignByBaseline())
+            if (unit != null) {
+                Text(
+                    unit,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .alignByBaseline()
+                )
+            }
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 2)
     }
 }
 
