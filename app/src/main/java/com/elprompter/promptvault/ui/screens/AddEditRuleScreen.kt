@@ -3,12 +3,12 @@ package com.elprompter.promptvault.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -85,7 +85,33 @@ private val rulePresets = listOf(
     RulePreset(R.string.rule_edit_preset_screenshot, "Screenshot", "Screenshot_*.png, Screenshot_*.jpg")
 )
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+/** Jumlah chip preset per baris; enam preset = dua baris penuh, tanpa chip yatim. */
+private const val PRESETS_PER_ROW = 3
+
+/**
+ * [Batch 1.0.133] Chip preset berlebar sama (bobot 1) untuk baris tetap. Label satu baris, diukur tanpa batas lebar lalu dipusatkan (pola
+ * `OptionChip` di Pengaturan): "Screenshot" sedikit lebih lebar dari area teks chip, kelebihannya jatuh ke padding chip, bukan terpotong.
+ */
+@Composable
+private fun RowScope.PresetChip(label: String, onClick: () -> Unit) {
+    AssistChip(
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                maxLines = 1,
+                softWrap = false,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentWidth(align = Alignment.CenterHorizontally, unbounded = true)
+            )
+        },
+        modifier = Modifier.weight(1f)
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditRuleScreen(
     existingRule: Rule?,
@@ -249,15 +275,21 @@ fun AddEditRuleScreen(
                     stringResource(R.string.rule_edit_preset_hint),
                     style = MaterialTheme.typography.bodySmall
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    rulePresets.forEach { preset ->
-                        AssistChip(
-                            onClick = {
-                                folderName = preset.folder
-                                pattern = preset.pattern
-                            },
-                            label = { Text(stringResource(preset.labelRes)) }
-                        )
+                // [Batch 1.0.133] Dua baris berisi tiga chip berlebar sama (dulu FlowRow: "Screenshot" jadi chip yatim di baris ketiga,
+                // screenshot HP 1.0.132). Tinggi baris sudah 48dp dari area sentuh chip, jadi tanpa jarak vertikal tambahan.
+                Column {
+                    rulePresets.chunked(PRESETS_PER_ROW).forEach { rowPresets ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowPresets.forEach { preset ->
+                                PresetChip(
+                                    label = stringResource(preset.labelRes),
+                                    onClick = {
+                                        folderName = preset.folder
+                                        pattern = preset.pattern
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }

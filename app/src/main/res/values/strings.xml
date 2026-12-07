@@ -33,8 +33,8 @@
     <string name="rule_edit_preset_gambar">Gambar</string>
     <string name="rule_edit_preset_pdf">PDF</string>
     <string name="rule_edit_preset_video">Video</string>
-    <string name="rule_edit_preset_arsip">Arsip (ZIP/RAR)</string>
-    <string name="rule_edit_preset_dokumen">Dokumen Office</string>
+    <string name="rule_edit_preset_arsip">Arsip</string>
+    <string name="rule_edit_preset_dokumen">Dokumen</string>
     <string name="rule_edit_preset_screenshot">Screenshot</string>
     <string name="rule_edit_preset_hint">Ketuk untuk mengisi folder dan pattern otomatis. Tetap bisa diedit sebelum disimpan.</string>
     <string name="rule_edit_pattern_label">Pattern (mis. invoice_*.zip)</string>
@@ -46,7 +46,7 @@
     <string name="rule_edit_max_kb_label">Maks (KB)</string>
     <string name="rule_edit_size_hint">Kosongkan bila tidak perlu batas ukuran. Contoh: min 1 KB untuk melewati file kosong, atau maks 50000 KB untuk melewati file raksasa.</string>
     <string name="rule_edit_hold_back_zip_title">Tahan .zip terbaru</string>
-    <string name="rule_edit_hold_back_zip_hint">Saat scan, 1 file .zip paling baru (menurut waktu ubah) yang cocok rule ini tetap di Downloads. Versi lama tetap dipindah seperti biasa. Berlaku untuk semua tujuan, termasuk folder kustom dan Shizuku.</string>
+    <string name="rule_edit_hold_back_zip_hint">Saat scan, 1 file .zip terbaru (menurut waktu ubah) yang cocok rule ini tetap di Downloads. Versi lama dipindah seperti biasa. Berlaku untuk semua tujuan.</string>
     <string name="rule_edit_preview_summary">%1$d dari %2$d file di Downloads cocok pattern ini</string>
     <string name="rule_edit_preview_empty">Tidak ada yang cocok. Periksa ejaan pattern, atau buka Diagnostik untuk melihat nama file asli di Downloads.</string>
     <string name="rule_edit_preview_bullet">• %1$s</string>

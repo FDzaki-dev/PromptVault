@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Chip preset Tambah Rule tanpa chip yatim -- Batch 1.0.133 (2026-12-07)
+
+Bukti: screenshot HP 1.0.132 (Kelola Rule + Tambah Rule). Tombol pemulihan satu baris dan petunjuk terbaca utuh (terbukti); sisa cacat: "Screenshot" jadi chip yatim di baris ketiga dan petunjuk "Tahan .zip terbaru" masih 5 baris.
+
+- `AddEditRuleScreen.kt`: `FlowRow` diganti dua baris berisi tiga chip berlebar sama (`PresetChip`, label satu baris, tidak terpotong); bagian preset ~48dp lebih pendek.
+- `strings.xml`: label "Arsip" dan "Dokumen" (dulu "Arsip (ZIP/RAR)", "Dokumen Office"); petunjuk "Tahan .zip terbaru" 200 -> 154 huruf (arti sama; perkiraan 5 -> 4 baris).
+- Tes tidak berubah (403). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: 2 berkas ke 1.0.132.
+
 ## [UI] Refaktor kartu tahap 4: Kelola Rule -- Batch 1.0.132 (2026-12-07)
 
 User memilih mulai dari layar yang paling sering dilihat (ditafsirkan: Kelola Rule). Bukti HP 1.0.131: Pengaturan sesuai rancangan (screenshot).
