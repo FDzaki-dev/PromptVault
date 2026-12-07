@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Refaktor kartu tahap 3 (bagian 2): chip Pengaturan satu baris -- Batch 1.0.129 (2026-12-07)
+
+Bukti: video HP 1.0.128 menunjukkan chip \"2 jam\"/\"4 jam\" (Interval), \"Timpa\" (Nama file), dan \"12\" (Kecepatan Scan) patah ke baris kedua, serta judul \"Kalau Nama File Sudah Ada di Tujuan\" dua baris.
+
+- `SettingsScreen.kt`: tiga `FlowRow` diganti `Row` + `OptionChip` ber-`weight` (satu baris, label 12sp rata tengah, jarak 6dp).
+- `strings.xml`: chip Interval \"15 mnt\"; judul menjadi \"Jika Nama File Sudah Ada\" (teks Panduan ikut).
+- Tes tidak berubah (401). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: 2 berkas ke 1.0.128.
+
 ## [UI] Refaktor kartu tahap 3 (bagian 1): layar Pengaturan -- Batch 1.0.128 (2026-12-07)
 
 Permintaan user: "Lanjut" (screenshot panjang layar Pengaturan Batch 1.0.127). Bukti HP Batch 1.0.127 (screenshot Beranda): label "Minggu ini"/"Bulan ini" satu baris, "57 file"/"217 file" sebaris, Diagnostik muat dengan sisa ruang ~58dp pada keadaan hasil scan + "Detail"; user melanjutkan ke tahap berikutnya tanpa keberatan.

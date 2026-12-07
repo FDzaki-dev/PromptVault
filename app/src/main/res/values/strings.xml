@@ -119,9 +119,9 @@
 
     <string name="settings_interval_section_title">Interval Auto-Scan</string>
     <string name="settings_interval_section_desc">Seberapa sering Downloads diperiksa. Minimal 15 menit (batas Android).</string>
-    <string name="settings_interval_unit_minutes_fmt">%1$d menit</string>
+    <string name="settings_interval_unit_minutes_fmt">%1$d mnt</string>
     <string name="settings_interval_unit_hours_fmt">%1$d jam</string>
-    <string name="settings_conflict_section_title">Kalau Nama File Sudah Ada di Tujuan</string>
+    <string name="settings_conflict_section_title">Jika Nama File Sudah Ada</string>
     <string name="settings_conflict_section_desc">Pilih tindakan bila file bernama sama sudah ada di folder tujuan.</string>
     <string name="settings_conflict_rename">Ganti nama otomatis</string>
     <string name="settings_conflict_skip">Lewati</string>
@@ -277,7 +277,7 @@
     <string name="pandu_section3_body">Default: Downloads/PromptVault/&lt;nama rule&gt;/, dibuat otomatis, tidak perlu setup apapun. Dua opsi lanjutan di Pengaturan kalau kamu butuh tujuan lain: \"Folder Tujuan Kustom\" (SAF, termasuk kartu SD — subfolder \"PromptVault\" dibuat otomatis juga di dalamnya) atau \"Shizuku\" (tab Shizuku di Beranda; butuh aplikasi Shizuku terpasang &amp; jalan).</string>
     <string name="pandu_warning_shizuku">Khusus Mode Shizuku: folder ROOT tujuan HARUS SUDAH ADA secara fisik SEBELUM diisi di Beranda &gt; tab Shizuku — buat dulu sendiri lewat file manager. Sortify TIDAK PERNAH membuat folder root lewat Shizuku sendiri. Kalau folder belum ada, scan akan GAGAL dengan pesan error yang jelas, bukan membuatkannya diam-diam. (Folder Tujuan Kustom via SAF di atas beda — root-nya DIBUAT OTOMATIS.)</string>
     <string name="pandu_section4_title">4. Kalau nama file sudah ada di tujuan</string>
-    <string name="pandu_section4_body">Diatur di Pengaturan -&gt; \"Kalau Nama File Sudah Ada di Tujuan\", 3 pilihan: \"Ganti nama otomatis\" (default, paling aman — file baru dapat nama lain, tidak ada yang hilang), \"Lewati\" (file baru tidak dipindah, file lama di tujuan tidak disentuh), \"Timpa\" (file lama di tujuan DIHAPUS PERMANEN dan TIDAK BISA di-undo — pilih ini hanya kalau kamu yakin).</string>
+    <string name="pandu_section4_body">Diatur di Pengaturan -&gt; \"Jika Nama File Sudah Ada\", 3 pilihan: \"Ganti nama otomatis\" (default, paling aman — file baru dapat nama lain, tidak ada yang hilang), \"Lewati\" (file baru tidak dipindah, file lama di tujuan tidak disentuh), \"Timpa\" (file lama di tujuan DIHAPUS PERMANEN dan TIDAK BISA di-undo — pilih ini hanya kalau kamu yakin).</string>
     <string name="pandu_section5_title">5. Auto-sort &amp; notifikasi latar belakang</string>
     <string name="pandu_section5_body">Setelah ada rule aktif, app memindai Downloads sendiri di latar belakang sesuai interval di Pengaturan (minimal 15 menit, batas sistem Android, tidak bisa lebih cepat). Notifikasi kecil muncul saat auto-sort sedang berjalan. Kalau ingin tahu kapan terakhir auto-sort jalan atau kenapa gagal, buka \"Diagnostik\" dari Home.</string>
     <string name="pandu_section6_title">6. Salah pindah? Undo lewat Riwayat Aktivitas</string>

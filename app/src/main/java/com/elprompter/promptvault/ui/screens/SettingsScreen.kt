@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,6 +59,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -426,17 +429,14 @@ fun SettingsScreen(
                             description = stringResource(R.string.settings_interval_section_desc),
                             spacing = 4.dp
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // [Batch 1.0.129] Satu baris, tiap chip berbagi lebar (tanpa chip yatim di baris kedua).
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
                             SettingsRepository.ALLOWED_INTERVALS.forEach { minutes ->
-                                FilterChip(
+                                OptionChip(
                                     selected = minutes == currentIntervalMinutes,
                                     onClick = { onIntervalSelected(minutes) },
-                                    label = {
-                                        Text(
-                                            if (minutes < 60) stringResource(R.string.settings_interval_unit_minutes_fmt, minutes)
-                                            else stringResource(R.string.settings_interval_unit_hours_fmt, minutes / 60)
-                                        )
-                                    },
+                                    label = if (minutes < 60) stringResource(R.string.settings_interval_unit_minutes_fmt, minutes)
+                                    else stringResource(R.string.settings_interval_unit_hours_fmt, minutes / 60),
                                     colors = chipColors()
                                 )
                             }
@@ -453,18 +453,19 @@ fun SettingsScreen(
                             description = stringResource(R.string.settings_conflict_section_desc),
                             spacing = 4.dp
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
                             val conflictLabels = mapOf(
                                 ConflictStrategy.RENAME to stringResource(R.string.settings_conflict_rename),
                                 ConflictStrategy.SKIP to stringResource(R.string.settings_conflict_skip),
                                 ConflictStrategy.OVERWRITE to stringResource(R.string.settings_conflict_overwrite)
                             )
                             conflictLabels.forEach { (strategy, label) ->
-                                FilterChip(
+                                OptionChip(
                                     selected = strategy == currentConflictStrategy,
                                     onClick = { onConflictStrategySelected(strategy) },
-                                    label = { Text(label) },
-                                    colors = chipColors(dangerAccent = strategy == ConflictStrategy.OVERWRITE)
+                                    label = label,
+                                    colors = chipColors(dangerAccent = strategy == ConflictStrategy.OVERWRITE),
+                                    weight = if (strategy == ConflictStrategy.RENAME) CHIP_WEIGHT_WIDE else 1f
                                 )
                             }
                         }
@@ -629,18 +630,16 @@ fun SettingsScreen(
                             description = stringResource(R.string.settings_concurrency_section_desc),
                             spacing = 4.dp
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
                             SettingsRepository.ALLOWED_SCAN_CONCURRENCY.forEach { value ->
-                                FilterChip(
+                                val isDefault = value == SettingsRepository.DEFAULT_SCAN_CONCURRENCY
+                                OptionChip(
                                     selected = value == currentScanConcurrency,
                                     onClick = { onScanConcurrencySelected(value) },
-                                    label = {
-                                        Text(
-                                            if (value == SettingsRepository.DEFAULT_SCAN_CONCURRENCY) stringResource(R.string.settings_concurrency_default_fmt, value)
-                                            else stringResource(R.string.settings_concurrency_value_fmt, value)
-                                        )
-                                    },
-                                    colors = chipColors()
+                                    label = if (isDefault) stringResource(R.string.settings_concurrency_default_fmt, value)
+                                    else stringResource(R.string.settings_concurrency_value_fmt, value),
+                                    colors = chipColors(),
+                                    weight = if (isDefault) CHIP_WEIGHT_DEFAULT else 1f
                                 )
                             }
                         }
@@ -747,4 +746,41 @@ private fun isSafRootDocumentsFolder(treeUri: String): Boolean {
     val root = treeSegment.substring(0, colonIndex)
     val path = treeSegment.substring(colonIndex + 1).trim('/')
     return root == "primary" && path.equals("Documents", ignoreCase = true)
+}
+
+/** Jarak antar-chip pada baris pilihan satu baris (Interval, Nama file, Kecepatan Scan). */
+private val CHIP_GAP = 6.dp
+
+/** Bobot lebar chip dengan label panjang ("Ganti nama otomatis", "6 (default)") relatif terhadap chip biasa (1). */
+private const val CHIP_WEIGHT_WIDE = 2f
+private const val CHIP_WEIGHT_DEFAULT = 2.4f
+
+/**
+ * [Batch 1.0.129] Chip pilihan untuk baris SATU BARIS: lebar dibagi menurut [weight], label satu baris, rata tengah (video HP 1.0.128:
+ * chip "2 jam"/"4 jam", "Timpa", dan "12" patah ke baris kedua karena `FlowRow`). Gaya label `labelMedium` (12sp) agar muat di layar sempit.
+ */
+@Composable
+private fun RowScope.OptionChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    colors: SelectableChipColors,
+    weight: Float = 1f
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        colors = colors,
+        modifier = Modifier.weight(weight)
+    )
 }
