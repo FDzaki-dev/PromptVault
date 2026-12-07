@@ -3,6 +3,13 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [Fix] Label chip Pengaturan terpotong -- Batch 1.0.130 (2026-12-07)
+
+Bukti: video HP 1.0.129 menunjukkan chip satu baris (benar), tetapi label terpotong: \"15 n\", \"2 ja\", \"4 jar\", \"Ganti nama otom\" (area teks chip tinggal sekitar 30dp karena padding bawaan `FilterChip`).
+
+- `SettingsScreen.kt` (`OptionChip`): label memakai `wrapContentWidth(unbounded = true)` supaya teks utuh dan terpusat; kelebihan jatuh ke padding chip.
+- Tes tidak berubah (401). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `SettingsScreen.kt` ke 1.0.129.
+
 ## [UI] Refaktor kartu tahap 3 (bagian 2): chip Pengaturan satu baris -- Batch 1.0.129 (2026-12-07)
 
 Bukti: video HP 1.0.128 menunjukkan chip \"2 jam\"/\"4 jam\" (Interval), \"Timpa\" (Nama file), dan \"12\" (Kecepatan Scan) patah ke baris kedua, serta judul \"Kalau Nama File Sudah Ada di Tujuan\" dua baris.

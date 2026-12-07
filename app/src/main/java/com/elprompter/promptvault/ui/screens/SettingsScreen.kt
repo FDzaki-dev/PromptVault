@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
@@ -756,7 +757,7 @@ private const val CHIP_WEIGHT_WIDE = 2f
 private const val CHIP_WEIGHT_DEFAULT = 2.4f
 
 /**
- * [Batch 1.0.129] Chip pilihan untuk baris SATU BARIS: lebar dibagi menurut [weight], label satu baris, rata tengah (video HP 1.0.128:
+ * [Batch 1.0.129] Chip pilihan untuk baris SATU BARIS: lebar dibagi menurut [weight], label satu baris, rata tengah tanpa terpotong (video HP 1.0.128:
  * chip "2 jam"/"4 jam", "Timpa", dan "12" patah ke baris kedua karena `FlowRow`). Gaya label `labelMedium` (12sp) agar muat di layar sempit.
  */
 @Composable
@@ -777,7 +778,10 @@ private fun RowScope.OptionChip(
                 softWrap = false,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.fillMaxWidth()
+                // Video HP 1.0.129: `FilterChip` menyisakan sekitar 16dp padding di kiri-kanan label, jadi pada chip 63dp teks "15 mnt" terpotong
+                // ("15 m"). `unbounded = true` mengukur teks tanpa batas lebar lalu memusatkannya; kelebihannya jatuh ke area padding chip
+                // (masih di dalam bentuk chip, tidak terpotong).
+                modifier = Modifier.wrapContentWidth(align = Alignment.CenterHorizontally, unbounded = true)
             )
         },
         colors = colors,
