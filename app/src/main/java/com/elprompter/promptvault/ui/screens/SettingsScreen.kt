@@ -564,28 +564,46 @@ fun SettingsScreen(
                             onClick = { importRulesFileLauncher.launch(arrayOf(RuleConfigFile.ANY_MIME_TYPE)) },
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)
                         ) { Text(stringResource(R.string.settings_import_pick_file)) }
-                        OutlinedTextField(
-                            value = importText,
-                            onValueChange = { importText = it },
-                            label = { Text(stringResource(R.string.settings_import_field_label)) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Button(
-                            onClick = {
-                                onImportRequested(importText) { outcome ->
-                                    importResult = fileImportResultUi(context, outcome)
-                                    // Kosongkan field HANYA kalau ada rule yang masuk atau teksnya valid-kosong
-                                    // (biar user bisa perbaiki teks yang salah tanpa ngetik ulang dari nol).
-                                    if (outcome is RuleConfigFile.ImportFileOutcome.Imported ||
-                                        outcome == RuleConfigFile.ImportFileOutcome.EmptyFile
-                                    ) {
-                                        importText = ""
+                        // [Batch 1.0.128] Refaktor kartu tahap 3: alur utama impor = pilih file (tombol di atas). Kolom tempel JSON lama +
+                        // tombol Import (dulu selalu tampil, tombol Import nonaktif hampir selalu) dilipat di bawah satu baris, pola yang
+                        // sama dengan "Opsi lanjutan: token GitHub". Isi kolom tetap terjaga saat dilipat (importText ada di luar lipatan).
+                        var pasteExpanded by remember { mutableStateOf(false) }
+                        TextButton(onClick = { pasteExpanded = !pasteExpanded }, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                stringResource(R.string.settings_import_paste_toggle),
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                if (pasteExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant
+                            )
+                        }
+                        if (pasteExpanded) {
+                            OutlinedTextField(
+                                value = importText,
+                                onValueChange = { importText = it },
+                                label = { Text(stringResource(R.string.settings_import_field_label)) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    onImportRequested(importText) { outcome ->
+                                        importResult = fileImportResultUi(context, outcome)
+                                        // Kosongkan field HANYA kalau ada rule yang masuk atau teksnya valid-kosong
+                                        // (biar user bisa perbaiki teks yang salah tanpa ngetik ulang dari nol).
+                                        if (outcome is RuleConfigFile.ImportFileOutcome.Imported ||
+                                            outcome == RuleConfigFile.ImportFileOutcome.EmptyFile
+                                        ) {
+                                            importText = ""
+                                        }
                                     }
-                                }
-                            },
-                            enabled = importText.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
-                        ) { Text(stringResource(R.string.settings_import_button)) }
+                                },
+                                enabled = importText.isNotBlank(),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+                            ) { Text(stringResource(R.string.settings_import_button)) }
+                        }
                         importResult?.let { result ->
                             Text(
                                 result.message,

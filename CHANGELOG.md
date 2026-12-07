@@ -3,6 +3,18 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Refaktor kartu tahap 3 (bagian 1): layar Pengaturan -- Batch 1.0.128 (2026-12-07)
+
+Permintaan user: "Lanjut" (screenshot panjang layar Pengaturan Batch 1.0.127). Bukti HP Batch 1.0.127 (screenshot Beranda): label "Minggu ini"/"Bulan ini" satu baris, "57 file"/"217 file" sebaris, Diagnostik muat dengan sisa ruang ~58dp pada keadaan hasil scan + "Detail"; user melanjutkan ke tahap berikutnya tanpa keberatan.
+
+- Pengamatan dari screenshot: Pengaturan adalah tembok teks; paling parah kartu "Folder Tujuan Kustom" (8 baris, berisi istilah "DIPINDAI", "KE MANA", "Storage Access Framework"), lalu Kecepatan Scan (5 baris), Backup (4 baris), Interval (3 baris), dan kolom tempel JSON + tombol Import nonaktif yang selalu tampil di kartu Import.
+- `strings.xml`: 14 teks deskripsi dipadatkan tanpa menghapus informasi penting dan tanpa jargon: deskripsi Pembaruan ("Cek versi terbaru Sortify." tanpa "GitHub Releases"), Auto-Sort on/off, Interval, Nama file kembar, Kecepatan Scan, Folder Tujuan (+ peringatan Documents dan akses hilang), Backup, Import, hint token GitHub. Judul kartu dan label chip TIDAK diubah karena dirujuk Panduan dan Onboarding ("Kalau Nama File Sudah Ada di Tujuan", "Folder Tujuan Kustom", "Ganti nama otomatis"). Tombol "Kembali ke Downloads" -> "Pakai Downloads" (lebih pendek supaya berdampingan dengan "Ganti Folder").
+- `SettingsScreen.kt`: di kartu Import, kolom tempel JSON lama + tombol Import dilipat di bawah satu baris "Tempel teks JSON lama" (pola sama dengan "Opsi lanjutan: token GitHub"); alur utama tetap tombol "Pilih file konfigurasi". Isi kolom (`importText`) ada di luar lipatan sehingga tidak hilang saat dilipat; pesan hasil impor tetap tampil di bawah. Perkiraan kartu Import ~60dp lebih pendek.
+- Tidak berubah: semua kontrol, callback, signature `SettingsScreen`, urutan kelompok, kartu Pembaruan (kecuali satu kalimat), Shizuku.
+- Sengaja TIDAK dikerjakan (bagian berikutnya bila diminta): chip yang patah dua baris (Interval 15 menit..4 jam, Nama file, Kecepatan Scan), judul "Kalau Nama File Sudah Ada di Tujuan" yang dua baris, pergantian ke kontrol segmen, teks Panduan.
+- Berkas: `ui/screens/SettingsScreen.kt`, `res/values/strings.xml` (+`settings_import_paste_toggle`). Logika murni tidak berubah, tes tetap 401.
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Terverifikasi di sandbox: `preflight_check.sh` hijau, XML valid. Rollback: dua berkas itu ke Batch 1.0.127.
+
 ## [UI] Label angka kartu ringkasan satu baris -- Batch 1.0.127 (2026-12-06)
 
 Laporan user (screenshot HP 1080x2436, Batch 1.0.126): Diagnostik muat OK; daftar file dilewati terbuka saat diketuk OK; "Tidak patah jadi 2 baris" GAGAL.

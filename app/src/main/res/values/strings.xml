@@ -114,15 +114,15 @@
     <string name="settings_restore_dismiss">Mulai Kosong Saja</string>
     <!-- [Fix Auto-Sort ON/OFF, 2026-08-21] Master switch scheduler background. -->
     <string name="settings_autosort_title">Auto-Sort</string>
-    <string name="settings_autosort_desc_on">Otomatis memindai Downloads di latar belakang dan menjalankan Rule aktif sesuai interval.</string>
-    <string name="settings_autosort_desc_off">Auto-sort dinonaktifkan. Scan manual tetap tersedia.</string>
+    <string name="settings_autosort_desc_on">Downloads diperiksa otomatis sesuai interval di bawah.</string>
+    <string name="settings_autosort_desc_off">Nonaktif. Scan manual tetap bisa dari Beranda.</string>
 
     <string name="settings_interval_section_title">Interval Auto-Scan</string>
-    <string name="settings_interval_section_desc">Seberapa sering Sortify memindai Downloads di latar belakang. Android tidak mengizinkan kurang dari 15 menit.</string>
+    <string name="settings_interval_section_desc">Seberapa sering Downloads diperiksa. Minimal 15 menit (batas Android).</string>
     <string name="settings_interval_unit_minutes_fmt">%1$d menit</string>
     <string name="settings_interval_unit_hours_fmt">%1$d jam</string>
     <string name="settings_conflict_section_title">Kalau Nama File Sudah Ada di Tujuan</string>
-    <string name="settings_conflict_section_desc">Apa yang dilakukan Sortify kalau file dengan nama yang sama sudah ada di folder tujuan.</string>
+    <string name="settings_conflict_section_desc">Pilih tindakan bila file bernama sama sudah ada di folder tujuan.</string>
     <string name="settings_conflict_rename">Ganti nama otomatis</string>
     <string name="settings_conflict_skip">Lewati</string>
     <string name="settings_conflict_overwrite">Timpa</string>
@@ -134,16 +134,16 @@
     <string name="settings_group_help">Bantuan</string>
     <string name="settings_group_update">Pembaruan</string>
     <string name="settings_concurrency_section_title">Kecepatan Scan</string>
-    <string name="settings_concurrency_section_desc">Jumlah file yang diproses BERSAMAAN saat scan. Lebih tinggi = scan lebih cepat di Downloads berisi banyak file, tapi lebih berat di HP kelas bawah. 6 adalah nilai default yang aman untuk kebanyakan HP.</string>
+    <string name="settings_concurrency_section_desc">Berapa file diproses bersamaan saat scan. Makin tinggi makin cepat tapi makin berat untuk HP. 6 sudah pas untuk kebanyakan HP.</string>
     <string name="settings_concurrency_default_fmt">%1$d (default)</string>
     <string name="settings_concurrency_value_fmt">%1$d</string>
     <string name="settings_saf_section_title">Folder Tujuan Kustom (Opsional)</string>
-    <string name="settings_saf_section_desc">File tetap DIPINDAI dari Downloads seperti biasa. Folder ini cuma menentukan KE MANA hasil sortir disimpan (lewat Storage Access Framework) — cocok untuk folder di kartu SD atau folder khusus lain. Kosongkan lagi untuk kembali menyimpan hasil sortir ke Downloads/PromptVault. App otomatis membuat subfolder \"PromptVault\" di dalam folder yang kamu pilih — kamu tidak perlu membuatnya manual.</string>
+    <string name="settings_saf_section_desc">Simpan hasil sortir di folder pilihanmu, misalnya kartu SD. File tetap diambil dari Downloads. Sortify membuat subfolder PromptVault sendiri di dalamnya.</string>
     <string name="settings_saf_active_folder_fmt">Folder aktif: %1$s</string>
-    <string name="settings_saf_documents_warning">ℹ Folder ini juga dipakai buat menyimpan crash log internal app (di subfolder \"PromptVault/logs\"). Sudah ada penanganan otomatis kalau sampai bentrok, tapi kalau mau pisah total, pilih subfolder di dalam Documents (bukan Documents-nya langsung).</string>
-    <string name="settings_saf_access_lost_warning">⚠ Folder ini sudah tidak bisa diakses (mungkin dihapus/dipindah/izin dicabut). Scan TIDAK akan fallback diam-diam ke Downloads — pilih ulang folder atau kembali ke Downloads.</string>
+    <string name="settings_saf_documents_warning">ℹ Folder ini juga dipakai untuk log crash app (subfolder PromptVault/logs). Bentrok ditangani otomatis; untuk memisahkan total, pilih subfolder di dalam Documents.</string>
+    <string name="settings_saf_access_lost_warning">⚠ Folder tidak bisa diakses (dihapus, dipindah, atau izin dicabut). Scan tidak akan beralih diam-diam ke Downloads: pilih ulang folder atau pakai Downloads.</string>
     <string name="settings_saf_change_folder">Ganti Folder</string>
-    <string name="settings_saf_reset_folder">Kembali ke Downloads</string>
+    <string name="settings_saf_reset_folder">Pakai Downloads</string>
     <string name="settings_saf_pick_folder">Pilih Folder</string>
     <string name="settings_shizuku_request_permission">Minta Izin Shizuku</string>
     <string name="settings_shizuku_recheck_status">Cek Ulang Status</string>
@@ -171,14 +171,14 @@
     <string name="shizuku_dest_state_blank">Path masih kosong: sortir tetap langsung ke folder tujuan biasa sampai path diisi dan disimpan.</string>
     <string name="shizuku_dest_state_on_fmt">Aktif: file dipindah ke %1$s/&lt;nama rule&gt;/ lewat Shizuku.</string>
     <string name="settings_backup_section_title">Backup / Export Rule</string>
-    <string name="settings_backup_section_desc">Simpan semua rule kamu ke file konfigurasi (.json) di lokasi pilihanmu, biar bisa dipulihkan lagi kapan saja — termasuk kalau app di-uninstall atau di-reset.</string>
+    <string name="settings_backup_section_desc">Simpan semua rule ke file .json agar bisa dipulihkan kapan saja, termasuk setelah app dihapus.</string>
     <string name="settings_backup_export_file">Ekspor ke file konfigurasi</string>
     <string name="settings_backup_export_success_fmt">%1$d rule disimpan ke file konfigurasi.</string>
     <string name="settings_backup_export_failed">File konfigurasi gagal disimpan atau tidak lolos pengecekan baca-ulang. Coba lagi atau pilih lokasi lain.</string>
     <string name="settings_import_section_title">Import Rule</string>
-    <string name="settings_import_section_desc">Pilih file konfigurasi hasil ekspor. Teks JSON dari export versi lama masih bisa ditempel di bawah.</string>
+    <string name="settings_import_section_desc">Pilih file hasil ekspor. Teks JSON lama juga bisa ditempel.</string>
     <string name="settings_import_pick_file">Pilih file konfigurasi</string>
-    <string name="settings_import_field_label">Atau tempel JSON export lama di sini</string>
+    <string name="settings_import_field_label">Tempel JSON export lama di sini</string>
     <string name="settings_import_file_success_fmt">%1$d rule berhasil diimpor dari file.</string>
     <string name="settings_import_file_partial_fmt">%1$d rule diimpor, %2$d rule dilewati karena tidak valid.</string>
     <string name="settings_import_file_none_valid">File terbaca, tapi tidak ada rule valid di dalamnya — tidak ada yang diimpor.</string>
@@ -187,9 +187,11 @@
     <string name="settings_import_file_failed">Data tidak bisa dibaca. Coba pilih ulang file-nya atau tempel ulang teksnya.</string>
     <string name="settings_import_recovered_fmt">Data rusak atau terpotong: %1$d rule utuh berhasil dipulihkan. Rule yang rusak atau berada setelah titik putus tidak bisa dibaca — cek daftar rule dan impor ulang dari backup lain bila ada yang kurang.</string>
     <string name="settings_import_empty">JSON valid, tapi tidak ada rule di dalamnya untuk diimpor.</string>
+    <!-- [Batch 1.0.128] Kolom tempel JSON dilipat di bawah tombol ini (alur utama = pilih file). -->
+    <string name="settings_import_paste_toggle">Tempel teks JSON lama</string>
     <string name="settings_import_button">Import</string>
     <string name="settings_update_section_title">Pembaruan Aplikasi</string>
-    <string name="settings_update_section_desc">Cek versi terbaru Sortify langsung dari GitHub Releases.</string>
+    <string name="settings_update_section_desc">Cek versi terbaru Sortify.</string>
     <string name="settings_update_check_button">Cek Pembaruan</string>
     <string name="settings_update_checking">Memeriksa rilis terbaru…</string>
     <string name="settings_update_uptodate_fmt">Sudah versi terbaru (v%1$s).</string>
@@ -383,7 +385,7 @@
     <string name="settings_update_token_label">Token GitHub (opsional)</string>
     <string name="settings_update_token_toggle">Opsi lanjutan: token GitHub</string>
     <string name="settings_update_token_placeholder">ghp_xxxxxxxxxxxxxxxxxxxx</string>
-    <string name="settings_update_token_hint">Naikkan rate-limit cek versi dari 60/jam ke 5000/jam. Kosongkan kalau jarang cek manual — repo publik, tidak wajib diisi. Token disimpan di HP kamu saja.</string>
+    <string name="settings_update_token_hint">Menaikkan batas cek versi dari 60 ke 5000 per jam. Tidak wajib; token hanya disimpan di HP ini.</string>
     <string name="skipped_files_title">Detail File Dilewati</string>
     <string name="statistics_title">Statistik</string>
     <string name="statistics_total_label">Total sepanjang riwayat</string>
