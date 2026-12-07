@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
@@ -43,7 +43,6 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -272,16 +271,16 @@ fun HomeScreen(
                                     // [Batch 1.0.125] Refaktor kartu tahap 2: status-dulu seperti tab Shizuku (titik berwarna + judul keadaan + satu
                                     // kalimat langkah/arti), menggantikan satu baris ikon jam + teks. Keadaan: belum ada rule aktif (peringatan),
                                     // Auto-Sort aktif, Auto-Sort nonaktif (lihat `homeStatusKind`).
-                                    HomeStatusBlock(kind = homeStatusKind(ruleCount, autoSortEnabled), intervalMinutes = intervalMinutes)
-                                    if (lastScanSummary != null) {
-                                        Text(lastScanSummary, style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
-                                    }
-                                    if (hasSkippedFiles) {
-                                        TextButton(onClick = onOpenSkippedFiles, modifier = Modifier.fillMaxWidth()) {
-                                            Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(16.dp))
-                                            Text(stringResource(R.string.home_skipped_files_button), color = colors.secondary, style = MaterialTheme.typography.bodyMedium)
-                                        }
-                                    }
+                                    // [Batch 1.0.126] Hasil scan terakhir MENGGANTIKAN kalimat bantu di blok yang sama dan tautan "Detail" file yang
+                                    // dilewati ikut satu baris dengannya (dulu: baris hasil terpisah + TextButton 48dp = kartu +87dp setelah scan,
+                                    // sehingga tab tidak muat satu layar; video user 2026-12-06).
+                                    HomeStatusBlock(
+                                        kind = homeStatusKind(ruleCount, autoSortEnabled),
+                                        intervalMinutes = intervalMinutes,
+                                        scanSummary = lastScanSummary,
+                                        hasSkippedFiles = hasSkippedFiles,
+                                        onOpenSkippedFiles = onOpenSkippedFiles
+                                    )
                                 }
                             }
 
@@ -386,27 +385,45 @@ private fun MetricCell(value: String, label: String, modifier: Modifier = Modifi
 /**
  * [Batch 1.0.125] Blok status kartu ringkasan: titik berwarna (penghias; keadaan dibaca dari teks judul), judul keadaan, dan satu
  * kalimat. Digabung jadi satu elemen TalkBack. Gaya sama dengan kartu status tab Shizuku (titik 10dp, jarak 12dp); judul `titleMedium`
- * (bukan `titleLarge`) supaya kartu Beranda hanya ~20dp lebih tinggi dari baris status lama dan tab tetap hampir muat satu layar.
+ * (bukan `titleLarge`) supaya kartu Beranda tidak terlalu tinggi.
+ *
+ * [Batch 1.0.126] Kalimat = [scanSummary] (hasil scan terakhir, bila ada) menggantikan kalimat bantu keadaan, supaya setelah scan kartu
+ * tidak bertambah satu baris. Bila [hasSkippedFiles], seluruh blok menjadi satu tombol ([onOpenSkippedFiles]; label TalkBack =
+ * `home_skipped_files_button`) setinggi minimal 48dp (target sentuh), dengan tautan teks "Detail" di ujung baris kalimat. Ini menggantikan
+ * `TextButton` lebar penuh 48dp + jarak 12dp di bawah baris hasil (kartu dulu +87dp setelah scan, kini ~+6dp dari keadaan idle).
  */
 @Composable
-private fun HomeStatusBlock(kind: HomeStatusKind, intervalMinutes: Int) {
+private fun HomeStatusBlock(
+    kind: HomeStatusKind,
+    intervalMinutes: Int,
+    scanSummary: String?,
+    hasSkippedFiles: Boolean,
+    onOpenSkippedFiles: () -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     val dotColor = when (homeStatusTone(kind)) {
         HomeStatusTone.OK -> colors.primary
         HomeStatusTone.WARN -> colors.error
         HomeStatusTone.NEUTRAL -> colors.onSurfaceVariant
     }
-    val body = if (kind == HomeStatusKind.AUTO_ON) {
+    val hint = if (kind == HomeStatusKind.AUTO_ON) {
         stringResource(homeStatusBodyRes(kind), intervalMinutes)
     } else {
         stringResource(homeStatusBodyRes(kind))
     }
-    Row(
-        modifier = Modifier
+    val clickLabel = stringResource(R.string.home_skipped_files_button).trim()
+    val rowModifier = if (hasSkippedFiles) {
+        Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.Top
-    ) {
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onOpenSkippedFiles)
+            .heightIn(min = 48.dp)
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+    }
+    Row(modifier = rowModifier, verticalAlignment = Alignment.Top) {
         Box(
             modifier = Modifier
                 .padding(top = HOME_STATUS_DOT_TOP_PADDING)
@@ -416,7 +433,17 @@ private fun HomeStatusBlock(kind: HomeStatusKind, intervalMinutes: Int) {
         androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(homeStatusTitleRes(kind)), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
-            Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                Text(
+                    scanSummary ?: hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (scanSummary != null) colors.onSurface else colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                if (hasSkippedFiles) {
+                    Text(stringResource(R.string.home_skipped_link), style = MaterialTheme.typography.labelMedium, color = colors.secondary)
+                }
+            }
         }
     }
 }

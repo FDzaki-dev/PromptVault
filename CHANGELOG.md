@@ -3,6 +3,17 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [Fix] Tab Beranda tidak muat satu layar setelah scan -- Batch 1.0.126 (2026-12-06)
+
+Laporan user (video HP 720x1624): "Tab tidak muat sehingga harus menggulir sedikit", lalu "Dipercepat!!".
+
+- Bukti dari video (posisi frame, kepadatan layar diasumsikan 2,0 = 360dp lebar; PERKIRAAN, bukan pengukuran langsung): keadaan idle muat (menu Diagnostik berakhir ~33 px-frame di atas tepi layar, kira-kira 50dp sisa). Setelah scan yang menyisakan file dilewati, tombol Scan Sekarang turun ~87dp (baris hasil scan terpisah + `TextButton` lebar penuh 48dp + dua jarak 12dp di dalam kartu) dan Diagnostik terdorong ~40dp keluar layar, sehingga halaman harus digulir. Kesalahan perkiraan Batch 1.0.125: anggaran tinggi hanya menghitung keadaan idle (blok status ternyata ~+15dp dari baris lama, bukan +22dp), tidak keadaan sesudah scan.
+- `HomeStatusBlock` kini memuat hasil scan terakhir: kalimat = `lastScanSummary` bila ada (MENGGANTIKAN kalimat bantu keadaan, tidak menambah baris), dan baris hasil scan terpisah dihapus. Bila ada file dilewati, tautan teks "Detail" (`home_skipped_link`, warna `secondary`) berada di ujung baris kalimat yang sama, dan SELURUH blok menjadi satu tombol (`onClickLabel` = `home_skipped_files_button`, `Role.Button`, tinggi minimal 48dp, sudut 12dp) yang membuka daftar file dilewati. `TextButton` lebar penuh + ikon `ErrorOutline` dihapus dari Beranda. Hasil: kartu setelah scan ~+6dp dari idle (dulu +87dp); sisa ruang ~44dp.
+- Konsekuensi yang disengaja: setelah scan, kalimat bantu keadaan (mis. interval Auto-Sort) tidak tampil sampai aplikasi dibuka ulang (judul keadaan tetap tampil). Lastscan dan daftar dilewati keduanya di memori (`MainViewModel`), jadi muncul bersamaan; bila `hasSkippedFiles` tanpa ringkasan (tidak terjadi lewat jalur normal), tautan "Detail" tampil di samping kalimat bantu.
+- Berkas: `ui/screens/HomeScreen.kt` (impor `ErrorOutline` dan `TextButton` dihapus, `heightIn` ditambah), `res/values/strings.xml` (+`home_skipped_link`). Logika murni `homeStatusKind`/nada/teks tidak berubah, jadi tes tetap 401 (`HomeStatusLogicTest`); tampilan hanya bisa dicek di HP.
+- Sengaja TIDAK dikerjakan: mengubah ukuran tombol Scan Sekarang, jarak antarbagian, atau tinggi baris menu; layar Pengaturan (tahap 3).
+- Status: CI NOT VERIFIED, HP NOT VERIFIED. Terverifikasi di sandbox: `preflight_check.sh` hijau, XML valid. Rollback: `HomeScreen.kt` dan `strings.xml` ke Batch 1.0.125.
+
 ## [UI] Refaktor kartu tahap 2: kartu ringkasan tab Beranda -- Batch 1.0.125 (2026-12-06)
 
 Permintaan user: "Fokus lanjut refactor layout aja deh" (lanjutan "refactor layout kartu bertahap agar lebih clean, premium vibes, dan tidak menyulitkan user awam"; tahap 1 = tab Shizuku, Batch 1.0.122). ZIP ini memuat juga Batch 1.0.124 (lencana lebih cepat + log `PromptVaultUpdate`).

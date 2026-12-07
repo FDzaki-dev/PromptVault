@@ -298,6 +298,8 @@
     <string name="home_stat_sorted_week_label">Dirapikan minggu ini</string>
     <string name="home_stat_sorted_month_label">Dirapikan bulan ini</string>
     <string name="home_skipped_files_button"> Lihat detail file yang dilewati</string>
+    <!-- [Batch 1.0.126] Tautan pendek di ujung baris hasil scan (label TalkBack-nya home_skipped_files_button). -->
+    <string name="home_skipped_link">Detail</string>
     <string name="home_scan_now_button">Scan Sekarang</string>
     <string name="home_menu_riwayat">Riwayat Aktivitas &amp; Undo</string>
     <string name="home_menu_statistik">Statistik</string>
