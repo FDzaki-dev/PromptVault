@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.sp
 
 /**
@@ -196,4 +197,27 @@ val NeumorphismTypography = Typography(
     bodyLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.5.sp),
     bodyMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.25.sp),
     bodySmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp)
+)
+
+/**
+ * [Batch 1.0.131] Semua gaya teks memakai [LineBreak.Heading] (strategi SEIMBANG): baris dibagi hampir sama panjang, sehingga tidak ada kata yatim
+ * di baris terakhir (mis. "Beranda." sendirian) dan judul yang membungkus terpecah rapi. Berlaku pada Android 13+ (API 33); di bawahnya platform memakai
+ * pemecahan baris biasa tanpa galat. Hanya pemecahan baris yang berubah; ukuran, bobot, dan tinggi baris tiap gaya tetap.
+ */
+fun Typography.withBalancedLineBreaks(): Typography = copy(
+    displayLarge = displayLarge.copy(lineBreak = LineBreak.Heading),
+    displayMedium = displayMedium.copy(lineBreak = LineBreak.Heading),
+    displaySmall = displaySmall.copy(lineBreak = LineBreak.Heading),
+    headlineLarge = headlineLarge.copy(lineBreak = LineBreak.Heading),
+    headlineMedium = headlineMedium.copy(lineBreak = LineBreak.Heading),
+    headlineSmall = headlineSmall.copy(lineBreak = LineBreak.Heading),
+    titleLarge = titleLarge.copy(lineBreak = LineBreak.Heading),
+    titleMedium = titleMedium.copy(lineBreak = LineBreak.Heading),
+    titleSmall = titleSmall.copy(lineBreak = LineBreak.Heading),
+    bodyLarge = bodyLarge.copy(lineBreak = LineBreak.Heading),
+    bodyMedium = bodyMedium.copy(lineBreak = LineBreak.Heading),
+    bodySmall = bodySmall.copy(lineBreak = LineBreak.Heading),
+    labelLarge = labelLarge.copy(lineBreak = LineBreak.Heading),
+    labelMedium = labelMedium.copy(lineBreak = LineBreak.Heading),
+    labelSmall = labelSmall.copy(lineBreak = LineBreak.Heading)
 )

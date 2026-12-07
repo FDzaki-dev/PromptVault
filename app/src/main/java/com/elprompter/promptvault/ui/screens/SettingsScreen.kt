@@ -711,7 +711,7 @@ private fun fileImportResultUi(context: Context, outcome: RuleConfigFile.ImportF
  * SD) akan tampil IDENTIK, ambigu bagi user yang punya lebih dari satu
  * penyimpanan. Sekarang: ambil segmen SETELAH "/tree/" dulu (root:path tetap
  * satu kesatuan, tidak ikut ':' dalam skema "content://"), root & path
- * relatif SAMA-SAMA ditampilkan (path duluan, root dlm kurung) -- tetap
+ * relatif SAMA-SAMA ditampilkan (path duluan, root dlm kurung; Batch 1.0.131: kecuali penyimpanan utama) -- tetap
  * ringkas tapi tidak lagi kehilangan konteks.
  */
 private fun friendlySafFolderLabel(treeUri: String): String {
@@ -727,7 +727,9 @@ private fun friendlySafFolderLabel(treeUri: String): String {
     if (colonIndex < 0) return treeSegment.ifBlank { decoded }
     val root = treeSegment.substring(0, colonIndex).ifBlank { "?" }
     val path = treeSegment.substring(colonIndex + 1).ifBlank { "/" }
-    return "$path ($root)"
+    // [Batch 1.0.131] Penyimpanan utama ("primary") tidak perlu disebut (istilah teknis yang membuat baris "Folder aktif" patah ke baris kedua);
+    // root lain (kartu SD, OTG) tetap ditampilkan supaya dua folder berpath sama di penyimpanan berbeda tidak tampak identik (audit P2 UI-11).
+    return if (root == "primary") path else "$path ($root)"
 }
 
 /**

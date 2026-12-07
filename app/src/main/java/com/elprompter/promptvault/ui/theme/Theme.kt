@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.elprompter.promptvault.data.ThemeStyleOption
@@ -574,11 +575,14 @@ fun PromptVaultTheme(themeStyle: ThemeStyleOption = ThemeStyleOption.GLASSMORPHI
         ThemeStyleOption.SAKURA_MIDNIGHT -> SakuraColors
         else -> PromptVaultColors
     }
-    val typography = when (themeStyle) {
-        ThemeStyleOption.CUPERTINO -> CupertinoTypography
-        ThemeStyleOption.NEUMORPHISM -> NeumorphismTypography
-        ThemeStyleOption.GLASSMORPHISM -> GlassTypography
-        else -> PromptVaultTypography
+    // [Batch 1.0.131] Pemecahan baris SEIMBANG untuk semua teks di semua gaya (tanpa kata yatim di baris terakhir); dihitung sekali per gaya.
+    val typography = remember(themeStyle) {
+        when (themeStyle) {
+            ThemeStyleOption.CUPERTINO -> CupertinoTypography
+            ThemeStyleOption.NEUMORPHISM -> NeumorphismTypography
+            ThemeStyleOption.GLASSMORPHISM -> GlassTypography
+            else -> PromptVaultTypography
+        }.withBalancedLineBreaks()
     }
     val shapes = when (themeStyle) {
         ThemeStyleOption.CUPERTINO -> CupertinoShapes

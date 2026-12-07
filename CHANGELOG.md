@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Pemecahan baris seimbang untuk semua teks -- Batch 1.0.131 (2026-12-07)
+
+Permintaan user: semua teks yang berpotensi membungkus dan tidak memenuhi standar UI harus diperbaiki.
+
+- `Type.kt` + `Theme.kt`: `Typography.withBalancedLineBreaks()` (`LineBreak.Heading`) dipasang di keempat set tipografi, jadi tidak ada kata yatim di baris terakhir di semua layar.
+- `SettingsScreen.kt`: label \"Folder aktif\" tanpa \"(primary)\" (kartu SD/OTG tetap ditampilkan).
+- Tes baru `BalancedLineBreakTest` (tes 401 -> 403). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: 3 berkas + hapus tes ke 1.0.130.
+
 ## [Fix] Label chip Pengaturan terpotong -- Batch 1.0.130 (2026-12-07)
 
 Bukti: video HP 1.0.129 menunjukkan chip satu baris (benar), tetapi label terpotong: \"15 n\", \"2 ja\", \"4 jar\", \"Ganti nama otom\" (area teks chip tinggal sekitar 30dp karena padding bawaan `FilterChip`).
