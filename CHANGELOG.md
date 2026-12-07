@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Refaktor kartu tahap 4: Kelola Rule -- Batch 1.0.132 (2026-12-07)
+
+User memilih mulai dari layar yang paling sering dilihat (ditafsirkan: Kelola Rule). Bukti HP 1.0.131: Pengaturan sesuai rancangan (screenshot).
+
+- `RuleListScreen.kt`: tombol \"Cari di Documents\" dan \"Pilih folder lain\" dijaga satu baris (padding 4dp, teks tanpa batas lebar dipusatkan).
+- `strings.xml`: petunjuk layar Tambah/Edit Rule dipadatkan (preset, kecualikan, ukuran, tahan .zip, pratinjau kosong); judul saklar \"Tahan .zip terbaru\".
+- Tes tidak berubah (403). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: 2 berkas ke 1.0.131.
+
 ## [UI] Pemecahan baris seimbang untuk semua teks -- Batch 1.0.131 (2026-12-07)
 
 Permintaan user: semua teks yang berpotensi membungkus dan tidak memenuhi standar UI harus diperbaiki.

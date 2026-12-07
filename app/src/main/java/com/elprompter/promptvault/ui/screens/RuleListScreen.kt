@@ -8,10 +8,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FloatingActionButton
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import com.elprompter.promptvault.ui.components.EmptyState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -167,11 +170,33 @@ fun RuleListScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
             )
             Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onScanRecoveryDocuments, enabled = !recovery.scanning, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(if (recovery.scanning) R.string.recovery_scanning else R.string.recovery_scan_button))
+                // [Batch 1.0.132] Label satu baris yang tidak pernah patah: padding tombol dikecilkan dan teks diukur tanpa batas lebar
+                // lalu dipusatkan (kelebihan jatuh ke padding); "Cari di Documents" sekitar 144dp nyaris sama dengan area teks 143dp.
+                TextButton(
+                    onClick = onScanRecoveryDocuments,
+                    enabled = !recovery.scanning,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = RECOVERY_BUTTON_PADDING)
+                ) {
+                    Text(
+                        stringResource(if (recovery.scanning) R.string.recovery_scanning else R.string.recovery_scan_button),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.wrapContentWidth(align = Alignment.CenterHorizontally, unbounded = true)
+                    )
                 }
-                TextButton(onClick = { folderPicker.launch(null) }, enabled = !recovery.scanning, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.recovery_pick_folder))
+                TextButton(
+                    onClick = { folderPicker.launch(null) },
+                    enabled = !recovery.scanning,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = RECOVERY_BUTTON_PADDING)
+                ) {
+                    Text(
+                        stringResource(R.string.recovery_pick_folder),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.wrapContentWidth(align = Alignment.CenterHorizontally, unbounded = true)
+                    )
                 }
             }
 
@@ -268,3 +293,6 @@ fun RuleListScreen(
         )
     }
 }
+
+/** Padding horizontal tombol aksi pemulihan di atas daftar rule (bawaan TextButton 12dp). */
+private val RECOVERY_BUTTON_PADDING = 4.dp
