@@ -4,7 +4,8 @@ import android.content.ClipData
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,14 +47,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.ActivityLogEntry
@@ -69,6 +69,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 /** [Batch 1.0.76] Indeks segmen: Log (sortir file), Undo Pemindahan, Pemulihan (rule). Urutan = urutan di SegmentedControl. */
 private const val TAB_LOG = 0
@@ -81,8 +82,9 @@ private const val TAB_RECOVERY = 2
  * mode seleksi-banyak yang bisa dipilih dengan DUA cara:
  *  1. Tekan-lama (long-press) 1 baris -> masuk mode seleksi, baris itu
  *     langsung terpilih.
- *  2. SELAGI jari masih menempel (atau di sentuhan baru manapun setelah
- *     mode seleksi aktif), SAPUKAN jari ke atas/bawah melewati baris lain
+ *  2. SELAGI jari masih menempel, atau lewat sentuhan baru yang MULAI di zona
+ *     kotak centang ([UNDO_SWEEP_ZONE]) setelah mode seleksi aktif (Batch 1.0.136;
+ *     sentuhan di sisi lain tetap menggulir), SAPUKAN jari ke atas/bawah melewati baris lain
  *     -- setiap baris yang "disapu" ikut ter-toggle otomatis, TANPA perlu
  *     tap satu-satu. Arah toggle (pilih vs batal-pilih) mengikuti status
  *     baris PERTAMA yang disentuh saat sapuan itu dimulai -- sama seperti
@@ -91,10 +93,10 @@ private const val TAB_RECOVERY = 2
  * menjalankan [onUndoMultiple] sekali untuk semuanya -- user tidak perlu
  * menekan tombol Undo per baris berulang-ulang.
  *
- * Implementasi: gestur sapuan ([detectDragGestures]) dipasang di [Box] pembungkus
- * LazyColumn, HANYA aktif selagi mode seleksi menyala (`selectionMode`) -- di luar
- * itu, sentuhan diteruskan apa adanya ke LazyColumn (scroll & tap normal, TIDAK
- * terganggu). Baris yang disentuh dicari dari `LazyListState.layoutInfo` SAAT
+ * Implementasi: gestur sapuan (`awaitEachGesture` pass Initial, Batch 1.0.136) dipasang di
+ * [Box] pembungkus LazyColumn dan HANYA mengonsumsi sentuhan selagi sapuan berjalan
+ * (mode seleksi menyala) -- di luar itu, sentuhan diteruskan apa adanya ke LazyColumn
+ * (scroll & tap normal, TIDAK terganggu). Baris yang disentuh dicari dari `LazyListState.layoutInfo` SAAT
  * gestur berjalan ([Batch 1.0.69]; sebelumnya tiap baris merekam posisinya lewat
  * `onGloballyPositioned` -> callback + alokasi `Rect` per baris per frame scroll,
  * dan rekaman baris yang sudah keluar layar tidak pernah dibuang).
@@ -286,17 +288,15 @@ fun ActivityLogScreen(
                     }
                 } else {
                     Column {
-                        if (!selectionMode) {
-                            // [Fitur baru, sweep-select] Hint singkat -- SATU
-                            // kalimat, cukup sekali di atas list, supaya user
-                            // tahu fiturnya ADA tanpa perlu menemukannya sendiri.
-                            Text(
-                                stringResource(R.string.activitylog_sweep_hint),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                            )
-                        }
+                        // [Fitur baru, sweep-select] Hint singkat -- SATU kalimat, cukup sekali di atas list, supaya user tahu fiturnya ADA
+                        // tanpa perlu menemukannya sendiri. [Batch 1.0.136] Tetap tampil saat mode seleksi, dengan teks cara menyapu
+                        // (zona kotak centang) karena sapuan kini hanya mulai dari sana dan sisi lain tetap menggulir.
+                        Text(
+                            stringResource(if (selectionMode) R.string.activitylog_sweep_hint_selecting else R.string.activitylog_sweep_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                        )
                         // [Batch 1.0.69] Jarak atas LazyColumn dipakai ganda: padding layout DAN koreksi koordinat
                         // sentuhan (koordinat gestur relatif ke Box, `layoutInfo` relatif ke viewport LazyColumn).
                         val undoListTopPadding = 4.dp
@@ -304,32 +304,75 @@ fun ActivityLogScreen(
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .pointerInput(selectionMode) {
-                                    if (!selectionMode) return@pointerInput
+                                // [Batch 1.0.136] Gestur sapuan ditulis ulang. Akar (video HP 1.0.135): (1) `detectDragGestures` di induk memakai pass Main,
+                                // jadi LazyColumn (anak) mengonsumsi geseran vertikal lebih dulu dan sapuan TIDAK PERNAH mulai (jari malah menggulir daftar);
+                                // (2) kunci `pointerInput(selectionMode)` me-restart gestur tepat saat tekan-lama menyalakan mode seleksi, sehingga jari
+                                // yang masih menempel tidak dilacak, dan daftar melompat naik (kolom cari + tips disembunyikan) di bawah jari.
+                                // Kini: pass Initial (induk melihat sentuhan sebelum anak), tidak dikunci ke selectionMode, dan baris yang dilewati
+                                // dihitung sebagai RENTANG y (bukan satu titik) sehingga baris tidak terlewat saat jari cepat atau daftar melompat.
+                                // Sapuan dimulai bila: (a) tekan-lama baru menyalakan mode seleksi lalu jari bergeser, atau (b) mode seleksi sudah aktif
+                                // dan sentuhan mulai di zona [UNDO_SWEEP_ZONE] lalu bergeser vertikal. Sentuhan lain tidak dikonsumsi (gulir/ketuk normal).
+                                .pointerInput(Unit) {
                                     val listTopPx = undoListTopPadding.toPx()
-                                    // Id baris di bawah titik sentuh (null bila di celah antar-baris / di luar list).
-                                    fun idAt(touchY: Float): String? {
-                                        val yInList = touchY - listTopPx
+                                    val sweepZonePx = UNDO_SWEEP_ZONE.toPx()
+                                    val slop = viewConfiguration.touchSlop
+                                    // Id baris yang bersinggungan dengan rentang y [fromY, toY] (koordinat Box; `layoutInfo` relatif ke viewport LazyColumn).
+                                    fun idsBetween(fromY: Float, toY: Float): List<String> {
+                                        val lo = minOf(fromY, toY) - listTopPx
+                                        val hi = maxOf(fromY, toY) - listTopPx
                                         return undoListState.layoutInfo.visibleItemsInfo
-                                            .firstOrNull { yInList >= it.offset && yInList < it.offset + it.size }
-                                            ?.key as? String
+                                            .filter { it.offset + it.size > lo && it.offset <= hi }
+                                            .mapNotNull { it.key as? String }
                                     }
-                                    detectDragGestures(
-                                        onDragStart = { offset ->
-                                            val id = idAt(offset.y)
-                                            if (id != null) {
-                                                sweepAdding = id !in selectedIds
-                                                selectedIds = if (sweepAdding) selectedIds + id else selectedIds - id
-                                                if (selectedIds.isEmpty()) selectionMode = false
+                                    fun centerYOf(id: String): Float? =
+                                        undoListState.layoutInfo.visibleItemsInfo
+                                            .firstOrNull { it.key == id }
+                                            ?.let { it.offset + it.size / 2f + listTopPx }
+                                    fun applySweep(ids: List<String>) {
+                                        if (ids.isEmpty()) return
+                                        selectedIds = if (sweepAdding) selectedIds + ids else selectedIds - ids.toSet()
+                                        if (selectedIds.isEmpty()) selectionMode = false
+                                    }
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                        val startedInSelection = selectionMode
+                                        val fromSweepZone = startedInSelection && down.position.x <= sweepZonePx
+                                        var sweeping = false
+                                        var lastY = down.position.y
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) break
+                                            if (!selectionMode) {
+                                                // Mode seleksi berakhir di tengah gestur (semua baris dibatalkan): lepaskan; sentuhan kembali normal.
+                                                sweeping = false
+                                                continue
                                             }
-                                        },
-                                        onDrag = { change, _ ->
-                                            val id = idAt(change.position.y)
-                                            if (id != null) {
-                                                selectedIds = if (sweepAdding) selectedIds + id else selectedIds - id
+                                            if (!sweeping) {
+                                                val canSweep = fromSweepZone || !startedInSelection
+                                                if (!canSweep || abs(change.position.y - down.position.y) <= slop) continue
+                                                sweeping = true
+                                                if (fromSweepZone) {
+                                                    // Arah (pilih vs batal-pilih) mengikuti status baris pertama yang disentuh.
+                                                    val startId = idsBetween(down.position.y, down.position.y).firstOrNull()
+                                                    if (startId != null) {
+                                                        sweepAdding = startId !in selectedIds
+                                                        applySweep(listOf(startId))
+                                                    }
+                                                } else {
+                                                    // Tekan-lama baru menyalakan mode seleksi: baris yang ditekan sudah terpilih. Daftar sudah bergeser,
+                                                    // jadi mulai dari posisi baris itu SEKARANG supaya baris di antaranya ikut terpilih.
+                                                    sweepAdding = true
+                                                    lastY = selectedIds.firstOrNull()?.let { centerYOf(it) } ?: down.position.y
+                                                }
                                             }
+                                            if (!selectionMode) continue // applySweep bisa mematikan mode seleksi
+                                            val y = change.position.y
+                                            applySweep(idsBetween(lastY, y))
+                                            lastY = y
+                                            change.consume() // cegah LazyColumn menggulir selama sapuan
                                         }
-                                    )
+                                    }
                                 }
                         ) {
                             LazyColumn(
@@ -399,10 +442,11 @@ fun ActivityLogScreen(
                                                         ) { Text(stringResource(R.string.action_undo)) }
                                                     }
                                                 }
-                                                // [Batch 1.0.135] Nama berada di tengah baris setinggi 48dp sehingga jarak nama ke "Ke: ..." (~14dp) jauh lebih
-                                                // lebar daripada jarak tujuan ke waktu (video HP 1.0.134). Tujuan + waktu ditarik ke atas [UNDO_DEST_PULL_UP];
-                                                // tinggi kartu sama di mode biasa dan seleksi (tarikan tidak bergantung pada tombol Undo).
-                                                Column(modifier = Modifier.pullUp(UNDO_DEST_PULL_UP)) {
+                                                // [Batch 1.0.136] Tarikan ke atas 8dp (Batch 1.0.135) DIBATALKAN: pada nama dua baris (40dp di baris 48dp, sisa
+                                                // 4dp) baris kedua nama menempel/menimpa "Ke: ..." (video HP 1.0.135). Jarak nama-tujuan ~14dp pada nama satu
+                                                // baris dibiarkan; merapatkannya butuh tata letak khusus (tombol Undo tidak boleh keluar dari batas barisnya,
+                                                // sebab Compose tidak mengirim sentuhan ke area di luar batas induk).
+                                                Column {
                                                     Text(
                                                         // [Fix 2026-08-17] Label ini SEBELUMNYA hardcode "PromptVault/<rule>/" untuk SEMUA entri; kini dibedakan
                                                         // menurut destUri: Shizuku (prefix palsu "shizuku://"), SAF (content://), dan lokal (path absolut).
@@ -586,15 +630,12 @@ private const val LOG_COLLAPSED_LINES = 4
 /** Tinggi minimal baris nama + tombol Undo di tab Undo (= tinggi sasaran sentuh tombol), supaya tinggi baris seragam. */
 private val UNDO_NAME_ROW_MIN_HEIGHT = 48.dp
 
-/** Tarikan ke atas blok tujuan + waktu di tab Undo; merapatkan jarak ke nama file (nama satu baris di tengah baris 48dp). */
-private val UNDO_DEST_PULL_UP = 8.dp
-
-/** Tarik konten ke atas sebesar [amount] DAN kurangi tinggi terukurnya sebesar itu (bukan sekadar offset), agar kartu ikut merapat. */
-private fun Modifier.pullUp(amount: Dp): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val pull = amount.roundToPx().coerceIn(0, placeable.height)
-    layout(placeable.width, placeable.height - pull) { placeable.place(0, -pull) }
-}
+/**
+ * [Batch 1.0.136] Lebar zona sapuan di tepi kiri kartu Undo (kotak centang + padding). Saat mode seleksi aktif, sentuhan yang MULAI di
+ * zona ini lalu bergeser vertikal = sapuan pilih-banyak; sentuhan di luar zona tetap menggulir daftar (video HP 1.0.135: sapuan
+ * dari mana pun selalu kalah oleh gulir LazyColumn sehingga tidak pernah memilih).
+ */
+private val UNDO_SWEEP_ZONE = 72.dp
 
 /**
  * [Batch 1.0.134] Pesan log yang bisa dilipat. Pesan panjang (mis. hasil pemindaian rule di tab Pemulihan: ringkasan + satu baris per

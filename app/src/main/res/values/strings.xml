@@ -358,6 +358,7 @@
     <string name="activitylog_empty_log_title">Belum ada aktivitas</string>
     <string name="activitylog_empty_log_message">Riwayat pemindahan file akan muncul di sini setelah scan pertama berjalan.</string>
     <string name="activitylog_sweep_hint">Tips: tahan lalu sapukan jari ke bawah untuk pilih banyak &amp; undo sekaligus.</string>
+    <string name="activitylog_sweep_hint_selecting">Geser di kolom kotak centang untuk memilih banyak; geser di sisi lain untuk menggulir.</string>
     <string name="activitylog_empty_undo_title">Tidak ada yang bisa di-undo</string>
     <string name="activitylog_empty_undo_message">Pemindahan file yang bisa dibatalkan akan muncul di sini setelah scan memindahkan sesuatu.</string>
     <string name="activitylog_dest_shizuku_fmt">Ke: folder Shizuku/%1$s/</string>

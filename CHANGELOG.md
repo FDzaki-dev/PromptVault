@@ -3,6 +3,14 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [Fix] Sapuan pilih-banyak tab Undo + batalkan regresi spasi -- Batch 1.0.136 (2026-12-09)
+
+Bukti: video HP 1.0.135 ("tab Undo tidak bisa drag to choose"). Menyeret jari di tab Undo tidak pernah memilih baris: daftar malah menggulir; setelah tekan-lama, daftar melompat naik dan sapuan lanjutan tidak dilacak. Baris hanya bisa dipilih lewat ketuk satu-satu. Nama dua baris menempel ke "Ke:" (regresi tarikan 8dp Batch 1.0.135).
+
+- `ActivityLogScreen.kt`: gestur sapuan ditulis ulang (`awaitEachGesture`, pass Initial, tidak dikunci ke `selectionMode`, baris dihitung dari rentang y). Sapuan mulai dari tekan-lama + geser, atau dari zona kotak centang (72dp) saat mode seleksi aktif; sentuhan di sisi lain tetap menggulir.
+- Tips tetap tampil saat mode seleksi dengan teks cara menyapu; `Modifier.pullUp` Batch 1.0.135 dihapus (jarak nama-tujuan kembali seperti 1.0.134).
+- Belum ada: gulir otomatis di tepi layar saat menyapu. Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `ActivityLogScreen.kt`, `strings.xml` ke 1.0.135.
+
 ## [UI] Diagnostik + Statistik, spam log pemindaian, rapikan Undo -- Batch 1.0.135 (2026-12-09)
 
 Bukti: screenshot HP Diagnostik dan Statistik, permintaan "opsi 1+3+4". Tombol "Bagikan" terpotong jadi "Bag"; nama berkas panjang menyembunyikan tanggal/ukuran; catatan Statistik "hingga 200" tidak cocok dengan total 217 (pemangkasan riwayat tiap 20 penyisipan, jadi bisa sampai ~219); Log Aktivitas penuh baris "Pemindaian rule" berulang.
@@ -10,7 +18,7 @@ Bukti: screenshot HP Diagnostik dan Statistik, permintaan "opsi 1+3+4". Tombol "
 - Diagnostik: tombol Bagikan/Salin/Lihat utuh; berkas crash log/hasil pengumpulan = nama (2 baris) + tanggal dan ukuran di baris sendiri; nama berkas Downloads 2 baris; 5 langkah manual seragam; teks cara pakai dipadatkan; status worker menjelaskan "Auto-Sort NONAKTIF" alih-alih menyuruh buka Home.
 - Statistik: catatan jadi "sekitar 200 entri", label total "dalam riwayat tersimpan"; nama folder per-rule tidak menimpa angka.
 - Log: pemindaian rule otomatis dicatat hanya bila ada yang diperhatikan (kandidat, file rusak, batas tercapai); manual selalu dicatat. Pure `isNoteworthy` + 2 tes.
-- Undo: jarak nama ke tujuan dirapatkan; pesan terlipat tanpa "…" setelah kalimat utuh.
+- Undo: pesan terlipat tanpa "…" setelah kalimat utuh (HP VERIFIED, video 1.0.135); perapatan jarak nama-tujuan menimbulkan regresi dan DIBATALKAN di 1.0.136.
 - 7 berkas (3 permintaan digabung). Tes 411. Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: 7 berkas ke 1.0.134.
 
 ## [UI] Refaktor Riwayat Aktivitas: Log, Undo, Pemulihan -- Batch 1.0.134 (2026-12-09)
