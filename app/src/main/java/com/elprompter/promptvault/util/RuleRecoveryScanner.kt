@@ -198,6 +198,16 @@ object RuleRecoveryScanner {
     }
 
     /**
+     * [Batch 1.0.135] Pure (diuji JVM). Apakah hasil pemindaian OTOMATIS (saat app dibuka) layak masuk Log Aktivitas.
+     * Sebelumnya setiap pembukaan app menulis satu entri "Pemindaian rule", termasuk saat tidak ada yang perlu
+     * diperhatikan (0 ditawarkan), sehingga Log penuh baris berulang. Layak dicatat hanya bila ada rule yang
+     * ditawarkan, file rusak/terpotong, atau batas pemindaian tercapai. Akses ditolak tidak dicatat di sini karena
+     * sudah tampil di banner Kelola Rule. Pemindaian MANUAL tetap selalu dicatat (alat diagnosis "kenapa hanya N rule").
+     */
+    fun isNoteworthy(result: ScanResult): Boolean =
+        !result.accessDenied && (result.candidates.isNotEmpty() || result.damagedFiles > 0 || result.limitReached)
+
+    /**
      * Pure (java.io saja). Telusuri [root] secara melebar sampai [maxDepth] dan maksimal
      * [maxEntries] entri; kumpulkan file .json, lewati folder log. [FileCollection.limitReached] =
      * penelusuran berhenti karena batas entri.

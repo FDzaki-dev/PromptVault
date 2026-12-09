@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.ui.MainViewModel
@@ -190,7 +191,15 @@ private fun RuleBar(folderName: String, count: Int, maxCount: Int, barColor: Col
     val colors = MaterialTheme.colorScheme
     Column {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(folderName, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+            // [Batch 1.0.135] nama folder panjang dibatasi 2 baris + weight agar angka di kanan tidak terdorong/tertimpa.
+            Text(
+                folderName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 12.dp)
+            )
             Text(count.toString(), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
         Canvas(

@@ -3,6 +3,16 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Diagnostik + Statistik, spam log pemindaian, rapikan Undo -- Batch 1.0.135 (2026-12-09)
+
+Bukti: screenshot HP Diagnostik dan Statistik, permintaan "opsi 1+3+4". Tombol "Bagikan" terpotong jadi "Bag"; nama berkas panjang menyembunyikan tanggal/ukuran; catatan Statistik "hingga 200" tidak cocok dengan total 217 (pemangkasan riwayat tiap 20 penyisipan, jadi bisa sampai ~219); Log Aktivitas penuh baris "Pemindaian rule" berulang.
+
+- Diagnostik: tombol Bagikan/Salin/Lihat utuh; berkas crash log/hasil pengumpulan = nama (2 baris) + tanggal dan ukuran di baris sendiri; nama berkas Downloads 2 baris; 5 langkah manual seragam; teks cara pakai dipadatkan; status worker menjelaskan "Auto-Sort NONAKTIF" alih-alih menyuruh buka Home.
+- Statistik: catatan jadi "sekitar 200 entri", label total "dalam riwayat tersimpan"; nama folder per-rule tidak menimpa angka.
+- Log: pemindaian rule otomatis dicatat hanya bila ada yang diperhatikan (kandidat, file rusak, batas tercapai); manual selalu dicatat. Pure `isNoteworthy` + 2 tes.
+- Undo: jarak nama ke tujuan dirapatkan; pesan terlipat tanpa "…" setelah kalimat utuh.
+- 7 berkas (3 permintaan digabung). Tes 411. Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: 7 berkas ke 1.0.134.
+
 ## [UI] Refaktor Riwayat Aktivitas: Log, Undo, Pemulihan -- Batch 1.0.134 (2026-12-09)
 
 Bukti: video HP (layar Riwayat Aktivitas). Stempel SORTED menyempitkan teks sehingga kalimat dan nama file patah; nama file di tab Undo terpotong "..." (baris kembar tak bisa dibedakan) dan tujuan patah dua baris; tab Pemulihan berupa tembok teks sekitar 30 baris per kartu.
@@ -10,7 +20,7 @@ Bukti: video HP (layar Riwayat Aktivitas). Stempel SORTED menyempitkan teks sehi
 - Log: stempel pindah ke baris tanggal; pesan pemindahan dipecah jadi nama file dan "Ke: tujuan" (`SortedMoveMessage.kt`, tampilan saja, pesan asli/pencarian/salin tidak berubah).
 - Pemulihan dan pesan panjang lain: dilipat 4 baris, tautan "Selengkapnya"/"Ciutkan" hanya muncul bila terpotong.
 - Undo: nama file sampai 2 baris (bukan "..."), tujuan dan waktu selebar kartu; tinggi baris nama dikunci 48dp agar tidak melompat saat mode seleksi.
-- Tes baru `SortedMoveMessageTest` (6 kasus). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `ActivityLogScreen.kt`, `strings.xml` ke 1.0.133; hapus 2 berkas baru.
+- Tes baru `SortedMoveMessageTest` (6 kasus). Status: CI NOT VERIFIED, HP VERIFIED (video 2026-12-09). Rollback: `ActivityLogScreen.kt`, `strings.xml` ke 1.0.133; hapus 2 berkas baru.
 
 ## [UI] Chip preset Tambah Rule tanpa chip yatim -- Batch 1.0.133 (2026-12-07)
 
@@ -18,7 +28,7 @@ Bukti: screenshot HP 1.0.132 (Kelola Rule + Tambah Rule). Tombol pemulihan satu 
 
 - `AddEditRuleScreen.kt`: `FlowRow` diganti dua baris berisi tiga chip berlebar sama (`PresetChip`, label satu baris, tidak terpotong); bagian preset ~48dp lebih pendek.
 - `strings.xml`: label "Arsip" dan "Dokumen" (dulu "Arsip (ZIP/RAR)", "Dokumen Office"); petunjuk "Tahan .zip terbaru" 200 -> 154 huruf (arti sama; perkiraan 5 -> 4 baris).
-- Tes tidak berubah (403). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: 2 berkas ke 1.0.132.
+- Tes tidak berubah (403). Status: CI NOT VERIFIED, HP VERIFIED (video 2026-12-09). Rollback: 2 berkas ke 1.0.132.
 
 ## [UI] Refaktor kartu tahap 4: Kelola Rule -- Batch 1.0.132 (2026-12-07)
 

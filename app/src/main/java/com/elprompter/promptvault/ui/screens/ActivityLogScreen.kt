@@ -46,12 +46,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.ActivityLogEntry
@@ -397,17 +399,22 @@ fun ActivityLogScreen(
                                                         ) { Text(stringResource(R.string.action_undo)) }
                                                     }
                                                 }
-                                                Text(
-                                                    // [Fix 2026-08-17] Label ini SEBELUMNYA hardcode "PromptVault/<rule>/" untuk SEMUA entri; kini dibedakan
-                                                    // menurut destUri: Shizuku (prefix palsu "shizuku://"), SAF (content://), dan lokal (path absolut).
-                                                    text = when {
-                                                        entry.destUri.startsWith("shizuku://") -> stringResource(R.string.activitylog_dest_shizuku_fmt, entry.ruleFolderName)
-                                                        entry.destUri.startsWith("content://") -> stringResource(R.string.activitylog_dest_saf_fmt, entry.ruleFolderName)
-                                                        else -> stringResource(R.string.activitylog_dest_local_fmt, entry.ruleFolderName)
-                                                    },
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
-                                                Text(formatter.format(Date(entry.timestampMillis)), style = MaterialTheme.typography.labelSmall)
+                                                // [Batch 1.0.135] Nama berada di tengah baris setinggi 48dp sehingga jarak nama ke "Ke: ..." (~14dp) jauh lebih
+                                                // lebar daripada jarak tujuan ke waktu (video HP 1.0.134). Tujuan + waktu ditarik ke atas [UNDO_DEST_PULL_UP];
+                                                // tinggi kartu sama di mode biasa dan seleksi (tarikan tidak bergantung pada tombol Undo).
+                                                Column(modifier = Modifier.pullUp(UNDO_DEST_PULL_UP)) {
+                                                    Text(
+                                                        // [Fix 2026-08-17] Label ini SEBELUMNYA hardcode "PromptVault/<rule>/" untuk SEMUA entri; kini dibedakan
+                                                        // menurut destUri: Shizuku (prefix palsu "shizuku://"), SAF (content://), dan lokal (path absolut).
+                                                        text = when {
+                                                            entry.destUri.startsWith("shizuku://") -> stringResource(R.string.activitylog_dest_shizuku_fmt, entry.ruleFolderName)
+                                                            entry.destUri.startsWith("content://") -> stringResource(R.string.activitylog_dest_saf_fmt, entry.ruleFolderName)
+                                                            else -> stringResource(R.string.activitylog_dest_local_fmt, entry.ruleFolderName)
+                                                        },
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                    Text(formatter.format(Date(entry.timestampMillis)), style = MaterialTheme.typography.labelSmall)
+                                                }
                                             }
                                         }
                                     }
@@ -579,6 +586,16 @@ private const val LOG_COLLAPSED_LINES = 4
 /** Tinggi minimal baris nama + tombol Undo di tab Undo (= tinggi sasaran sentuh tombol), supaya tinggi baris seragam. */
 private val UNDO_NAME_ROW_MIN_HEIGHT = 48.dp
 
+/** Tarikan ke atas blok tujuan + waktu di tab Undo; merapatkan jarak ke nama file (nama satu baris di tengah baris 48dp). */
+private val UNDO_DEST_PULL_UP = 8.dp
+
+/** Tarik konten ke atas sebesar [amount] DAN kurangi tinggi terukurnya sebesar itu (bukan sekadar offset), agar kartu ikut merapat. */
+private fun Modifier.pullUp(amount: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val pull = amount.roundToPx().coerceIn(0, placeable.height)
+    layout(placeable.width, placeable.height - pull) { placeable.place(0, -pull) }
+}
+
 /**
  * [Batch 1.0.134] Pesan log yang bisa dilipat. Pesan panjang (mis. hasil pemindaian rule di tab Pemulihan: ringkasan + satu baris per
  * file, sekitar 30 baris) dulu tampil utuh sebagai tembok teks di tiap kartu (video HP 1.0.133). Kini hanya [LOG_COLLAPSED_LINES] baris
@@ -594,7 +611,9 @@ private fun ExpandableLogMessage(entryId: String, message: String, color: Color)
         color = color,
         style = MaterialTheme.typography.bodyMedium,
         maxLines = if (expanded) Int.MAX_VALUE else LOG_COLLAPSED_LINES,
-        overflow = TextOverflow.Ellipsis,
+        // [Batch 1.0.135] Clip, bukan Ellipsis: pemotongan jatuh di batas baris, jadi "…" tampil janggal sesudah kalimat utuh
+        // ("…duplikat antar file.…"). Tautan "Selengkapnya" sudah menandai ada teks lanjutan.
+        overflow = TextOverflow.Clip,
         onTextLayout = { result -> if (!expanded) overflows = result.hasVisualOverflow }
     )
     if (overflows || expanded) {

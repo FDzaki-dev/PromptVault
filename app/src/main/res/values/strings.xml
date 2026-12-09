@@ -229,10 +229,10 @@
     <string name="diag_crashlog_title_fmt">Crash Log (%1$d)</string>
     <string name="diag_crashlog_desc">Tersimpan di Documents/PromptVault/logs/. Ketuk salah satu untuk baca isi lengkap sebelum minta Logcat/ADB.</string>
     <string name="diag_crashlog_empty">Belum ada crash tercatat. Bagus.</string>
-    <string name="diag_crashlog_item_fmt">%1$s — %2$s (%3$d B)</string>
+    <string name="diag_item_meta_fmt">%1$s · %2$d B</string>
     <string name="diag_crashlog_more_fmt">+ %1$d log lainnya (lihat file manager)</string>
     <string name="diag_capture_title_fmt">Pengumpulan Performa (%1$d/%2$d)</string>
-    <string name="diag_capture_desc">Cara pakai: (1) ulangi masalahnya di app, (2) segera buka halaman ini dan ketuk Kumpulkan, (3) ketuk Bagikan atau Salin lalu kirim ke chat. Snapshot sekali jalan (bukan streaming) lewat Shizuku: logcat proses app ini yang disaring, dianalisis menjadi vonis + temuan (frame terlewat, render lambat, GC, panas, riwayat proses mati) beserta bukti dan langkah berikutnya. Tersimpan di Documents/PromptVault/diagnostics/, maksimal 50 file (yang tertua dihapus otomatis).</string>
+    <string name="diag_capture_desc">1. Ulangi masalahnya di app.\n2. Segera buka halaman ini, lalu ketuk Kumpulkan.\n3. Ketuk Bagikan atau Salin, lalu kirim ke chat.\n\nLogcat app ini diambil sekali lewat Shizuku, dianalisis menjadi vonis + temuan, lalu disimpan di Documents/PromptVault/diagnostics/ (maks. 50 file; yang tertua dihapus otomatis).</string>
     <string name="diag_capture_shizuku_required">Shizuku belum siap. Jalankan Shizuku dan beri izin di Beranda &gt; tab Shizuku.</string>
     <string name="diag_capture_logcat_button">Kumpulkan Logcat App</string>
     <string name="diag_capture_running">Mengumpulkan…</string>
@@ -242,7 +242,6 @@
     <string name="diag_capture_err_service_fmt">Gagal memanggil service Shizuku: %1$s</string>
     <string name="diag_capture_err_storage">Gagal menulis file ke Documents.</string>
     <string name="diag_capture_empty">Belum ada hasil pengumpulan.</string>
-    <string name="diag_capture_item_fmt">%1$s — %2$s (%3$d B)</string>
     <string name="diag_capture_more_fmt">+ %1$d hasil lainnya (lihat file manager)</string>
     <string name="diag_capture_preview_truncated">… (pratinjau dipotong; file lengkap ada di Documents/PromptVault/diagnostics/)</string>
     <string name="diag_report_latest_title">Hasil terbaru</string>
@@ -260,8 +259,9 @@
     <string name="diag_manual_step4">4. Tunggu sesuai interval, lalu cek lagi apakah file baru ikut terpindah.</string>
     <string name="diag_manual_step5">5. Jika status di atas tetap \"ENQUEUED\"/\"RUNNING\" setelah restart, auto-sort survive reboot.</string>
     <string name="diag_status_none">Belum ada jadwal ditemukan. Buka Home sekali agar worker terdaftar.</string>
+    <string name="diag_status_none_disabled">Belum ada jadwal karena Auto-Sort NONAKTIF. Aktifkan di Pengaturan agar worker terdaftar.</string>
     <string name="diag_status_error_fmt">Gagal membaca status: %1$s</string>
-    <string name="diag_status_toggle_fmt">Toggle Auto-Sort (Pengaturan): %1$s</string>
+    <string name="diag_status_toggle_fmt">Auto-Sort di Pengaturan: %1$s</string>
     <string name="diag_toggle_on">AKTIF</string>
     <string name="diag_toggle_off">NONAKTIF</string>
     <string name="diag_status_workinfo_fmt">State WorkManager: %1$s\nRun attempt: %2$d\nJadwal scan berikutnya: %3$s</string>
@@ -392,10 +392,10 @@
     <string name="settings_update_token_hint">Menaikkan batas cek versi dari 60 ke 5000 per jam. Tidak wajib; token hanya disimpan di HP ini.</string>
     <string name="skipped_files_title">Detail File Dilewati</string>
     <string name="statistics_title">Statistik</string>
-    <string name="statistics_total_label">Total sepanjang riwayat</string>
+    <string name="statistics_total_label">Total dalam riwayat tersimpan</string>
     <string name="statistics_trend_title">Tren 14 hari terakhir</string>
     <string name="statistics_per_rule_title">Per rule</string>
-    <string name="statistics_cap_caveat">Berdasarkan hingga 200 riwayat pemindahan terakhir (data yang sama dipakai fitur Undo) — riwayat lebih lama dari itu tidak lagi ikut terhitung.</string>
+    <string name="statistics_cap_caveat">Berdasarkan riwayat pemindahan yang tersimpan (sekitar 200 entri terakhir; data yang sama dipakai fitur Undo). Riwayat yang lebih lama tidak lagi ikut terhitung.</string>
     <string name="statistics_empty_title">Belum ada data</string>
     <string name="statistics_empty_message">Statistik akan muncul setelah ada file yang berhasil disortir.</string>
     <string name="skipped_files_intro">Data dari scan terakhir. Jalankan \"Scan Sekarang\" lagi untuk memperbarui daftar ini.</string>

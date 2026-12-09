@@ -806,10 +806,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (result != null) {
             // [Batch 1.0.32] Rincian per file (berapa rule terbaca, rusak, tidak terbaca) supaya jumlah rule yang ditemukan bisa dijelaskan.
             // Best-effort: gagal menulis log TIDAK boleh membuat status pemindaian tersangkut.
-            try {
-                activityLogRepository.addRecovery(LogLevel.INFO, RuleRecoveryScanner.describe(result))
-            } catch (e: Exception) {
-                currentCoroutineContext().ensureActive()
+            // [Batch 1.0.135] Pemindaian otomatis hanya dicatat bila ada yang perlu diperhatikan; manual selalu dicatat.
+            if (manual || RuleRecoveryScanner.isNoteworthy(result)) {
+                try {
+                    activityLogRepository.addRecovery(LogLevel.INFO, RuleRecoveryScanner.describe(result))
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                }
             }
         }
         _ruleRecovery.update { state ->

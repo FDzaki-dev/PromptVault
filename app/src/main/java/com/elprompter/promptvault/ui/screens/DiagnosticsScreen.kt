@@ -7,7 +7,9 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -132,6 +134,7 @@ fun DiagnosticsScreen(
     val loadingStatusText = stringResource(id = R.string.diag_loading_status)
     val loadingLogText = stringResource(id = R.string.diag_loading_log)
     val statusNoneText = stringResource(id = R.string.diag_status_none)
+    val statusNoneDisabledText = stringResource(id = R.string.diag_status_none_disabled)
     val statusErrorFmt = stringResource(id = R.string.diag_status_error_fmt)
     val toggleFmt = stringResource(id = R.string.diag_status_toggle_fmt)
     val toggleOnText = stringResource(id = R.string.diag_toggle_on)
@@ -148,6 +151,7 @@ fun DiagnosticsScreen(
             toggleOnText = toggleOnText,
             toggleOffText = toggleOffText,
             noneText = statusNoneText,
+            noneDisabledText = statusNoneDisabledText,
             workInfoFmt = workInfoFmt,
             nextRunUnknownText = nextRunUnknownText,
             checkedFmt = checkedFmt,
@@ -233,10 +237,11 @@ fun DiagnosticsScreen(
                     downloadsFileNames.take(20).forEach { name ->
                         // [Fix Audit UX, 2026-08-21] konsisten dgn fix ActivityLogScreen/
                         // SkippedFilesScreen -- nama file mentah tanpa maxLines.
+                        // [Batch 1.0.135] 2 baris: nama panjang tak lagi terpotong di 1 baris.
                         Text(
                             stringResource(id = R.string.diag_downloads_item_fmt, name),
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -271,33 +276,15 @@ fun DiagnosticsScreen(
                     // indication default (ripple) + chevron sebagai affordance
                     // jelas bahwa baris ini bisa diketuk.
                     crashLogs.take(10).forEach { entry ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .sizeIn(minHeight = 48.dp)
-                                .clickable(indication = LocalIndication.current, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { selectedLog = entry }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                stringResource(
-                                    id = R.string.diag_crashlog_item_fmt,
-                                    entry.displayName,
-                                    fmt.format(Date(entry.dateAddedEpochSeconds * 1000)),
-                                    entry.sizeBytes
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Icon(
-                                Icons.Filled.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.sizeIn(minWidth = 20.dp, minHeight = 20.dp)
-                            )
-                        }
+                        DiagnosticFileRow(
+                            name = entry.displayName,
+                            meta = stringResource(
+                                id = R.string.diag_item_meta_fmt,
+                                fmt.format(Date(entry.dateAddedEpochSeconds * 1000)),
+                                entry.sizeBytes
+                            ),
+                            onClick = { selectedLog = entry }
+                        )
                     }
                     if (crashLogs.size > 10) {
                         Text(stringResource(id = R.string.diag_crashlog_more_fmt, crashLogs.size - 10), style = MaterialTheme.typography.labelSmall)
@@ -351,15 +338,9 @@ fun DiagnosticsScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = onShareLatest, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(id = R.string.diag_report_share), maxLines = 1)
-                        }
-                        OutlinedButton(onClick = onCopyLatest, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(id = R.string.diag_report_copy), maxLines = 1)
-                        }
-                        OutlinedButton(onClick = { selectedCapture = captures.firstOrNull() }, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(id = R.string.diag_report_view), maxLines = 1)
-                        }
+                        ReportActionButton(stringResource(id = R.string.diag_report_share), onShareLatest)
+                        ReportActionButton(stringResource(id = R.string.diag_report_copy), onCopyLatest)
+                        ReportActionButton(stringResource(id = R.string.diag_report_view)) { selectedCapture = captures.firstOrNull() }
                     }
                 }
                 if (captures.isEmpty()) {
@@ -367,33 +348,15 @@ fun DiagnosticsScreen(
                 } else {
                     val captureDateFmt = remember { SimpleDateFormat("dd MMM yyyy HH:mm", Locale.forLanguageTag("id-ID")) }
                     captures.take(10).forEach { entry ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .sizeIn(minHeight = 48.dp)
-                                .clickable(indication = LocalIndication.current, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { selectedCapture = entry }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                stringResource(
-                                    id = R.string.diag_capture_item_fmt,
-                                    entry.displayName,
-                                    captureDateFmt.format(Date(entry.dateAddedEpochSeconds * 1000)),
-                                    entry.sizeBytes
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Icon(
-                                Icons.Filled.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.sizeIn(minWidth = 20.dp, minHeight = 20.dp)
-                            )
-                        }
+                        DiagnosticFileRow(
+                            name = entry.displayName,
+                            meta = stringResource(
+                                id = R.string.diag_item_meta_fmt,
+                                captureDateFmt.format(Date(entry.dateAddedEpochSeconds * 1000)),
+                                entry.sizeBytes
+                            ),
+                            onClick = { selectedCapture = entry }
+                        )
                     }
                     if (captures.size > 10) {
                         Text(stringResource(id = R.string.diag_capture_more_fmt, captures.size - 10), style = MaterialTheme.typography.labelSmall)
@@ -405,15 +368,57 @@ fun DiagnosticsScreen(
         VaultCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(id = R.string.diag_manual_verify_title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(id = R.string.diag_manual_step1))
-                Text(stringResource(id = R.string.diag_manual_step2))
-                Text(stringResource(id = R.string.diag_manual_step3))
-                Text(stringResource(id = R.string.diag_manual_step4))
-                Text(stringResource(id = R.string.diag_manual_step5))
+                Text(stringResource(id = R.string.diag_manual_step1), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(id = R.string.diag_manual_step2), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(id = R.string.diag_manual_step3), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(id = R.string.diag_manual_step4), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(id = R.string.diag_manual_step5), style = MaterialTheme.typography.bodyMedium)
             }
         }
 
     }
+    }
+}
+
+/**
+ * [Batch 1.0.135] Baris berkas (crash log / hasil pengumpulan): nama di atas (maks. 2 baris), tanggal + ukuran di baris
+ * sendiri. Sebelumnya semua digabung dalam 1 teks 1 baris sehingga nama panjang memotong tanggal/ukuran.
+ */
+@Composable
+private fun DiagnosticFileRow(name: String, meta: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .sizeIn(minHeight = 48.dp)
+            .clickable(indication = LocalIndication.current, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(
+            Icons.Filled.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.sizeIn(minWidth = 20.dp, minHeight = 20.dp)
+        )
+    }
+}
+
+/**
+ * [Batch 1.0.135] Tombol aksi 3-kolom (Bagikan/Salin/Lihat). Padding horizontal bawaan OutlinedButton (24dp) menyisakan
+ * ~45dp untuk teks sehingga "Bagikan" terpotong jadi "Bag"; 8dp cukup untuk label pendek ini.
+ */
+@Composable
+private fun RowScope.ReportActionButton(label: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Text(label, maxLines = 1)
     }
 }
 
@@ -440,6 +445,7 @@ private suspend fun readWorkStatus(
     toggleOnText: String,
     toggleOffText: String,
     noneText: String,
+    noneDisabledText: String,
     workInfoFmt: String,
     nextRunUnknownText: String,
     checkedFmt: String,
@@ -454,7 +460,8 @@ private suspend fun readWorkStatus(
             .get()
         val fmt = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.forLanguageTag("id-ID"))
         val workInfoLine = if (infos.isNullOrEmpty()) {
-            noneText
+            // Toggle mati = worker memang dibatalkan ([WorkScheduler.cancel]); "buka Home" hanya relevan bila toggle aktif.
+            if (autoSortEnabled) noneText else noneDisabledText
         } else {
             val info: WorkInfo = infos.first()
             val nextRunText = if (info.nextScheduleTimeMillis != Long.MAX_VALUE) {

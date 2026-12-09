@@ -231,6 +231,38 @@ class RuleRecoveryScannerTest {
         assertTrue(text.contains("- 4 file lain berisi rule (tidak dirinci)"))
     }
 
+    @Test
+    fun `isNoteworthy is false for an auto scan with nothing to offer`() {
+        val quiet = RuleRecoveryScanner.buildResult(
+            found = listOf(file("a.json", 10, rule("1", "Foto", "*.jpg"))),
+            current = listOf(rule("1", "Foto", "*.jpg")),
+            filesExamined = 3
+        )
+        assertEquals(0, quiet.candidates.size)
+        assertFalse(RuleRecoveryScanner.isNoteworthy(quiet))
+        assertFalse(RuleRecoveryScanner.isNoteworthy(RuleRecoveryScanner.emptyResult()))
+    }
+
+    @Test
+    fun `isNoteworthy is true for offered rules damage or limit but not access denied`() {
+        val offered = RuleRecoveryScanner.buildResult(
+            found = listOf(file("a.json", 10, rule("1"))),
+            current = emptyList(),
+            filesExamined = 1
+        )
+        assertTrue(RuleRecoveryScanner.isNoteworthy(offered))
+        val damaged = RuleRecoveryScanner.buildResult(
+            found = listOf(file("a.json", 10, rule("1", "Foto", "*.jpg"), damaged = true)),
+            current = listOf(rule("1", "Foto", "*.jpg")),
+            filesExamined = 1
+        )
+        assertEquals(0, damaged.candidates.size)
+        assertTrue(RuleRecoveryScanner.isNoteworthy(damaged))
+        val limited = RuleRecoveryScanner.buildResult(found = emptyList(), current = emptyList(), filesExamined = 100, limitReached = true)
+        assertTrue(RuleRecoveryScanner.isNoteworthy(limited))
+        assertFalse(RuleRecoveryScanner.isNoteworthy(RuleRecoveryScanner.emptyResult(accessDenied = true)))
+    }
+
     private fun touch(root: File, path: String) {
         val target = File(root, path)
         target.parentFile?.mkdirs()
