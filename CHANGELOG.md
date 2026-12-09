@@ -3,13 +3,21 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Gulir otomatis saat menyapu + rapatkan jarak nama-tujuan tab Undo -- Batch 1.0.137 (2026-12-10)
+
+Permintaan user ("1&2") setelah sapuan Batch 1.0.136 terbukti di HP: sapuan hanya menjangkau baris yang tampak, dan jarak nama ke "Ke:" ~14dp pada nama satu baris.
+
+- Sapuan: jari di 64dp tepi atas/bawah daftar menggulir otomatis (hingga 10dp per bingkai) selama sapuan berjalan; baris yang lewat ikut dipilih/dibatalkan walau jari diam. Berhenti saat jari dilepas, mode seleksi berakhir, atau jari menjauhi tepi.
+- Kartu Undo: tata letak khusus (`UndoEntryBody`); tujuan + waktu tepat di bawah nama (2dp), tombol Undo tetap sasaran sentuh 48dp di dalam batas tata letak. Tinggi kartu kini mengikuti jumlah baris nama.
+- 1 berkas kode. Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `ActivityLogScreen.kt` ke 1.0.136.
+
 ## [Fix] Sapuan pilih-banyak tab Undo + batalkan regresi spasi -- Batch 1.0.136 (2026-12-09)
 
 Bukti: video HP 1.0.135 ("tab Undo tidak bisa drag to choose"). Menyeret jari di tab Undo tidak pernah memilih baris: daftar malah menggulir; setelah tekan-lama, daftar melompat naik dan sapuan lanjutan tidak dilacak. Baris hanya bisa dipilih lewat ketuk satu-satu. Nama dua baris menempel ke "Ke:" (regresi tarikan 8dp Batch 1.0.135).
 
 - `ActivityLogScreen.kt`: gestur sapuan ditulis ulang (`awaitEachGesture`, pass Initial, tidak dikunci ke `selectionMode`, baris dihitung dari rentang y). Sapuan mulai dari tekan-lama + geser, atau dari zona kotak centang (72dp) saat mode seleksi aktif; sentuhan di sisi lain tetap menggulir.
 - Tips tetap tampil saat mode seleksi dengan teks cara menyapu; `Modifier.pullUp` Batch 1.0.135 dihapus (jarak nama-tujuan kembali seperti 1.0.134).
-- Belum ada: gulir otomatis di tepi layar saat menyapu. Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `ActivityLogScreen.kt`, `strings.xml` ke 1.0.135.
+- Belum ada: gulir otomatis di tepi layar saat menyapu. Status: CI NOT VERIFIED, HP VERIFIED (video 2026-12-09 17:09: tahan+geser, sapuan dari kotak centang turun/naik, geser sisi lain menggulir, nama 2 baris rapi). Rollback: `ActivityLogScreen.kt`, `strings.xml` ke 1.0.135.
 
 ## [UI] Diagnostik + Statistik, spam log pemindaian, rapikan Undo -- Batch 1.0.135 (2026-12-09)
 

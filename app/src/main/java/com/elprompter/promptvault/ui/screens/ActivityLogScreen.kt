@@ -6,12 +6,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,11 +50,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.elprompter.promptvault.R
 import com.elprompter.promptvault.data.ActivityLogEntry
@@ -65,6 +69,10 @@ import com.elprompter.promptvault.ui.components.VaultActionSheet
 import com.elprompter.promptvault.ui.components.SortedStamp
 import com.elprompter.promptvault.ui.components.VaultTopBar
 import com.elprompter.promptvault.util.parseSortedMoveMessage
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -316,6 +324,21 @@ fun ActivityLogScreen(
                                     val listTopPx = undoListTopPadding.toPx()
                                     val sweepZonePx = UNDO_SWEEP_ZONE.toPx()
                                     val slop = viewConfiguration.touchSlop
+                                    val edgePx = UNDO_SWEEP_EDGE.toPx()
+                                    val maxSpeedPx = UNDO_SWEEP_MAX_SPEED.toPx()
+                                    // [Batch 1.0.137] Gulir otomatis: kecepatan (px per bingkai, negatif = ke atas) menurut kedekatan jari ke tepi atas/bawah
+                                    // daftar. Hanya berisi nilai tak-nol selama sapuan berjalan; pada nol tidak ada pekerjaan berjalan (collectLatest).
+                                    val edgeVelocity = MutableStateFlow(0f)
+                                    var fingerY = 0f
+                                    fun edgeVelocityFor(y: Float): Float {
+                                        val h = size.height.toFloat()
+                                        if (h <= edgePx * 2) return 0f
+                                        return when {
+                                            y < edgePx -> -maxSpeedPx * ((edgePx - y) / edgePx).coerceIn(0f, 1f)
+                                            y > h - edgePx -> maxSpeedPx * ((y - (h - edgePx)) / edgePx).coerceIn(0f, 1f)
+                                            else -> 0f
+                                        }
+                                    }
                                     // Id baris yang bersinggungan dengan rentang y [fromY, toY] (koordinat Box; `layoutInfo` relatif ke viewport LazyColumn).
                                     fun idsBetween(fromY: Float, toY: Float): List<String> {
                                         val lo = minOf(fromY, toY) - listTopPx
@@ -333,12 +356,24 @@ fun ActivityLogScreen(
                                         selectedIds = if (sweepAdding) selectedIds + ids else selectedIds - ids.toSet()
                                         if (selectedIds.isEmpty()) selectionMode = false
                                     }
+                                    coroutineScope {
+                                    launch {
+                                        edgeVelocity.collectLatest { v ->
+                                            while (v != 0f && selectionMode) {
+                                                undoListState.scrollBy(v)
+                                                // Baris yang baru bergeser ke bawah jari ikut dipilih/dibatalkan walau jari diam.
+                                                applySweep(idsBetween(fingerY, fingerY))
+                                                delay(UNDO_SWEEP_FRAME_MS)
+                                            }
+                                        }
+                                    }
                                     awaitEachGesture {
                                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                         val startedInSelection = selectionMode
                                         val fromSweepZone = startedInSelection && down.position.x <= sweepZonePx
                                         var sweeping = false
                                         var lastY = down.position.y
+                                        try {
                                         while (true) {
                                             val event = awaitPointerEvent(PointerEventPass.Initial)
                                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -346,6 +381,7 @@ fun ActivityLogScreen(
                                             if (!selectionMode) {
                                                 // Mode seleksi berakhir di tengah gestur (semua baris dibatalkan): lepaskan; sentuhan kembali normal.
                                                 sweeping = false
+                                                edgeVelocity.value = 0f
                                                 continue
                                             }
                                             if (!sweeping) {
@@ -370,8 +406,14 @@ fun ActivityLogScreen(
                                             val y = change.position.y
                                             applySweep(idsBetween(lastY, y))
                                             lastY = y
+                                            fingerY = y
+                                            edgeVelocity.value = edgeVelocityFor(y)
                                             change.consume() // cegah LazyColumn menggulir selama sapuan
                                         }
+                                        } finally {
+                                            edgeVelocity.value = 0f
+                                        }
+                                    }
                                     }
                                 }
                         ) {
@@ -417,49 +459,45 @@ fun ActivityLogScreen(
                                                     colors = CheckboxDefaults.colors(checkedColor = colors.primary)
                                                 )
                                             }
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                // [Batch 1.0.134] Baris nama = nama file (sampai DUA baris) + tombol Undo; tujuan dan waktu di bawahnya selebar
-                                                // kartu. Dulu nama dijepit SATU baris + "..." (Fix Audit UX 2026-08-21, agar tinggi baris seragam) sehingga
-                                                // "SRT_laporan-untuk-claude_ru..." tak bisa dibedakan antar-entri (video HP 1.0.133), dan "Ke: folder tujuan
-                                                // kustom/Sortify project/" patah dua baris karena kolomnya dipersempit tombol Undo. Tinggi baris nama dikunci
-                                                // minimal 48dp (tinggi tombol) supaya baris tidak berubah tinggi saat mode seleksi menyembunyikan tombol
-                                                // (daftar bergeser di bawah jari yang menyapu). Dua baris nama muat di 48dp, jadi tinggi tetap seragam.
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth().heightIn(min = UNDO_NAME_ROW_MIN_HEIGHT),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
+                                            // [Batch 1.0.137] Badan kartu Undo memakai tata letak khusus ([UndoEntryBody]): nama (sampai DUA baris, Batch 1.0.134)
+                                            // dan tombol Undo sejajar di atas, tujuan + waktu tepat di bawah nama (jarak [UNDO_BODY_GAP]). Dulu nama berada di
+                                            // tengah baris setinggi 48dp sehingga jarak nama ke "Ke: ..." ~14dp (nama satu baris); percobaan menarik blok ke atas
+                                            // (Batch 1.0.135, 8dp) membuat nama dua baris menempel ke "Ke:" (video HP 1.0.135) dan DIBATALKAN. Tinggi blok tombol
+                                            // dikunci [UNDO_ACTION_HEIGHT] (48dp, sasaran sentuh tombol) dan tombol tetap di DALAM batas tata letak, jadi sentuhan
+                                            // sampai ke tombol.
+                                            UndoEntryBody(
+                                                modifier = Modifier.weight(1f),
+                                                showAction = !selectionMode,
+                                                name = {
                                                     Text(
                                                         entry.fileName,
                                                         style = MaterialTheme.typography.bodyMedium,
                                                         maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f)
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
-                                                    if (!selectionMode) {
-                                                        TextButton(
-                                                            onClick = { pendingUndo = entry },
-                                                            enabled = !undoInFlight
-                                                        ) { Text(stringResource(R.string.action_undo)) }
+                                                },
+                                                action = {
+                                                    TextButton(
+                                                        onClick = { pendingUndo = entry },
+                                                        enabled = !undoInFlight
+                                                    ) { Text(stringResource(R.string.action_undo)) }
+                                                },
+                                                details = {
+                                                    Column {
+                                                        Text(
+                                                            // [Fix 2026-08-17] Label ini SEBELUMNYA hardcode "PromptVault/<rule>/" untuk SEMUA entri; kini dibedakan
+                                                            // menurut destUri: Shizuku (prefix palsu "shizuku://"), SAF (content://), dan lokal (path absolut).
+                                                            text = when {
+                                                                entry.destUri.startsWith("shizuku://") -> stringResource(R.string.activitylog_dest_shizuku_fmt, entry.ruleFolderName)
+                                                                entry.destUri.startsWith("content://") -> stringResource(R.string.activitylog_dest_saf_fmt, entry.ruleFolderName)
+                                                                else -> stringResource(R.string.activitylog_dest_local_fmt, entry.ruleFolderName)
+                                                            },
+                                                            style = MaterialTheme.typography.labelSmall
+                                                        )
+                                                        Text(formatter.format(Date(entry.timestampMillis)), style = MaterialTheme.typography.labelSmall)
                                                     }
                                                 }
-                                                // [Batch 1.0.136] Tarikan ke atas 8dp (Batch 1.0.135) DIBATALKAN: pada nama dua baris (40dp di baris 48dp, sisa
-                                                // 4dp) baris kedua nama menempel/menimpa "Ke: ..." (video HP 1.0.135). Jarak nama-tujuan ~14dp pada nama satu
-                                                // baris dibiarkan; merapatkannya butuh tata letak khusus (tombol Undo tidak boleh keluar dari batas barisnya,
-                                                // sebab Compose tidak mengirim sentuhan ke area di luar batas induk).
-                                                Column {
-                                                    Text(
-                                                        // [Fix 2026-08-17] Label ini SEBELUMNYA hardcode "PromptVault/<rule>/" untuk SEMUA entri; kini dibedakan
-                                                        // menurut destUri: Shizuku (prefix palsu "shizuku://"), SAF (content://), dan lokal (path absolut).
-                                                        text = when {
-                                                            entry.destUri.startsWith("shizuku://") -> stringResource(R.string.activitylog_dest_shizuku_fmt, entry.ruleFolderName)
-                                                            entry.destUri.startsWith("content://") -> stringResource(R.string.activitylog_dest_saf_fmt, entry.ruleFolderName)
-                                                            else -> stringResource(R.string.activitylog_dest_local_fmt, entry.ruleFolderName)
-                                                        },
-                                                        style = MaterialTheme.typography.labelSmall
-                                                    )
-                                                    Text(formatter.format(Date(entry.timestampMillis)), style = MaterialTheme.typography.labelSmall)
-                                                }
-                                            }
+                                            )
                                         }
                                     }
                                 }
@@ -627,8 +665,63 @@ private fun LogEntryList(
 /** Jumlah baris pesan log yang tampil sebelum dilipat; ringkasan scan (3 baris) dan ringkasan pemindaian rule (4 baris) muat utuh. */
 private const val LOG_COLLAPSED_LINES = 4
 
-/** Tinggi minimal baris nama + tombol Undo di tab Undo (= tinggi sasaran sentuh tombol), supaya tinggi baris seragam. */
-private val UNDO_NAME_ROW_MIN_HEIGHT = 48.dp
+/** Tinggi blok tombol Undo (= tinggi sasaran sentuh tombol). Dicadangkan juga saat tombol disembunyikan (mode seleksi) agar tinggi minimal sama. */
+private val UNDO_ACTION_HEIGHT = 48.dp
+
+/** Jarak nama file ke blok tujuan + waktu di kartu Undo (Batch 1.0.137). */
+private val UNDO_BODY_GAP = 2.dp
+
+/** Zona tepi atas/bawah daftar Undo tempat sapuan memicu gulir otomatis, kecepatan maksimum per bingkai, dan jeda antar bingkai (Batch 1.0.137). */
+private val UNDO_SWEEP_EDGE = 64.dp
+private val UNDO_SWEEP_MAX_SPEED = 10.dp
+private const val UNDO_SWEEP_FRAME_MS = 16L
+
+private enum class UndoSlot { Name, Action, Details }
+
+/**
+ * [Batch 1.0.137] Badan kartu Undo: [name] di kiri atas, [action] (tombol) di kanan sejajar vertikal dengan nama, [details] tepat di bawah
+ * nama. Nama memakai lebar sisa setelah tombol; [details] selebar penuh. Tombol dipusatkan pada blok setinggi [UNDO_ACTION_HEIGHT] dan nama
+ * dipusatkan di blok yang sama, tetapi [details] naik langsung ke bawah nama (bukan ke bawah blok 48dp). Seluruh anak tetap berada di dalam
+ * batas tata letak ini, sehingga sentuhan tombol tidak terpotong. Saat [showAction] false (mode seleksi) nama memakai lebar penuh dan tinggi
+ * minimal tetap [UNDO_ACTION_HEIGHT].
+ */
+@Composable
+private fun UndoEntryBody(
+    showAction: Boolean,
+    name: @Composable () -> Unit,
+    action: @Composable () -> Unit,
+    details: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Layout(
+        content = {
+            Box(Modifier.layoutId(UndoSlot.Name)) { name() }
+            if (showAction) Box(Modifier.layoutId(UndoSlot.Action)) { action() }
+            Box(Modifier.layoutId(UndoSlot.Details)) { details() }
+        },
+        modifier = modifier
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val actionHeight = UNDO_ACTION_HEIGHT.roundToPx()
+        val gap = UNDO_BODY_GAP.roundToPx()
+        val actionPlaceable = measurables.firstOrNull { it.layoutId == UndoSlot.Action }
+            ?.measure(Constraints(maxWidth = width))
+        val namePlaceable = measurables.first { it.layoutId == UndoSlot.Name }
+            .measure(Constraints(maxWidth = (width - (actionPlaceable?.width ?: 0)).coerceAtLeast(0)))
+        val detailsPlaceable = measurables.first { it.layoutId == UndoSlot.Details }
+            .measure(Constraints(maxWidth = width))
+        val nameTop = ((actionHeight - namePlaceable.height) / 2).coerceAtLeast(0)
+        val detailsTop = nameTop + namePlaceable.height + gap
+        val height = maxOf(actionHeight, detailsTop + detailsPlaceable.height)
+        layout(width, height) {
+            namePlaceable.placeRelative(0, nameTop)
+            if (actionPlaceable != null) {
+                actionPlaceable.placeRelative(width - actionPlaceable.width, (actionHeight - actionPlaceable.height) / 2)
+            }
+            detailsPlaceable.placeRelative(0, detailsTop)
+        }
+    }
+}
 
 /**
  * [Batch 1.0.136] Lebar zona sapuan di tepi kiri kartu Undo (kotak centang + padding). Saat mode seleksi aktif, sentuhan yang MULAI di
