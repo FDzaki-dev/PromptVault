@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,7 +43,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -59,6 +62,7 @@ import com.elprompter.promptvault.ui.components.EmptyState
 import com.elprompter.promptvault.ui.components.VaultActionSheet
 import com.elprompter.promptvault.ui.components.SortedStamp
 import com.elprompter.promptvault.ui.components.VaultTopBar
+import com.elprompter.promptvault.util.parseSortedMoveMessage
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -369,37 +373,33 @@ fun ActivityLogScreen(
                                                 )
                                             }
                                             Column(modifier = Modifier.weight(1f)) {
-                                                // [Fix Audit UX, 2026-08-21] SEBELUMNYA tanpa maxLines --
-                                                // nama file APA ADANYA dari filesystem (sering tanpa
-                                                // spasi, cuma "-"/"_"/".") bisa kena WORD-BREAK PAKSA
-                                                // di tengah token saat tidak muat 1 baris (mis.
-                                                // "AudioPlayer-v1.0.34-release-run146.apk" pecah jadi
-                                                // "...release-r" / "un146.apk" -- kejadian NYATA, lihat
-                                                // screenshot referensi) -- tinggi tiap row jadi TIDAK
-                                                // konsisten antar entri (1 baris vs 2 baris tergantung
-                                                // panjang nama file), ritme list jadi berantakan.
-                                                // Diklem 1 baris + ellipsis (konvensi standar list file
-                                                // Android, mis. app Files/Photos) -- nama lengkap tetap
-                                                // ada di `entry.fileName` kalau nanti dibutuhkan detail
-                                                // (mis. via long-press/dialog), TIDAK dihapus datanya.
+                                                // [Batch 1.0.134] Baris nama = nama file (sampai DUA baris) + tombol Undo; tujuan dan waktu di bawahnya selebar
+                                                // kartu. Dulu nama dijepit SATU baris + "..." (Fix Audit UX 2026-08-21, agar tinggi baris seragam) sehingga
+                                                // "SRT_laporan-untuk-claude_ru..." tak bisa dibedakan antar-entri (video HP 1.0.133), dan "Ke: folder tujuan
+                                                // kustom/Sortify project/" patah dua baris karena kolomnya dipersempit tombol Undo. Tinggi baris nama dikunci
+                                                // minimal 48dp (tinggi tombol) supaya baris tidak berubah tinggi saat mode seleksi menyembunyikan tombol
+                                                // (daftar bergeser di bawah jari yang menyapu). Dua baris nama muat di 48dp, jadi tinggi tetap seragam.
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().heightIn(min = UNDO_NAME_ROW_MIN_HEIGHT),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        entry.fileName,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    if (!selectionMode) {
+                                                        TextButton(
+                                                            onClick = { pendingUndo = entry },
+                                                            enabled = !undoInFlight
+                                                        ) { Text(stringResource(R.string.action_undo)) }
+                                                    }
+                                                }
                                                 Text(
-                                                    entry.fileName,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    // [Fix 2026-08-17] Label ini SEBELUMNYA hardcode
-                                                    // "PromptVault/<rule>/" utk SEMUA entri -- sejak app
-                                                    // berhenti bikin subfolder "PromptVault" sendiri di
-                                                    // folder tujuan kustom SAF (lihat KDoc
-                                                    // FileSorter.resolveSafRuleDestinations), itu SALAH
-                                                    // utk entri SAF (destUri berupa content:// Uri).
-                                                    // [Fitur baru 2026-08-17, integrasi Shizuku] Entri
-                                                    // Shizuku (prefix palsu "shizuku://") ikut dibedakan
-                                                    // di sini juga. Entri lokal (destUri = path absolut
-                                                    // Downloads/PromptVault/...) TETAP benar pakai
-                                                    // prefix lama.
+                                                    // [Fix 2026-08-17] Label ini SEBELUMNYA hardcode "PromptVault/<rule>/" untuk SEMUA entri; kini dibedakan
+                                                    // menurut destUri: Shizuku (prefix palsu "shizuku://"), SAF (content://), dan lokal (path absolut).
                                                     text = when {
                                                         entry.destUri.startsWith("shizuku://") -> stringResource(R.string.activitylog_dest_shizuku_fmt, entry.ruleFolderName)
                                                         entry.destUri.startsWith("content://") -> stringResource(R.string.activitylog_dest_saf_fmt, entry.ruleFolderName)
@@ -408,12 +408,6 @@ fun ActivityLogScreen(
                                                     style = MaterialTheme.typography.labelSmall
                                                 )
                                                 Text(formatter.format(Date(entry.timestampMillis)), style = MaterialTheme.typography.labelSmall)
-                                            }
-                                            if (!selectionMode) {
-                                                TextButton(
-                                                    onClick = { pendingUndo = entry },
-                                                    enabled = !undoInFlight
-                                                ) { Text(stringResource(R.string.action_undo)) }
                                             }
                                         }
                                     }
@@ -535,22 +529,77 @@ private fun LogEntryList(
                             LogLevel.INFO -> colors.onSurfaceVariant
                         }
                     }
+                    // [Batch 1.0.134] Pesan pemindahan (`"nama" -> tujuan`) dipecah jadi nama file dan "Ke: tujuan" di baris masing-masing; stempel
+                    // SORTED pindah ke baris tanggal. Dulu stempel di samping kalimat menyisakan ~60% lebar sehingga kalimat patah di tengah
+                    // ("-> folder / tujuan kustom/...") dan nama file panjang patah di tengah kata (video HP 1.0.133). Hanya tampilan: pesan asli
+                    // (pencarian, salin) tidak berubah. Pesan lain tampil utuh, dilipat bila lebih dari empat baris.
+                    val move = if (isSortedMove) parseSortedMoveMessage(entry.message) else null
                     VaultCard(modifier = Modifier.fillMaxWidth().animateItem(fadeInSpec = null, fadeOutSpec = null)) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(formatter.format(Date(entry.timestampMillis)), style = MaterialTheme.typography.labelSmall)
-                                Text(entry.message, color = entryColor, style = MaterialTheme.typography.bodyMedium)
+                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    formatter.format(Date(entry.timestampMillis)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (isSortedMove) {
+                                    SortedStamp()
+                                }
                             }
-                            if (isSortedMove) {
-                                SortedStamp()
+                            if (move != null) {
+                                Text(
+                                    move.fileName,
+                                    color = entryColor,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    stringResource(R.string.activitylog_dest_fmt, move.destination),
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            } else {
+                                ExpandableLogMessage(entryId = entry.id, message = entry.message, color = entryColor)
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Jumlah baris pesan log yang tampil sebelum dilipat; ringkasan scan (3 baris) dan ringkasan pemindaian rule (4 baris) muat utuh. */
+private const val LOG_COLLAPSED_LINES = 4
+
+/** Tinggi minimal baris nama + tombol Undo di tab Undo (= tinggi sasaran sentuh tombol), supaya tinggi baris seragam. */
+private val UNDO_NAME_ROW_MIN_HEIGHT = 48.dp
+
+/**
+ * [Batch 1.0.134] Pesan log yang bisa dilipat. Pesan panjang (mis. hasil pemindaian rule di tab Pemulihan: ringkasan + satu baris per
+ * file, sekitar 30 baris) dulu tampil utuh sebagai tembok teks di tiap kartu (video HP 1.0.133). Kini hanya [LOG_COLLAPSED_LINES] baris
+ * pertama (ringkasan) yang tampil dan tautan "Selengkapnya"/"Ciutkan" muncul HANYA bila teks benar-benar terpotong. Keadaan lipat
+ * disimpan per entri ([entryId]) selama kartu ada di komposisi; tidak perlu bertahan lewat rotasi (default = terlipat).
+ */
+@Composable
+private fun ExpandableLogMessage(entryId: String, message: String, color: Color) {
+    var expanded by remember(entryId) { mutableStateOf(false) }
+    var overflows by remember(entryId) { mutableStateOf(false) }
+    Text(
+        message,
+        color = color,
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else LOG_COLLAPSED_LINES,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { result -> if (!expanded) overflows = result.hasVisualOverflow }
+    )
+    if (overflows || expanded) {
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(stringResource(if (expanded) R.string.activitylog_collapse else R.string.activitylog_expand))
         }
     }
 }

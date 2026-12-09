@@ -3,6 +3,15 @@
 Semua versi dan alasan perubahannya, biar sesi Claude berikutnya (atau kamu)
 punya konteks penuh tanpa perlu scroll chat lama.
 
+## [UI] Refaktor Riwayat Aktivitas: Log, Undo, Pemulihan -- Batch 1.0.134 (2026-12-09)
+
+Bukti: video HP (layar Riwayat Aktivitas). Stempel SORTED menyempitkan teks sehingga kalimat dan nama file patah; nama file di tab Undo terpotong "..." (baris kembar tak bisa dibedakan) dan tujuan patah dua baris; tab Pemulihan berupa tembok teks sekitar 30 baris per kartu.
+
+- Log: stempel pindah ke baris tanggal; pesan pemindahan dipecah jadi nama file dan "Ke: tujuan" (`SortedMoveMessage.kt`, tampilan saja, pesan asli/pencarian/salin tidak berubah).
+- Pemulihan dan pesan panjang lain: dilipat 4 baris, tautan "Selengkapnya"/"Ciutkan" hanya muncul bila terpotong.
+- Undo: nama file sampai 2 baris (bukan "..."), tujuan dan waktu selebar kartu; tinggi baris nama dikunci 48dp agar tidak melompat saat mode seleksi.
+- Tes baru `SortedMoveMessageTest` (6 kasus). Status: CI NOT VERIFIED, HP NOT VERIFIED. Rollback: `ActivityLogScreen.kt`, `strings.xml` ke 1.0.133; hapus 2 berkas baru.
+
 ## [UI] Chip preset Tambah Rule tanpa chip yatim -- Batch 1.0.133 (2026-12-07)
 
 Bukti: screenshot HP 1.0.132 (Kelola Rule + Tambah Rule). Tombol pemulihan satu baris dan petunjuk terbaca utuh (terbukti); sisa cacat: "Screenshot" jadi chip yatim di baris ketiga dan petunjuk "Tahan .zip terbaru" masih 5 baris.

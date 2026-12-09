@@ -363,6 +363,10 @@
     <string name="activitylog_dest_shizuku_fmt">Ke: folder Shizuku/%1$s/</string>
     <string name="activitylog_dest_saf_fmt">Ke: folder tujuan kustom/%1$s/</string>
     <string name="activitylog_dest_local_fmt">Ke: PromptVault/%1$s/</string>
+    <!-- [Batch 1.0.134] Tujuan pada baris Log (dipecah dari pesan "nama" -> tujuan) dan tautan lipat pesan panjang. -->
+    <string name="activitylog_dest_fmt">Ke: %1$s</string>
+    <string name="activitylog_expand">Selengkapnya</string>
+    <string name="activitylog_collapse">Ciutkan</string>
     <string name="activitylog_undo_confirm_title">Undo pemindahan?</string>
     <string name="activitylog_undo_confirm_message_fmt">\"%1$s\" akan dikembalikan ke lokasi asalnya.</string>
     <string name="activitylog_undo_success_fmt">\"%1$s\" berhasil dikembalikan</string>
